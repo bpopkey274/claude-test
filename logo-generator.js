@@ -18,18 +18,53 @@ class LogoGenerator {
   }
 
   /**
-   * Generate a random logo
+   * Generate a logo with optional configuration
    * @param {number} width - SVG width
    * @param {number} height - SVG height
-   * @param {string} seed - Optional seed for reproducibility
+   * @param {object} config - Configuration object
    * @returns {string} SVG string
    */
-  generate(width = 400, height = 400, seed = null) {
-    // Use seed for reproducible randomness if provided
-    const random = seed ? this.seededRandom(seed) : Math.random;
+  generate(width = 400, height = 400, config = {}) {
+    // Default configuration
+    const defaultConfig = {
+      template: 'random',
+      colorScheme: {
+        type: 'random',
+        primaryColor: null,
+        customColors: null
+      },
+      text: {
+        content: null, // null means random letters
+        font: 'Arial',
+        weight: 'bold'
+      },
+      style: {
+        complexity: 5,
+        strokeWidth: 2,
+        opacity: 0.8
+      },
+      seed: null
+    };
 
-    const colorPalette = this.generateColorPalette(random);
-    const template = this.templates[Math.floor(random() * this.templates.length)];
+    // Merge config with defaults
+    config = { ...defaultConfig, ...config };
+    config.colorScheme = { ...defaultConfig.colorScheme, ...config.colorScheme };
+    config.text = { ...defaultConfig.text, ...config.text };
+    config.style = { ...defaultConfig.style, ...config.style };
+
+    // Use seed for reproducible randomness if provided
+    const random = config.seed ? this.seededRandom(config.seed) : Math.random;
+
+    // Generate or use specified color palette
+    const colorPalette = this.generateColorPalette(random, config.colorScheme);
+
+    // Select template
+    let template;
+    if (config.template === 'random' || !this.templates.includes(config.template)) {
+      template = this.templates[Math.floor(random() * this.templates.length)];
+    } else {
+      template = config.template;
+    }
 
     let svg = `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}">`;
 
@@ -43,28 +78,28 @@ class LogoGenerator {
     // Generate based on template
     switch (template) {
       case 'geometric_circle':
-        svg += this.generateGeometricCircle(width, height, colorPalette, random);
+        svg += this.generateGeometricCircle(width, height, colorPalette, random, config);
         break;
       case 'geometric_square':
-        svg += this.generateGeometricSquare(width, height, colorPalette, random);
+        svg += this.generateGeometricSquare(width, height, colorPalette, random, config);
         break;
       case 'letter_mark':
-        svg += this.generateLetterMark(width, height, colorPalette, random);
+        svg += this.generateLetterMark(width, height, colorPalette, random, config);
         break;
       case 'abstract_waves':
-        svg += this.generateAbstractWaves(width, height, colorPalette, random);
+        svg += this.generateAbstractWaves(width, height, colorPalette, random, config);
         break;
       case 'symmetric_shape':
-        svg += this.generateSymmetricShape(width, height, colorPalette, random);
+        svg += this.generateSymmetricShape(width, height, colorPalette, random, config);
         break;
       case 'layered_shapes':
-        svg += this.generateLayeredShapes(width, height, colorPalette, random);
+        svg += this.generateLayeredShapes(width, height, colorPalette, random, config);
         break;
       case 'monogram':
-        svg += this.generateMonogram(width, height, colorPalette, random);
+        svg += this.generateMonogram(width, height, colorPalette, random, config);
         break;
       case 'shield':
-        svg += this.generateShield(width, height, colorPalette, random);
+        svg += this.generateShield(width, height, colorPalette, random, config);
         break;
     }
 
@@ -75,10 +110,34 @@ class LogoGenerator {
   /**
    * Generate a coherent color palette
    */
-  generateColorPalette(random = Math.random) {
-    const hue = Math.floor(random() * 360);
+  generateColorPalette(random = Math.random, colorConfig = {}) {
+    // If custom colors are provided, use them
+    if (colorConfig.customColors && Array.isArray(colorConfig.customColors) && colorConfig.customColors.length >= 3) {
+      const hue = Math.floor(random() * 360);
+      return {
+        primary: colorConfig.customColors[0],
+        secondary: colorConfig.customColors[1],
+        accent: colorConfig.customColors[2],
+        background: `hsl(${hue}, 20%, 95%)`
+      };
+    }
+
+    // Determine hue - either from primaryColor or random
+    let hue;
+    if (colorConfig.primaryColor) {
+      hue = this.hexToHue(colorConfig.primaryColor);
+    } else {
+      hue = Math.floor(random() * 360);
+    }
+
+    // Determine scheme
     const schemes = ['monochromatic', 'complementary', 'analogous', 'triadic'];
-    const scheme = schemes[Math.floor(random() * schemes.length)];
+    let scheme;
+    if (colorConfig.type && colorConfig.type !== 'random' && schemes.includes(colorConfig.type)) {
+      scheme = colorConfig.type;
+    } else {
+      scheme = schemes[Math.floor(random() * schemes.length)];
+    }
 
     let colors = [];
 
@@ -122,9 +181,39 @@ class LogoGenerator {
   }
 
   /**
+   * Convert hex color to hue
+   */
+  hexToHue(hex) {
+    // Remove # if present
+    hex = hex.replace('#', '');
+
+    // Convert to RGB
+    const r = parseInt(hex.substring(0, 2), 16) / 255;
+    const g = parseInt(hex.substring(2, 4), 16) / 255;
+    const b = parseInt(hex.substring(4, 6), 16) / 255;
+
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const delta = max - min;
+
+    let hue = 0;
+    if (delta !== 0) {
+      if (max === r) {
+        hue = ((g - b) / delta + (g < b ? 6 : 0)) / 6;
+      } else if (max === g) {
+        hue = ((b - r) / delta + 2) / 6;
+      } else {
+        hue = ((r - g) / delta + 4) / 6;
+      }
+    }
+
+    return Math.round(hue * 360);
+  }
+
+  /**
    * Geometric circle based logo (concentric circles, segmented circles)
    */
-  generateGeometricCircle(width, height, palette, random) {
+  generateGeometricCircle(width, height, palette, random, config) {
     const cx = width / 2;
     const cy = height / 2;
     const maxRadius = Math.min(width, height) * 0.4;
@@ -156,7 +245,7 @@ class LogoGenerator {
   /**
    * Geometric square based logo
    */
-  generateGeometricSquare(width, height, palette, random) {
+  generateGeometricSquare(width, height, palette, random, config) {
     const cx = width / 2;
     const cy = height / 2;
     const size = Math.min(width, height) * 0.6;
@@ -183,9 +272,14 @@ class LogoGenerator {
   /**
    * Letter mark logo (stylized initials)
    */
-  generateLetterMark(width, height, palette, random) {
+  generateLetterMark(width, height, palette, random, config) {
     const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-    const letter = letters[Math.floor(random() * letters.length)];
+    let letter;
+    if (config && config.text && config.text.content) {
+      letter = config.text.content.charAt(0).toUpperCase();
+    } else {
+      letter = letters[Math.floor(random() * letters.length)];
+    }
     const cx = width / 2;
     const cy = height / 2;
 
@@ -218,7 +312,7 @@ class LogoGenerator {
   /**
    * Abstract waves pattern
    */
-  generateAbstractWaves(width, height, palette, random) {
+  generateAbstractWaves(width, height, palette, random, config) {
     let svg = '';
     const numWaves = 2 + Math.floor(random() * 3);
 
@@ -244,7 +338,7 @@ class LogoGenerator {
   /**
    * Symmetric shape (mirrored design)
    */
-  generateSymmetricShape(width, height, palette, random) {
+  generateSymmetricShape(width, height, palette, random, config) {
     const cx = width / 2;
     const cy = height / 2;
     const numSides = 3 + Math.floor(random() * 6); // 3-8 sides
@@ -271,7 +365,7 @@ class LogoGenerator {
   /**
    * Layered shapes
    */
-  generateLayeredShapes(width, height, palette, random) {
+  generateLayeredShapes(width, height, palette, random, config) {
     const cx = width / 2;
     const cy = height / 2;
     let svg = '';
@@ -305,10 +399,19 @@ class LogoGenerator {
   /**
    * Monogram style (overlapping letters)
    */
-  generateMonogram(width, height, palette, random) {
+  generateMonogram(width, height, palette, random, config) {
     const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-    const letter1 = letters[Math.floor(random() * letters.length)];
-    const letter2 = letters[Math.floor(random() * letters.length)];
+    let letter1, letter2;
+    if (config && config.text && config.text.content && config.text.content.length >= 2) {
+      letter1 = config.text.content.charAt(0).toUpperCase();
+      letter2 = config.text.content.charAt(1).toUpperCase();
+    } else if (config && config.text && config.text.content && config.text.content.length === 1) {
+      letter1 = config.text.content.charAt(0).toUpperCase();
+      letter2 = letters[Math.floor(random() * letters.length)];
+    } else {
+      letter1 = letters[Math.floor(random() * letters.length)];
+      letter2 = letters[Math.floor(random() * letters.length)];
+    }
     const cx = width / 2;
     const cy = height / 2;
     const fontSize = Math.min(width, height) * 0.6;
@@ -339,7 +442,7 @@ class LogoGenerator {
   /**
    * Shield/badge style logo
    */
-  generateShield(width, height, palette, random) {
+  generateShield(width, height, palette, random, config) {
     const cx = width / 2;
     const cy = height / 2;
     const w = width * 0.6;

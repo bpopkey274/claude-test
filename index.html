@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Randomized Logo Generator - Proof of Concept</title>
+  <title>Advanced Logo Generator - Customizable Logo Creation Tool</title>
   <style>
     * {
       margin: 0;
@@ -42,15 +42,54 @@
 
     .controls {
       background: white;
-      padding: 25px;
+      padding: 30px;
       border-radius: 15px;
       box-shadow: 0 10px 30px rgba(0,0,0,0.3);
       margin-bottom: 30px;
+    }
+
+    .control-section {
+      margin-bottom: 25px;
+      padding-bottom: 25px;
+      border-bottom: 2px solid #f0f0f0;
+    }
+
+    .control-section:last-child {
+      border-bottom: none;
+      margin-bottom: 0;
+      padding-bottom: 0;
+    }
+
+    .section-title {
+      font-size: 1.2em;
+      font-weight: 700;
+      color: #667eea;
+      margin-bottom: 15px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .control-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 15px;
+      align-items: start;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .generate-actions {
       display: flex;
       gap: 15px;
       flex-wrap: wrap;
       align-items: center;
       justify-content: center;
+      margin-top: 20px;
     }
 
     button {
@@ -78,17 +117,85 @@
       background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
     }
 
-    input[type="number"] {
+    input[type="number"],
+    input[type="text"],
+    input[type="color"],
+    select {
       padding: 10px 15px;
       border: 2px solid #ddd;
       border-radius: 8px;
       font-size: 16px;
-      width: 100px;
+      width: 100%;
+      font-family: inherit;
+    }
+
+    input[type="number"] {
+      width: 100%;
+    }
+
+    input[type="color"] {
+      height: 45px;
+      cursor: pointer;
+      padding: 5px;
+    }
+
+    select {
+      cursor: pointer;
+      background-color: white;
     }
 
     label {
       font-weight: 600;
       color: #333;
+      font-size: 14px;
+    }
+
+    input:focus,
+    select:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+
+    .slider-container {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .slider-value {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: #666;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 6px;
+      border-radius: 3px;
+      background: #ddd;
+      outline: none;
+      -webkit-appearance: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #667eea;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #667eea;
+      cursor: pointer;
+      border: none;
     }
 
     .logo-grid {
@@ -204,22 +311,141 @@
 <body>
   <div class="container">
     <header>
-      <h1>🎨 Randomized Logo Generator</h1>
-      <p class="subtitle">Procedurally generated logos with design principles</p>
+      <h1>🎨 Advanced Logo Generator</h1>
+      <p class="subtitle">Create custom, professional logos with full control over design, colors, and styling</p>
     </header>
 
     <div class="controls">
-      <button onclick="generateMultipleLogos()" id="generateBtn">
-        Generate 6 Random Logos
-      </button>
-      <button onclick="generateSingleLogo()" class="secondary-btn">
-        Generate 1 Logo
-      </button>
-      <label for="logoCount">Count:</label>
-      <input type="number" id="logoCount" value="6" min="1" max="20">
-      <button onclick="generateCustomCount()" class="secondary-btn">
-        Generate Custom
-      </button>
+      <!-- Template Selection -->
+      <div class="control-section">
+        <div class="section-title">🎨 Logo Template</div>
+        <div class="control-grid">
+          <div class="control-group">
+            <label for="templateSelect">Template Type</label>
+            <select id="templateSelect">
+              <option value="random">Random (Surprise Me!)</option>
+              <option value="geometric_circle">Geometric Circle</option>
+              <option value="geometric_square">Geometric Square</option>
+              <option value="letter_mark">Letter Mark</option>
+              <option value="abstract_waves">Abstract Waves</option>
+              <option value="symmetric_shape">Symmetric Shape</option>
+              <option value="layered_shapes">Layered Shapes</option>
+              <option value="monogram">Monogram</option>
+              <option value="shield">Shield/Badge</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Color Customization -->
+      <div class="control-section">
+        <div class="section-title">🎨 Colors</div>
+        <div class="control-grid">
+          <div class="control-group">
+            <label for="colorScheme">Color Scheme</label>
+            <select id="colorScheme">
+              <option value="random">Random</option>
+              <option value="monochromatic">Monochromatic</option>
+              <option value="complementary">Complementary</option>
+              <option value="analogous">Analogous</option>
+              <option value="triadic">Triadic</option>
+            </select>
+          </div>
+          <div class="control-group">
+            <label for="primaryColor">Primary Color</label>
+            <input type="color" id="primaryColor" value="#667eea">
+          </div>
+          <div class="control-group" style="display: flex; align-items: flex-end;">
+            <label>
+              <input type="checkbox" id="useRandomColor" checked style="width: auto; margin-right: 5px;">
+              Use Random Colors
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Text Customization -->
+      <div class="control-section">
+        <div class="section-title">📝 Text</div>
+        <div class="control-grid">
+          <div class="control-group">
+            <label for="customText">Custom Text (for Letter Mark / Monogram)</label>
+            <input type="text" id="customText" placeholder="e.g., AB or Logo" maxlength="10">
+          </div>
+        </div>
+      </div>
+
+      <!-- Style Controls -->
+      <div class="control-section">
+        <div class="section-title">✨ Style</div>
+        <div class="control-grid">
+          <div class="control-group">
+            <div class="slider-container">
+              <label for="complexitySlider">Complexity</label>
+              <input type="range" id="complexitySlider" min="1" max="10" value="5">
+              <div class="slider-value">
+                <span>Minimal</span>
+                <span id="complexityValue">5</span>
+                <span>Complex</span>
+              </div>
+            </div>
+          </div>
+          <div class="control-group">
+            <div class="slider-container">
+              <label for="opacitySlider">Opacity</label>
+              <input type="range" id="opacitySlider" min="1" max="10" value="8">
+              <div class="slider-value">
+                <span>Subtle</span>
+                <span id="opacityValue">0.8</span>
+                <span>Bold</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dimensions -->
+      <div class="control-section">
+        <div class="section-title">📐 Dimensions</div>
+        <div class="control-grid">
+          <div class="control-group">
+            <label for="logoWidth">Width (px)</label>
+            <input type="number" id="logoWidth" value="400" min="100" max="2000" step="50">
+          </div>
+          <div class="control-group">
+            <label for="logoHeight">Height (px)</label>
+            <input type="number" id="logoHeight" value="400" min="100" max="2000" step="50">
+          </div>
+          <div class="control-group">
+            <label for="aspectRatio">Quick Aspect Ratio</label>
+            <select id="aspectRatio">
+              <option value="custom">Custom</option>
+              <option value="1:1" selected>Square (1:1)</option>
+              <option value="16:9">Wide (16:9)</option>
+              <option value="2:3">Vertical (2:3)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Generate Actions -->
+      <div class="control-section">
+        <div class="section-title">🚀 Generate</div>
+        <div class="generate-actions">
+          <button onclick="generateMultipleLogos()" id="generateBtn">
+            Generate 6 Logos
+          </button>
+          <button onclick="generateSingleLogo()" class="secondary-btn">
+            Generate 1 Logo
+          </button>
+          <div style="display: flex; gap: 10px; align-items: center;">
+            <input type="number" id="logoCount" value="6" min="1" max="20" style="width: 80px;">
+            <button onclick="generateCustomCount()" class="secondary-btn">
+              Generate Custom
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div class="logo-grid" id="logoGrid">
@@ -228,32 +454,32 @@
 
     <div class="info-section">
       <h2>About This Generator</h2>
-      <p>This is a pure JavaScript proof of concept for procedurally generating logos that follow design principles. Each logo is created using SVG and combines randomization with structured design patterns.</p>
+      <p>An advanced logo generator with extensive customization options. Control templates, colors, text, dimensions, and styling to create unique, professional logos. Export as SVG or PNG at any resolution.</p>
 
       <div class="feature-grid">
         <div class="feature">
           <h3>🎯 8 Logo Templates</h3>
-          <p>Geometric circles, squares, letter marks, waves, symmetric shapes, layered designs, monograms, and shields.</p>
+          <p>Choose from geometric circles, squares, letter marks, waves, symmetric shapes, layered designs, monograms, and shields - or let the generator surprise you.</p>
         </div>
         <div class="feature">
-          <h3>🎨 Smart Color Palettes</h3>
-          <p>Generates harmonious colors using monochromatic, complementary, analogous, and triadic schemes.</p>
+          <h3>🎨 Advanced Color Control</h3>
+          <p>Pick your own colors or use smart color schemes (monochromatic, complementary, analogous, triadic) for harmonious palettes.</p>
         </div>
         <div class="feature">
-          <h3>⚖️ Design Principles</h3>
-          <p>Incorporates balance, symmetry, contrast, and hierarchy for professional-looking results.</p>
+          <h3>✏️ Custom Text</h3>
+          <p>Add your own initials, brand name, or text for personalized letter marks and monograms.</p>
         </div>
         <div class="feature">
-          <h3>📐 Pure SVG</h3>
-          <p>Scalable vector graphics that look crisp at any size. Download and use anywhere.</p>
+          <h3>✨ Style Controls</h3>
+          <p>Adjust complexity and opacity to create anything from minimal, subtle designs to bold, complex logos.</p>
         </div>
         <div class="feature">
-          <h3>🎲 Controlled Randomness</h3>
-          <p>Randomized within constraints to ensure logos always make visual sense.</p>
+          <h3>📐 Flexible Dimensions</h3>
+          <p>Generate logos in any size or aspect ratio - square, wide, vertical, or custom dimensions up to 2000px.</p>
         </div>
         <div class="feature">
-          <h3>🔄 Infinite Possibilities</h3>
-          <p>Each generation creates unique combinations of shapes, colors, and layouts.</p>
+          <h3>💾 Multiple Export Formats</h3>
+          <p>Download as scalable SVG for web/print or high-resolution PNG (2x) for immediate use.</p>
         </div>
       </div>
 
@@ -274,6 +500,76 @@
   <script src="logo-generator.js"></script>
   <script>
     const generator = new LogoGenerator();
+
+    // Initialize UI event listeners
+    document.addEventListener('DOMContentLoaded', () => {
+      // Slider value displays
+      document.getElementById('complexitySlider').addEventListener('input', (e) => {
+        document.getElementById('complexityValue').textContent = e.target.value;
+      });
+
+      document.getElementById('opacitySlider').addEventListener('input', (e) => {
+        const value = (e.target.value / 10).toFixed(1);
+        document.getElementById('opacityValue').textContent = value;
+      });
+
+      // Aspect ratio quick selector
+      document.getElementById('aspectRatio').addEventListener('change', (e) => {
+        const widthInput = document.getElementById('logoWidth');
+        const heightInput = document.getElementById('logoHeight');
+        const baseSize = 400;
+
+        switch(e.target.value) {
+          case '1:1':
+            widthInput.value = baseSize;
+            heightInput.value = baseSize;
+            break;
+          case '16:9':
+            widthInput.value = baseSize * 1.78;
+            heightInput.value = baseSize;
+            break;
+          case '2:3':
+            widthInput.value = baseSize * 0.67;
+            heightInput.value = baseSize;
+            break;
+        }
+      });
+
+      // Dimension changes set aspect ratio to custom
+      document.getElementById('logoWidth').addEventListener('input', () => {
+        document.getElementById('aspectRatio').value = 'custom';
+      });
+
+      document.getElementById('logoHeight').addEventListener('input', () => {
+        document.getElementById('aspectRatio').value = 'custom';
+      });
+    });
+
+    // Get current configuration from UI
+    function getConfig() {
+      const useRandomColor = document.getElementById('useRandomColor').checked;
+      const customText = document.getElementById('customText').value.trim();
+
+      return {
+        template: document.getElementById('templateSelect').value,
+        colorScheme: {
+          type: document.getElementById('colorScheme').value,
+          primaryColor: useRandomColor ? null : document.getElementById('primaryColor').value,
+          customColors: null
+        },
+        text: {
+          content: customText || null,
+          font: 'Arial',
+          weight: 'bold'
+        },
+        style: {
+          complexity: parseInt(document.getElementById('complexitySlider').value),
+          opacity: parseFloat(document.getElementById('opacitySlider').value) / 10,
+          strokeWidth: 2
+        },
+        seed: null
+      };
+    }
 
     function generateMultipleLogos() {
       const count = 6;
@@ -302,7 +598,10 @@
     }
 
     function addLogoToGrid() {
-      const svg = generator.generate(400, 400);
+      const width = parseInt(document.getElementById('logoWidth').value) || 400;
+      const height = parseInt(document.getElementById('logoHeight').value) || 400;
+      const config = getConfig();
+      const svg = generator.generate(width, height, config);
       const grid = document.getElementById('logoGrid');
 
       const card = document.createElement('div');
@@ -315,22 +614,30 @@
       const actions = document.createElement('div');
       actions.className = 'logo-actions';
 
-      const downloadBtn = document.createElement('button');
-      downloadBtn.className = 'download-btn';
-      downloadBtn.textContent = 'Download SVG';
-      downloadBtn.onclick = () => downloadSVG(svg);
+      const downloadSvgBtn = document.createElement('button');
+      downloadSvgBtn.className = 'download-btn';
+      downloadSvgBtn.textContent = 'Download SVG';
+      downloadSvgBtn.onclick = () => downloadSVG(svg);
+
+      const downloadPngBtn = document.createElement('button');
+      downloadPngBtn.className = 'download-btn';
+      downloadPngBtn.textContent = 'Download PNG';
+      downloadPngBtn.onclick = () => downloadPNG(svg, width, height);
 
       const regenerateBtn = document.createElement('button');
       regenerateBtn.className = 'secondary-btn';
       regenerateBtn.textContent = 'Regenerate';
       regenerateBtn.onclick = () => {
-        const newSvg = generator.generate(400, 400);
+        const newConfig = getConfig();
+        const newSvg = generator.generate(width, height, newConfig);
         display.innerHTML = newSvg;
-        downloadBtn.onclick = () => downloadSVG(newSvg);
+        downloadSvgBtn.onclick = () => downloadSVG(newSvg);
+        downloadPngBtn.onclick = () => downloadPNG(newSvg, width, height);
       };
 
       actions.appendChild(regenerateBtn);
-      actions.appendChild(downloadBtn);
+      actions.appendChild(downloadSvgBtn);
+      actions.appendChild(downloadPngBtn);
 
       card.appendChild(display);
       card.appendChild(actions);
@@ -347,6 +654,43 @@
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
+    }
+
+    function downloadPNG(svgContent, width, height) {
+      // Create a canvas element
+      const canvas = document.createElement('canvas');
+      canvas.width = width * 2; // 2x for better quality
+      canvas.height = height * 2;
+      const ctx = canvas.getContext('2d');
+
+      // Create an image from the SVG
+      const img = new Image();
+      const svgBlob = new Blob([svgContent], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(svgBlob);
+
+      img.onload = () => {
+        // Draw white background
+        ctx.fillStyle = 'white';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Draw the image
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+        // Convert canvas to PNG and download
+        canvas.toBlob((blob) => {
+          const pngUrl = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = pngUrl;
+          a.download = `logo-${Date.now()}.png`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(pngUrl);
+          URL.revokeObjectURL(url);
+        }, 'image/png');
+      };
+
+      img.src = url;
     }
 
     // Generate initial logos on page load
