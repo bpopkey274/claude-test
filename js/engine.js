@@ -1,0 +1,464 @@
+// Core game engine. No DOM access here so it can be run headless (see tools/sim.js).
+import { CEOS } from './ceos.js';
+import { ACTIONS, EVENTS, PERKS, SCANDAL_EVENT, companyName } from './content.js';
+
+export const MAX_QUARTERS = 12;
+const BASE_TARGET = 1.5;     // $M profit expected in Q1
+const TARGET_GROWTH = 1.16;  // Wall Street wants 16% more profit every quarter
+const COST_CREEP = 0.02;     // bloat: recurring costs creep up every quarter
+const GROWTH_FLOOR = 0.02;   // growth drifts back toward this every quarter (market saturation)
+const GROWTH_DECAY = 0.2;
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const r2 = (v) => Math.round(v * 100) / 100;
+
+export function randomSeed() {
+  return Math.floor(Math.random() * 1e9).toString(36);
+}
+
+function hashSeed(str) {
+  let h = 1779033703 ^ str.length;
+  for (let i = 0; i < str.length; i++) {
+    h = Math.imul(h ^ str.charCodeAt(i), 3432918353);
+    h = (h << 13) | (h >>> 19);
+  }
+  return h >>> 0;
+}
+
+export class Game {
+  constructor(state) {
+    this.s = state;
+  }
+
+  static newRun(classId, seed = randomSeed()) {
+    const cls = CEOS[classId];
+    const s = {
+      version: 1,
+      seed,
+      rngState: hashSeed(seed + ':' + classId),
+      classId,
+      company: '',
+      quarter: 1,
+      cash: 20,
+      revenue: 10,
+      growth: 0.03,
+      costs: 5.5,
+      varCost: 0.35,
+      morale: 60,
+      rep: 50,
+      skeletons: 0,
+      strikes: 0,
+      maxStrikes: cls.maxStrikes || 3,
+      targetMult: 1,
+      apMax: 2,
+      ap: 2,
+      handSize: 4,
+      hand: [],
+      perks: [],
+      perkChoices: null,
+      phase: 'event',
+      event: null,
+      recentEvents: [],
+      tempRev: 0,
+      tempCost: 0,
+      breakdown: [],
+      deferredRevHit: 0,
+      announced: false,
+      lockedOut: false,
+      quarterLosses: { morale: 0, rep: 0 },
+      abilityLast: {},
+      mulliganUsed: false,
+      history: [],
+      log: [],
+      totalProfit: 0,
+      comp: 2,
+      c: {},
+      over: null,
+    };
+    const g = new Game(s);
+    s.company = companyName(g);
+    cls.init(g);
+    g.log(`${cls.emoji} You are now CEO of ${s.company}. Wall Street expects more profit every single quarter. Good luck.`, 'system');
+    g.startQuarter();
+    return g;
+  }
+
+  get cls() { return CEOS[this.s.classId]; }
+
+  // ---------- randomness (seeded, serialisable) ----------
+  rand() {
+    let a = (this.s.rngState + 0x6d2b79f5) | 0;
+    this.s.rngState = a;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  chance(p) { return this.rand() < p; }
+  between(a, b) { return a + (b - a) * this.rand(); }
+  pick(arr) { return arr[Math.floor(this.rand() * arr.length)]; }
+  weightedPick(items, weight) {
+    const ws = items.map(weight);
+    const total = ws.reduce((a, b) => a + b, 0);
+    let roll = this.rand() * total;
+    for (let i = 0; i < items.length; i++) {
+      roll -= ws[i];
+      if (roll <= 0) return items[i];
+    }
+    return items[items.length - 1];
+  }
+
+  // ---------- helpers used by content ----------
+  log(msg, kind = 'info') { this.s.log.push({ q: this.s.quarter, msg, kind }); }
+  has(perkId) { return this.s.perks.includes(perkId); }
+  target(q = this.s.quarter) { return r2(BASE_TARGET * Math.pow(TARGET_GROWTH, q - 1) * this.s.targetMult); }
+
+  costOf(x) { return r2(x * (this.cls.spendMult || 1)); }
+  canAfford(x) { return this.s.cash >= this.costOf(x); }
+  /** One-off expense: hits cash now and this quarter's profit. */
+  spend(x, label) {
+    const v = this.costOf(x);
+    this.s.tempCost += v;
+    this.s.cash -= v;
+    if (label) this.s.breakdown.push({ label, amount: -v });
+    return v;
+  }
+  /** Mandatory overhead (not discounted by Fear Premium). Negative = savings. */
+  overhead(x, label) {
+    this.s.tempCost += x;
+    this.s.cash -= x;
+    if (label) this.s.breakdown.push({ label, amount: -x });
+  }
+  /** Capital: cash only, doesn't touch profit (acquisitions, fundraising). */
+  cash(x) { this.s.cash += x; }
+  tempRev(x, label) {
+    this.s.tempRev += x;
+    if (label) this.s.breakdown.push({ label, amount: x });
+  }
+  tempRevPct(p, label) { this.tempRev(this.s.revenue * p, label); }
+  revPct(p) { this.s.revenue = Math.max(1, this.s.revenue * (1 + p)); }
+  growth(d) { this.s.growth = clamp(this.s.growth + d, -0.15, 0.4); }
+  costsPct(p) { this.s.costs = Math.max(1, this.s.costs * (1 + p)); }
+  costs(d) { this.s.costs = Math.max(1, this.s.costs + d); }
+
+  morale(d) {
+    const floor = this.has('kombucha') ? 20 : 0;
+    const before = this.s.morale;
+    this.s.morale = clamp(before + d, floor, 100);
+    const delta = this.s.morale - before;
+    if (delta < 0) this.s.quarterLosses.morale -= delta;
+    return delta;
+  }
+  rep(d) {
+    if (d < 0 && this.has('prfirm')) d *= 0.7;
+    if (d < 0 && this.cls.shrugOffChance && this.chance(this.cls.shrugOffChance)) {
+      this.log('🗯️ Cult of Personality: your followers dismiss it as "mainstream media cope." No reputation damage.', 'good');
+      return 0;
+    }
+    const cap = this.cls.repCap || 100;
+    const before = this.s.rep;
+    let next = before + d;
+    if (d > 0 && next > cap) {
+      next = Math.max(before, cap);
+      this.log(`🧛 The Weirdo Ceiling: the public will never like you more than ${cap}. No consultant can fix it.`, 'bad');
+    }
+    this.s.rep = clamp(next, 0, 100);
+    const delta = this.s.rep - before;
+    if (delta < 0) this.s.quarterLosses.rep -= delta;
+    return delta;
+  }
+  skeletons(d) {
+    if (d > 0 && this.has('fixer')) d *= 0.5;
+    this.s.skeletons = clamp(this.s.skeletons + d, 0, 60);
+  }
+  meter(d) {
+    this.s.c.meter = clamp((this.s.c.meter ?? 0) + d, 0, 100);
+  }
+
+  /** Emperor's Founder Override can be "armed" to force the next risky roll to succeed. */
+  consumeOverride() {
+    if (this.s.c.overrideArmed) {
+      this.s.c.overrideArmed = false;
+      this.log('🏛️ Founder Override: you personally overrule reality. It works.', 'class');
+      return true;
+    }
+    return false;
+  }
+
+  // ---------- quarter flow ----------
+  startQuarter() {
+    const s = this.s;
+    s.tempRev = 0;
+    s.tempCost = 0;
+    s.breakdown = [];
+    s.announced = false;
+    s.quarterLosses = { morale: 0, rep: 0 };
+    s.mulliganUsed = false;
+    s.lockedOut = false;
+    s.ap = s.apMax;
+
+    if (s.deferredRevHit) {
+      this.tempRev(-s.deferredRevHit, 'Accounting Magic reversal');
+      this.log('📊 Last quarter\'s "Accounting Magic" comes due.', 'bad');
+      s.deferredRevHit = 0;
+    }
+
+    this.cls.onQuarterStart?.(this);
+    if (s.over) return;
+    if (s.lockedOut) s.ap = 0;
+
+    this.drawHand();
+    this.pickEvent();
+    s.phase = 'event';
+    if (s.lockedOut) {
+      // Nobody is in charge: the interim committee picks something at random.
+      const ev = this.currentEvent();
+      const choices = ev.choices.filter((c) => !c.cond || c.cond(this));
+      const idx = Math.floor(this.rand() * choices.length);
+      this.log(`🪑 With no CEO, an interim committee handles "${ev.title}" and picks: ${choices[idx].label}.`, 'bad');
+      this.applyChoice(choices[idx]);
+    }
+  }
+
+  drawHand() {
+    const s = this.s;
+    const pool = Object.keys(ACTIONS).filter((id) => !ACTIONS[id].cond || ACTIONS[id].cond(this));
+    const hand = [];
+    while (hand.length < s.handSize && hand.length < pool.length) {
+      const id = this.weightedPick(pool.filter((p) => !hand.includes(p)), (p) => ACTIONS[p].weight || 1);
+      hand.push(id);
+    }
+    s.hand = hand;
+  }
+
+  mulligan() {
+    const s = this.s;
+    if (!this.has('mulligan') || s.mulliganUsed || s.phase !== 'actions') return;
+    s.mulliganUsed = true;
+    this.drawHand();
+    this.log('🔁 Mulligan: you threw out the strategy deck and asked for a new one.', 'info');
+  }
+
+  pickEvent() {
+    const s = this.s;
+    if (this.chance(s.skeletons / 100)) {
+      s.event = { id: SCANDAL_EVENT.id };
+      s.skeletons = Math.max(0, s.skeletons - 20);
+      return;
+    }
+    const immune = this.cls.immuneTags || [];
+    const all = [...EVENTS, ...(this.cls.events || [])].filter(
+      (e) => (!e.cond || e.cond(this)) && !s.recentEvents.includes(e.id)
+    );
+    let ev = this.weightedPick(all, (e) => e.weight || 1);
+    if (ev.tags && ev.tags.some((t) => immune.includes(t))) {
+      this.log(`🧠 Institutional Memory: "${ev.title}"? You tried that in 1994. Disaster averted before it started.`, 'class');
+      const safe = all.filter((e) => !(e.tags || []).some((t) => immune.includes(t)));
+      ev = this.weightedPick(safe, (e) => e.weight || 1);
+    }
+    s.event = { id: ev.id };
+    s.recentEvents.push(ev.id);
+    if (s.recentEvents.length > 5) s.recentEvents.shift();
+  }
+
+  currentEvent() {
+    if (!this.s.event) return null;
+    const id = this.s.event.id;
+    if (id === SCANDAL_EVENT.id) return SCANDAL_EVENT;
+    return [...EVENTS, ...(this.cls.events || [])].find((e) => e.id === id);
+  }
+
+  visibleChoices() {
+    const ev = this.currentEvent();
+    return ev ? ev.choices.filter((c) => !c.cond || c.cond(this)) : [];
+  }
+
+  chooseEvent(idx) {
+    if (this.s.phase !== 'event') return;
+    const choice = this.visibleChoices()[idx];
+    if (!choice) return;
+    if (choice.cost && !this.canAfford(choice.cost)) return;
+    this.applyChoice(choice);
+  }
+
+  applyChoice(choice) {
+    const ev = this.currentEvent();
+    this.log(`${ev.emoji || '⚡'} ${ev.title} → ${choice.label}`, 'event');
+    choice.effect(this);
+    this.afterEvent();
+  }
+
+  dismissEvent(reason) {
+    const ev = this.currentEvent();
+    this.log(`${ev.emoji || '⚡'} ${ev.title} → ${reason}`, 'class');
+    this.afterEvent();
+  }
+
+  afterEvent() {
+    const s = this.s;
+    s.event = null;
+    s.phase = 'actions';
+    if (s.lockedOut) this.endQuarter();
+  }
+
+  canPlay(id) {
+    const a = ACTIONS[id];
+    if (this.s.phase !== 'actions' || this.s.ap < 1) return false;
+    if (a.cost && !this.canAfford(a.cost(this))) return false;
+    if (a.capital && this.s.cash < this.costOf(a.capital(this))) return false;
+    return true;
+  }
+
+  playCard(handIdx) {
+    const s = this.s;
+    const id = s.hand[handIdx];
+    if (!id || !this.canPlay(id)) return;
+    const a = ACTIONS[id];
+    s.ap -= 1;
+    s.hand.splice(handIdx, 1);
+    a.play(this);
+    if (this.has('synergy')) this.tempRev(0.4, 'Synergy');
+    this.cls.onCard?.(this, id);
+  }
+
+  abilityState(ab) {
+    const s = this.s;
+    if (s.over) return { ok: false, why: '' };
+    if (!ab.phases.includes(s.phase)) return { ok: false, why: ab.phases.includes('event') ? 'Use during a curveball' : 'Use during the action phase' };
+    if (s.lockedOut) return { ok: false, why: 'You are not in the building' };
+    const last = s.abilityLast[ab.id];
+    const cd = ab.cooldown || 1;
+    if (last !== undefined && s.quarter - last < cd) {
+      const left = cd - (s.quarter - last);
+      return { ok: false, why: left === 1 && cd === 1 ? 'Used this quarter' : `Ready in ${left} quarter${left > 1 ? 's' : ''}` };
+    }
+    if (ab.canUse) {
+      const r = ab.canUse(this);
+      if (r !== true) return { ok: false, why: typeof r === 'string' ? r : 'Unavailable' };
+    }
+    return { ok: true, why: '' };
+  }
+
+  useAbility(id) {
+    const ab = (this.cls.abilities || []).find((a) => a.id === id);
+    if (!ab || !this.abilityState(ab).ok) return;
+    this.s.abilityLast[id] = this.s.quarter;
+    ab.use(this);
+  }
+
+  endQuarter() {
+    const s = this.s;
+    if (s.phase !== 'actions') return;
+
+    this.cls.onEndQuarter?.(this);
+    if (this.has('think_tank')) this.meter(5);
+
+    // Low morale = attrition
+    if (s.morale < 15) {
+      this.growth(-0.01);
+      this.log('🚪 Morale is in the basement. People are quietly leaving; growth slips.', 'bad');
+    }
+
+    const effGrowth = s.growth + (s.morale - 50) / 1000 + (s.rep - 50) / 1000 + (this.cls.growthBonus ? this.cls.growthBonus(this) : 0);
+    s.revenue = Math.max(1, s.revenue * (1 + effGrowth));
+    s.costs = s.costs * (1 + COST_CREEP);
+    s.growth += (GROWTH_FLOOR - s.growth) * GROWTH_DECAY;
+
+    const qRev = s.revenue + s.tempRev;
+    const cogs = Math.max(0, qRev) * s.varCost;
+    const profit = qRev - cogs - s.costs - s.tempCost;
+    s.cash += qRev - cogs - s.costs;
+    const target = this.target();
+    const hit = profit >= target;
+
+    s.history.push({ q: s.quarter, revenue: r2(qRev), costs: r2(cogs + s.costs + s.tempCost), cogs: r2(cogs), fixed: r2(s.costs), oneOff: r2(s.tempCost), profit: r2(profit), target, hit, growth: effGrowth });
+    s.totalProfit += profit;
+    const oldComp = s.comp;
+    s.comp = r2(s.comp * 1.25 + 0.5);
+
+    if (hit) {
+      this.log(`✅ Q${s.quarter}: profit ${fmt(profit)} beat the ${fmt(target)} target.`, 'good');
+      this.morale(4);
+      s.streak = (s.streak || 0) + 1;
+      if (s.streak >= 2 && s.strikes > 0) {
+        s.strikes -= 1;
+        s.streak = 0;
+        this.log('🤝 Two good quarters in a row: the board regains some confidence. One strike removed.', 'good');
+      }
+    } else {
+      s.streak = 0;
+      s.strikes += 1;
+      this.log(`❌ Q${s.quarter}: profit ${fmt(profit)} missed the ${fmt(target)} target. Board strike ${s.strikes}/${s.maxStrikes}.`, 'bad');
+      if (!this.cls.noMissPanic) {
+        this.morale(-8);
+        this.rep(-5);
+      } else {
+        this.log('🧛 Long Game Strategist: "Quarterly earnings are a mental illness." No panic.', 'class');
+      }
+    }
+    this.cls.onAfterResults?.(this, hit);
+    this.log(`🪂 Golden Parachute: regardless of all that, your personal compensation rose from ${fmt(oldComp)} to ${fmt(s.comp)}.`, 'system');
+
+    // Game over checks
+    if (!s.over) {
+      if (s.cash < 0) {
+        s.over = { win: false, reason: 'Bankrupt. The company ran out of cash. Your parachute deploys flawlessly.' };
+      } else if (s.strikes >= s.maxStrikes) {
+        s.over = { win: false, reason: `Fired. The board ran out of patience after ${s.strikes} missed quarters.` };
+      } else if (s.quarter >= MAX_QUARTERS) {
+        s.over = { win: true, reason: 'You survived 12 quarters and rang the IPO bell. Somehow.' };
+      }
+    }
+
+    if (!s.over && hit) {
+      s.perkChoices = this.rollPerks();
+    }
+    s.phase = s.over ? 'over' : 'report';
+  }
+
+  rollPerks() {
+    const pool = Object.keys(PERKS).filter(
+      (id) => !this.s.perks.includes(id) && (!PERKS[id].cls || PERKS[id].cls === this.s.classId)
+    );
+    const out = [];
+    while (out.length < 3 && pool.length) {
+      const id = this.weightedPick(pool, (p) => PERKS[p].weight || 1);
+      out.push(id);
+      pool.splice(pool.indexOf(id), 1);
+    }
+    return out;
+  }
+
+  choosePerk(id) {
+    const s = this.s;
+    if (!s.perkChoices || !s.perkChoices.includes(id)) return;
+    s.perks.push(id);
+    PERKS[id].apply?.(this);
+    this.log(`🎁 Perk acquired: ${PERKS[id].emoji} ${PERKS[id].name}`, 'good');
+    s.perkChoices = null;
+  }
+
+  nextQuarter() {
+    const s = this.s;
+    if (s.phase !== 'report' || s.perkChoices) return;
+    s.quarter += 1;
+    this.startQuarter();
+  }
+
+  score() {
+    const s = this.s;
+    return r2(s.totalProfit * (s.over && s.over.win ? 1.5 : 1));
+  }
+
+  /** Called by content when something ends the run immediately. */
+  gameOver(win, reason) {
+    this.s.over = { win, reason };
+    this.s.phase = 'over';
+  }
+}
+
+export function fmt(m) {
+  const neg = m < 0;
+  const a = Math.abs(m);
+  const str = a >= 1000 ? `$${(a / 1000).toFixed(2)}B` : a >= 100 ? `$${a.toFixed(0)}M` : `$${a.toFixed(1)}M`;
+  return (neg ? '-' : '') + str;
+}
