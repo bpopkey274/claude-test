@@ -1,96 +1,38 @@
-# Randomized Logo Generator - Proof of Concept
+# 📈 CEO Simulator
 
-A pure JavaScript procedural logo generator that creates professional-looking logos using design principles and controlled randomization.
+A browser-based business roguelike. Pick a CEO archetype, survive 12 quarters, and beat Wall Street's ever-rising profit target. Every CEO has real strengths and real weaknesses that throw curveballs at you.
 
-## Features
+## Play
 
-- **8 Logo Templates**: Multiple design patterns including geometric shapes, letter marks, waves, monograms, and shields
-- **Smart Color Palettes**: Generates harmonious color schemes (monochromatic, complementary, analogous, triadic)
-- **Design Principles**: Incorporates balance, symmetry, contrast, and hierarchy
-- **Pure SVG Output**: Scalable vector graphics that work at any size
-- **No Dependencies**: Vanilla JavaScript only
-- **Interactive Demo**: Beautiful web interface to generate and download logos
+Every push to `master` deploys automatically to GitHub Pages (see `.github/workflows/deploy.yml`).
+Open the Pages URL, pick a CEO, and use **🔗 Challenge a friend** to send a link with the same seed.
 
-## Quick Start
+## How it's built
 
-1. Open `index.html` in any modern web browser
-2. Click "Generate 6 Random Logos" to see examples
-3. Click "Regenerate" on any logo to create a new variation
-4. Click "Download SVG" to save any logo
+Plain HTML + CSS + JavaScript modules. No build step, no dependencies.
 
-## Logo Types
+| File | What's in it |
+|---|---|
+| `js/ceos.js` | The four CEO classes: stats, passives, abilities, class-only events |
+| `js/content.js` | Action cards, curveball events, perks |
+| `js/engine.js` | Turn flow, economy, targets, scoring (no DOM; runs in Node) |
+| `js/main.js` | Rendering and input |
+| `css/style.css` | Styles |
+| `tools/sim.js` | Headless balance simulator |
 
-The generator creates 8 different logo styles:
+### Run locally
 
-1. **Geometric Circle** - Concentric circles and rings
-2. **Geometric Square** - Rotated squares with depth
-3. **Letter Mark** - Bold typography on geometric backgrounds
-4. **Abstract Waves** - Flowing wave patterns
-5. **Symmetric Shape** - Polygons with mirrored elements
-6. **Layered Shapes** - Overlapping geometric forms
-7. **Monogram** - Overlapping letterforms
-8. **Shield** - Badge-style logos
-
-## Usage in Code
-
-```javascript
-// Create a new generator instance
-const generator = new LogoGenerator();
-
-// Generate a random logo (returns SVG string)
-const logo = generator.generate(400, 400);
-
-// Generate with a seed for reproducibility
-const logo2 = generator.generate(400, 400, 'my-seed-string');
-
-// Insert into DOM
-document.getElementById('container').innerHTML = logo;
+```sh
+python3 -m http.server 8000   # then open http://localhost:8000
+node tools/sim.js 300         # random-bot balance check
+SMART=1 node tools/sim.js 60  # lookahead-bot balance check
+TRACE=pivot node tools/sim.js # print one full run's log
 ```
 
-## Color Schemes
+## Game loop
 
-The generator uses four color harmony types:
+1. **Curveball**: a random event (generic or CEO-specific). Choose a response, or use an ability to make it go away.
+2. **Make moves**: draw a hand of action cards and play up to 2 (perks can raise this).
+3. **Results**: profit = revenue − cost of goods (35%) − recurring costs − one-off spending. Beat the target → pick a perk. Miss → board strike. 3 strikes = fired. Two hits in a row remove a strike.
 
-- **Monochromatic**: Variations of a single hue
-- **Complementary**: Opposite colors on the color wheel
-- **Analogous**: Adjacent colors on the color wheel
-- **Triadic**: Three evenly spaced colors
-
-## Design Philosophy
-
-This generator follows these principles to ensure logos "make sense":
-
-1. **Constrained Randomness** - Random choices within predefined design templates
-2. **Color Harmony** - Scientifically-based color combinations
-3. **Visual Balance** - Centered designs with symmetry where appropriate
-4. **Hierarchy** - Clear focal points and layering
-5. **Scalability** - SVG ensures crisp rendering at any size
-
-## Files
-
-- `logo-generator.js` - Core logo generation engine
-- `index.html` - Interactive demo and documentation
-- `README.md` - This file
-
-## Browser Support
-
-Works in all modern browsers that support:
-- SVG
-- ES6 JavaScript
-- CSS Grid
-
-## Future Enhancements
-
-Potential additions for a production version:
-
-- More logo templates (wordmarks, emblems, combination marks)
-- Custom color palette input
-- Font variations for text-based logos
-- Export to PNG/JPG
-- Animation options
-- Template preview/selection
-- Parameter controls (complexity, style preferences)
-
-## License
-
-This is a proof of concept. Feel free to use and modify as needed.
+Score = total profit across the run (×1.5 if you reach the IPO).
