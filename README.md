@@ -60,3 +60,5 @@ Checks:
 4. **Results**: profit = revenue − cost of goods (35%) − recurring costs − one-off spending. Beat the target → pick a perk. Miss → board strike. 3 strikes = fired. After a quarter you beat the target, the board meets and you can pitch them to wipe a strike. On your last strike you get one final pitch to keep your job.
 
 Score = total profit across the run (×1.5 if you reach the IPO).
+
+<!-- deploy test: 2026-12-18 -->
