@@ -17,7 +17,10 @@ Plain HTML + CSS + JavaScript modules. No build step, no dependencies.
 | `js/content.js` | Action cards, curveball events, perks |
 | `js/engine.js` | Turn flow, economy, targets, scoring (no DOM; runs in Node) |
 | `js/main.js` | Rendering and input |
-| `css/style.css` | Styles |
+| `js/sprites.js` | Pixel-art CEO portraits (16x16 grids you can redraw) |
+| `js/audio.js` | Synthesized lo-fi chiptune loop and sound effects |
+| `css/style.css` | 8-bit, mobile-only styles |
+| `fonts/` | Press Start 2P + VT323 pixel fonts (SIL OFL) |
 | `tools/sim.js` | Headless balance simulator |
 
 ### Run locally
