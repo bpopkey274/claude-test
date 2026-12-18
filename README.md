@@ -15,6 +15,7 @@ Plain HTML + CSS + JavaScript modules. No build step, no dependencies.
 |---|---|
 | `js/ceos.js` | The four CEO classes: stats, passives, abilities, class-only events |
 | `js/content.js` | Action cards, curveball events, perks |
+| `js/staff.js` | Employees, traits, legendary hires, business units, intel forecasts |
 | `js/engine.js` | Turn flow, economy, targets, scoring (no DOM; runs in Node) |
 | `js/main.js` | Rendering and input |
 | `js/sprites.js` | Pixel-art CEO portraits (16x16 grids you can redraw) |
@@ -34,8 +35,9 @@ TRACE=pivot node tools/sim.js # print one full run's log
 
 ## Game loop
 
-1. **Curveball**: a random event (generic or CEO-specific). Choose a response, or use an ability to make it go away.
-2. **Make moves**: draw a hand of action cards and play up to 2 (perks can raise this).
-3. **Results**: profit = revenue − cost of goods (35%) − recurring costs − one-off spending. Beat the target → pick a perk. Miss → board strike. 3 strikes = fired. Two hits in a row remove a strike.
+1. **Staff up**: assign employees (stats: Creativity, Grind, Charm, Integrity) to Product, Sales, Ops and Legal, and hire from 3 candidates. Two intel cards show which units need to hit a score this quarter.
+2. **Curveball**: a random event (generic or CEO-specific). Choose a response, or use an ability to make it go away.
+3. **Make moves**: draw a hand of action cards and play up to 2 (perks can raise this).
+4. **Results**: profit = revenue − cost of goods (35%) − recurring costs − one-off spending. Beat the target → pick a perk. Miss → board strike. 3 strikes = fired. Two hits in a row remove a strike.
 
 Score = total profit across the run (×1.5 if you reach the IPO).

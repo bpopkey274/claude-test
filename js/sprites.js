@@ -127,3 +127,52 @@ export function renderSprite(id, { bg = true, cls = 'sprite' } = {}) {
   cache[key] = svg;
   return svg;
 }
+
+// ---------------------------------------------------------------- employee avatars
+// Procedural 12x12 faces from an employee's `look` ({ skin, hair, style, shirt }).
+const SKINS = ['#f6d1b1', '#e8b896', '#c68e64', '#9a6440', '#6b4428'];
+const HAIR = { K: '#1d1a1a', B: '#5a3a22', Y: '#e8c05a', R: '#b8452a', G: '#b8b8c0', P: '#ff6fb5' };
+const FRAME = { common: '#2c2c48', rare: '#1c3f6e', legend: '#6e5310' };
+const FACE = [
+  '....HHHH....',
+  '...HHHHHH...',
+  '..HHSSSSHH..',
+  '..HSSSSSSH..',
+  '..SSESSESS..',
+  '..SSSSSSSS..',
+  '..SSSMMSSS..',
+  '...SSSSSS...',
+  '....SSSS....',
+  '..TTTTTTTT..',
+  '.TTTTTTTTTT.',
+  '.TTTTTTTTTT.',
+];
+
+function faceGrid(style) {
+  const g = FACE.map((r) => r.split(''));
+  if (style === 1) { // spiky
+    g[0] = '...H.HH.H...'.split('');
+    g[1] = '..HHHHHHHH..'.split('');
+  } else if (style === 2) { // long
+    for (let y = 2; y <= 9; y++) { g[y][1] = 'H'; g[y][10] = 'H'; }
+    for (let y = 2; y <= 4; y++) { g[y][2] = 'H'; g[y][9] = 'H'; }
+  }
+  return g;
+}
+
+export function renderEmployee(e, cls = 'avatar') {
+  const key = `emp|${JSON.stringify(e.look)}|${e.rarity}|${cls}`;
+  if (cache[key]) return cache[key];
+  const look = e.look || { skin: 1, hair: 'K', style: 0, shirt: '#555' };
+  const pal = { H: HAIR[look.hair] || HAIR.K, S: SKINS[look.skin] || SKINS[1], E: '#111', M: '#7a2a2a', T: look.shirt };
+  let rects = '';
+  faceGrid(look.style).forEach((row, y) => {
+    row.forEach((ch, x) => {
+      if (ch !== '.' && pal[ch]) rects += `<rect x="${x}" y="${y}" width="1" height="1" fill="${pal[ch]}"/>`;
+    });
+  });
+  const border = e.rarity === 'legend' ? '<rect x="-1" y="-1" width="14" height="14" fill="none" stroke="#f5c542" stroke-width="1"/>' : '';
+  const svg = `<svg class="${cls}" viewBox="-1 -1 14 14" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="-1" y="-1" width="14" height="14" fill="${FRAME[e.rarity] || FRAME.common}"/>${rects}${border}</svg>`;
+  cache[key] = svg;
+  return svg;
+}

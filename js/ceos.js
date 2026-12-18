@@ -1,12 +1,14 @@
 // CEO classes. Each class hooks into the engine:
 //   init(g), onQuarterStart(g), onEndQuarter(g), onAfterResults(g, hit), onLaunch(g, ok), onCard(g, id)
 //   growthBonus(g) -> extra growth per quarter
-//   flags: spendMult, launchBonus, talentCeiling, repCap, vampire, contrarian, noMissPanic, maxStrikes, immuneTags, shrugOffChance
+//   staffing: salaryMult(g), recruitOdds(g) -> { legend, rare }, noPoaching
+//   flags: spendMult, launchBonus, repCap, vampire, contrarian, noMissPanic, maxStrikes, immuneTags, shrugOffChance
 //   meter: { label, color, hidden? } shown in the sidebar, stored in g.s.c.meter
 //   abilities: [{ id, name, emoji, phases: ['event'|'actions'], cooldown, desc(g), canUse(g) -> true|string, use(g) }]
 //   events: class-only curveballs (same shape as content.js EVENTS)
 import { fmt } from './engine.js';
 import { companyName, vertical } from './content.js';
+import { cull } from './staff.js';
 
 const LIFESTYLE = [
   'Private jet "for recruiting"', 'Wellness retreat in Bali', 'Glass office with no doors',
@@ -31,14 +33,14 @@ export const CEOS = {
     pros: [
       'Hype boosts growth. Charisma Raise prints cash based on Hype, not revenue.',
       'Pivot! wipes this quarter\'s morale and rep losses and resets Hype to 60.',
-      'Talent Magnet: early hires work for equity. Costs −15% for the first 4 quarters, and hiring is cheap.',
+      'Talent Magnet: brilliant people work for equity. Salaries are 60% cheaper for the first 4 quarters, and great candidates show up far more often.',
       'Press Cycle Hijack buries any curveball.',
     ],
     cons: [
       'Due Diligence Clock: after each raise, you must raise again before a journalist sees your metrics. The clock gets shorter.',
       'Lifestyle Overhead: 5% of revenue goes to jets and glass offices. Can\'t be turned off.',
       'Hidden Whistleblower odds compound while Hype is high.',
-      'Hype under 30 for 2 quarters: early employees leave in clusters.',
+      'Hype under 30 for 2 quarters: ~40% of your staff quit together. They had a group chat.',
       'Each Pivot shrinks your investor pool. After 3, the press applies a Credibility Discount.',
     ],
     init(g) {
@@ -46,7 +48,8 @@ export const CEOS = {
       g.s.cash = 14; // starts leaner, relies on raising
     },
     growthBonus: (g) => (g.s.c.meter - 50) / 800,
-    hireCostMult: (g) => (g.s.quarter <= 4 ? 0.4 : 1),
+    salaryMult: (g) => (g.s.quarter <= 4 ? 0.4 : 1),
+    recruitOdds: (g) => (g.s.quarter <= 4 ? { legend: 0.15, rare: 0.4 } : { legend: 0.07, rare: 0.28 }),
     onLaunch(g, ok) {
       if (!ok) {
         g.s.c.flopped = true;
@@ -59,7 +62,6 @@ export const CEOS = {
     onEndQuarter(g) {
       const s = g.s;
       const c = s.c;
-      if (s.quarter <= 4) g.overhead(-s.costs * 0.15, 'Talent Magnet (equity, not salary)');
       g.overhead(Math.round(s.revenue * 0.05 * 100) / 100, `Lifestyle: ${g.pick(LIFESTYLE)}`);
 
       // Due diligence clock
@@ -93,10 +95,9 @@ export const CEOS = {
         c.lowHype += 1;
         if (c.lowHype >= 2) {
           c.lowHype = 0;
-          g.growth(-0.03);
-          g.morale(-25);
-          g.revPct(-0.08);
-          g.log('🧳 Your early believers leave together. They had a group chat. You lose institutional knowledge in one chunk.', 'bad');
+          const gone = cull(g, 0.4);
+          g.morale(-20);
+          g.log(`🧳 Your early believers leave together: ${gone.map((e) => e.name).join(', ')}. They had a group chat.`, 'bad');
         } else {
           g.log('👀 Your early hires have noticed the Hype is gone. They are talking to each other.', 'class');
         }
@@ -205,12 +206,12 @@ export const CEOS = {
       'Every Override drains hidden Institutional Trust. At zero, the board removes you.',
       'Board Accumulation: hostile directors quietly join. At 5 of 9, you\'re out.',
       'Succession Void: while you\'re gone, nobody can make decisions and the company seizes up.',
-      'Talent Ceiling: senior people won\'t work for you, so hiring adds less growth.',
+      'Talent Ceiling: legends will never work for you, and rare candidates are scarce.',
       'Iconoclast Tariff: flopped products become zombie projects that drain cash for 2 quarters.',
     ],
     spendMult: 0.75,
     launchBonus: 0.15,
-    talentCeiling: true,
+    recruitOdds: () => ({ legend: 0, rare: 0.12 }),
     immuneTags: ['rookie'],
     init(g) {
       Object.assign(g.s.c, { meter: 15, trust: 8, hostile: 2, ousted: 0, returned: false, struggledWhileOut: false, zombies: [], overrideArmed: false, overrides: 0 });
@@ -368,7 +369,7 @@ export const CEOS = {
     shrugOffChance: 0.3,
     init(g) {
       Object.assign(g.s.c, { meter: 35, layoffTimer: 5, moonshots: 0, postedThisQ: false });
-      g.s.morale = 50;
+      g.s.morale = 58;
     },
     onQuarterStart(g) {
       const c = g.s.c;
@@ -389,7 +390,7 @@ export const CEOS = {
       const s = g.s;
       const c = s.c;
       g.meter(4);
-      g.overhead(Math.round((0.2 + c.meter * 0.02) * 100) / 100, 'Legal fees (permanent aggro)');
+      g.overhead(Math.round((0.1 + c.meter * 0.015) * 100) / 100, 'Legal fees (permanent aggro)');
       if (c.moonshots) g.overhead(c.moonshots * 0.8, `Moonshots (${c.moonshots}): tunnels, rockets, etc.`);
 
       if (!s.announced) {
@@ -401,16 +402,17 @@ export const CEOS = {
         s.rep = Math.min(50, s.rep + 8);
         g.log('♻️ Chaos Immunity: everything resets by Thursday. Reputation drifts back up.', 'class');
       }
-      if (g.chance(0.3)) g.tempRev(Math.round(s.revenue * 0.2 * 10) / 10, 'Government contract (the irony)');
+      if (g.chance(0.35)) g.tempRev(Math.round(s.revenue * 0.2 * 10) / 10, 'Government contract (the irony)');
 
       c.layoffTimer -= 1;
       if (c.layoffTimer <= 0) {
         c.layoffTimer = 5;
-        g.costsPct(-0.2);
+        const gone = cull(g, 0.4);
+        g.costsPct(-0.1);
         g.morale(-30);
         g.overhead(3, 'Layoff lawsuits');
         g.meter(10);
-        g.log('🪓 MASS LAYOFF ADDICTION: you fire 40% of staff "for efficiency." Costs down, morale obliterated, lawyers thrilled.', 'bad');
+        g.log(`🪓 MASS LAYOFF ADDICTION: you fire 40% of staff "for efficiency" (${gone.map((e) => e.name).join(', ')}). Morale obliterated, lawyers thrilled.`, 'bad');
       } else if (c.layoffTimer === 1) {
         g.log('🪓 You\'ve started using the word "hardcore" in meetings again. Layoffs are coming.', 'class');
       }
@@ -446,16 +448,16 @@ export const CEOS = {
       },
       {
         id: 'hardcore', name: '"Hardcore" Edict', emoji: '💀', phases: ['actions'], cooldown: 4,
-        desc: () => 'Everyone signs a loyalty pledge or is fired. 50%: +3% growth, costs −10%. 50%: −30 morale, −2% growth.',
+        desc: () => 'Everyone signs a loyalty pledge or is fired. 50%: everyone gets +2 Grind, costs −10%. 50%: your best people quit, −30 morale.',
         use(g) {
           if (g.chance(0.5)) {
-            g.growth(0.03);
+            g.s.staff.forEach((e) => { e.stats.gri = Math.min(10, e.stats.gri + 2); });
             g.costsPct(-0.1);
-            g.log('💀 The pledge works. The survivors ship like maniacs.', 'good');
+            g.log('💀 The pledge works. The survivors ship like maniacs. +2 Grind for everyone.', 'good');
           } else {
+            const gone = cull(g, 0.25, { best: true });
             g.morale(-30);
-            g.growth(-0.02);
-            g.log('💀 The pledge backfires. The best people leave; the rest are scared.', 'bad');
+            g.log(`💀 The pledge backfires. Your best people leave: ${gone.map((e) => e.name).join(', ')}.`, 'bad');
           }
         },
       },
@@ -505,6 +507,7 @@ export const CEOS = {
       'Board Whisperer: spend Influence to quietly remove a competitor\'s CEO.',
       'Long Game: 4 board strikes instead of 3, and missed targets don\'t cause panic.',
       'Contrarian Alpha: unique "buy the dip" option in downturns.',
+      'Cult Founder Energy: your staff are never poached. They would never.',
     ],
     cons: [
       'Weirdo Ceiling: reputation can never go above 60.',
@@ -517,6 +520,7 @@ export const CEOS = {
     vampire: true,
     contrarian: true,
     noMissPanic: true,
+    noPoaching: true,
     maxStrikes: 4,
     init(g) {
       Object.assign(g.s.c, { meter: 30, share: 10, tellTimer: 4 });
@@ -527,7 +531,7 @@ export const CEOS = {
       const s = g.s;
       const c = s.c;
       g.meter(8);
-      c.share = Math.min(45, c.share + 2);
+      c.share = Math.min(45, c.share + 1.5);
       g.overhead(Math.round(s.revenue * 0.03 * 100) / 100, `Youth potion: ${g.pick(YOUTH)}`);
 
       // Cult founder energy: morale polarises

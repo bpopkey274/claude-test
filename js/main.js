@@ -2,7 +2,8 @@
 import { Game, MAX_QUARTERS, fmt, randomSeed } from './engine.js';
 import { CEOS } from './ceos.js';
 import { ACTIONS, PERKS } from './content.js';
-import { renderSprite } from './sprites.js';
+import { renderSprite, renderEmployee } from './sprites.js';
+import { UNITS, STATS, STAT_SHORT, TRAITS, SLOTS_PER_UNIT, MAX_STAFF, unitScore, unitMembers, unitEffectText, contribution, signingCost, salaryOf, intelDef, poachRisk } from './staff.js';
 import { startMusic, stopMusic, isPlaying, sfx } from './audio.js';
 
 const SAVE_KEY = 'ceo-sim-save-v1';
@@ -117,14 +118,16 @@ function meterBar(label, value, color) {
 function hud() {
   const s = game.s;
   const cls = game.cls;
+  const proj = game.projectProfit();
   return `<section class="hud">
     <div class="hud-top">
       <div class="portrait">${renderSprite(s.classId)}</div>
       <div class="hud-main">
         <div class="hud-name">${esc(s.company)}</div>
-        <div class="hud-row">
+        <div class="hud-row ${proj === null ? '' : 'four'}">
           <div><small>CASH</small><b class="${s.cash < 3 ? 'bad' : ''}">${fmt(s.cash)}</b></div>
           <div><small>TARGET</small><b>${fmt(game.target())}</b></div>
+          ${proj === null ? '' : `<div><small>PROJ.</small><b class="${proj >= game.target() ? 'good' : 'bad'}">${fmt(proj)}</b></div>`}
           <div><small>STRIKES</small><b class="strikes">${'■'.repeat(s.strikes)}<span>${'□'.repeat(Math.max(0, s.maxStrikes - s.strikes))}</span></b></div>
         </div>
       </div>
@@ -139,7 +142,8 @@ function hud() {
 function playTab() {
   const s = game.s;
   let body = '';
-  if (s.phase === 'event') body = eventPanel() + abilitiesPanel('event');
+  if (s.phase === 'plan') body = planPanel();
+  else if (s.phase === 'event') body = eventPanel() + abilitiesPanel('event');
   else if (s.phase === 'actions') body = actionsPanel() + abilitiesPanel('actions');
   else if (s.phase === 'report') body = reportPanel();
   else if (s.phase === 'over') body = overPanel();
@@ -153,14 +157,118 @@ function newsTicker() {
   return `<div class="ticker">${recent.map((e) => `<div class="tick ${e.kind}">${esc(e.msg)}</div>`).join('')}</div>`;
 }
 
+// ---------------------------------------------------------------- planning (staffing)
+let fireArmed = null; // employee id awaiting a second tap to confirm firing
+
+function statLine(e, unitId) {
+  const hi = unitId ? [UNITS[unitId].primary, UNITS[unitId].secondary] : [];
+  return `<div class="stats4">${STATS.map((k) => `<span class="${k === hi[0] ? 'pri' : k === hi[1] ? 'sec' : ''}">${STAT_SHORT[k]}<b>${e.stats[k]}</b></span>`).join('')}</div>`;
+}
+
+function empHeader(e) {
+  const trait = e.trait ? TRAITS[e.trait] : null;
+  return `<div class="emp-head">
+    <div class="emp-av">${renderEmployee(e)}</div>
+    <div class="emp-id">
+      <div class="emp-name ${e.rarity}">${esc(e.name)}${e.rarity === 'legend' ? ' ★' : e.rarity === 'rare' ? ' ◆' : ''}</div>
+      ${e.title ? `<div class="emp-title">"${esc(e.title)}"</div>` : ''}
+      ${trait ? `<div class="emp-trait"><b>${esc(trait.name)}:</b> ${esc(trait.desc)}</div>` : ''}
+    </div>
+  </div>`;
+}
+
+function intelPanel() {
+  const s = game.s;
+  return `<div class="intel">${s.forecasts.map((f) => {
+    const d = intelDef(f.id);
+    const sc = unitScore(game, f.unit);
+    const ok = sc >= f.need;
+    return `<div class="intel-card ${d.kind}">
+      <div class="row between"><b>${d.kind === 'opp' ? '★ OPPORTUNITY' : '⚠ THREAT'}</b><span class="${ok ? 'good' : 'bad'}">${UNITS[f.unit].short} ${sc}/${f.need} ${ok ? '✓' : '✗'}</span></div>
+      <div class="intel-title">${esc(d.title)}</div>
+      <div class="intel-out">${d.kind === 'opp' ? `If ${esc(UNITS[f.unit].name)} hits ${f.need}: ${esc(d.win)}` : `If ${esc(UNITS[f.unit].name)} is under ${f.need}: ${esc(d.lose)}`}</div>
+    </div>`;
+  }).join('')}</div>`;
+}
+
+function unitsPanel() {
+  return `<div class="units">${Object.entries(UNITS).map(([id, u]) => {
+    const mem = unitMembers(game, id);
+    const need = game.s.forecasts.find((f) => f.unit === id);
+    return `<div class="unit ${need ? 'flag' : ''}">
+      <div class="row between"><b>${u.emoji} ${u.short}</b><span class="unit-score">${unitScore(game, id)}</span></div>
+      <div class="unit-fx">${esc(unitEffectText(game, id))}</div>
+      <div class="unit-mem">${Array.from({ length: SLOTS_PER_UNIT }, (_, i) => (mem[i] ? `<span class="mini-av">${renderEmployee(mem[i])}</span>` : '<span class="mini-av empty"></span>')).join('')}</div>
+      <div class="unit-need">${STAT_SHORT[u.primary]}×2 + ${STAT_SHORT[u.secondary]}</div>
+    </div>`;
+  }).join('')}</div>`;
+}
+
+function rosterPanel() {
+  const s = game.s;
+  const order = Object.keys(UNITS);
+  const rank = (e) => (e.unit ? order.indexOf(e.unit) : 9);
+  return [...s.staff].sort((a, b) => rank(a) - rank(b)).map((e) => {
+    const risk = poachRisk(game, e);
+    return `<div class="emp">
+      ${empHeader(e)}
+      ${statLine(e, e.unit)}
+      <div class="emp-meta">${fmt(salaryOf(game, e))}/q${e.unit ? ` · adds <b>${Math.round(contribution(game, e))}</b> to ${UNITS[e.unit].short}` : ' · <span class="bad">benched</span>'}${risk >= 0.1 ? ' · <span class="bad">poach risk!</span>' : ''}</div>
+      <div class="seg">
+        ${Object.entries(UNITS).map(([id, u]) => {
+          const full = e.unit !== id && unitMembers(game, id).length >= SLOTS_PER_UNIT;
+          return `<button class="${e.unit === id ? 'on' : ''}" data-act="assign" data-emp="${e.id}" data-unit="${id}" ${full ? 'disabled' : ''}>${u.short}<i>${Math.round(contribution(game, e, id))}</i></button>`;
+        }).join('')}
+        <button class="${!e.unit ? 'on' : ''}" data-act="assign" data-emp="${e.id}" data-unit="">—<i>bench</i></button>
+      </div>
+      <button class="fire ${fireArmed === e.id ? 'armed' : ''}" data-act="fire" data-emp="${e.id}">${fireArmed === e.id ? 'TAP AGAIN TO FIRE' : 'fire'}</button>
+    </div>`;
+  }).join('');
+}
+
+function recruitPanel() {
+  const s = game.s;
+  const full = s.staff.length >= MAX_STAFF;
+  if (!s.candidates.length) return '<p class="muted">No more candidates this quarter.</p>';
+  return s.candidates.map((c, i) => `<div class="emp cand">
+      ${empHeader(c)}
+      ${statLine(c)}
+      <div class="emp-meta">Salary ${fmt(salaryOf(game, c))}/q · signing bonus ${fmt(game.costOf(signingCost(c)))}</div>
+      <button class="btn wide" data-act="hire" data-i="${i}" ${full || !game.canAfford(signingCost(c)) ? 'disabled' : ''}>${full ? 'ROSTER FULL' : 'HIRE'}</button>
+    </div>`).join('');
+}
+
+function planPanel() {
+  const s = game.s;
+  return `<div class="box">
+      <div class="step">STEP 1/4 · STAFF UP</div>
+      <p class="muted tight">Put people in units before the quarter starts. A unit scores its main stat ×2 plus its second stat, boosted by morale. Intel tells you which units need to be strong.</p>
+      <div class="step mt">INTEL</div>
+      ${intelPanel()}
+      <div class="step mt">UNITS</div>
+      ${unitsPanel()}
+    </div>
+    <div class="box">
+      <div class="step">ROSTER ${s.staff.length}/${MAX_STAFF}</div>
+      ${rosterPanel()}
+    </div>
+    <div class="box">
+      <div class="step">RECRUITING</div>
+      ${recruitPanel()}
+    </div>
+    <div class="plan-bar">
+      <button class="btn primary wide" data-act="ready">READY · START Q${s.quarter} ▸</button>
+    </div>`;
+}
+
 function eventPanel() {
   const ev = game.currentEvent();
   const choices = game.visibleChoices();
   return `<div class="box event">
-    <div class="step">STEP 1/3 · CURVEBALL</div>
+    <div class="step">STEP 2/4 · CURVEBALL</div>
     <div class="ev-emoji">${ev.emoji || '⚡'}</div>
     <h2>${esc(ev.title)}</h2>
-    <p>${esc(ev.text)}</p>
+    <p>${esc(typeof ev.text === 'function' ? ev.text(game) : ev.text)}</p>
     <div class="choices">
       ${choices.map((c, i) => `<button class="btn choice" data-act="choose" data-i="${i}" ${c.cost && !game.canAfford(c.cost) ? 'disabled' : ''}>
         <b>▸ ${esc(c.label)}</b><span>${esc(c.desc)}</span></button>`).join('')}
@@ -172,7 +280,7 @@ function actionsPanel() {
   const s = game.s;
   return `<div class="box">
     <div class="row between">
-      <div class="step">STEP 2/3 · MAKE MOVES</div>
+      <div class="step">STEP 3/4 · MAKE MOVES</div>
       <div class="ap">${Array.from({ length: s.apMax }, (_, i) => `<i class="${i < s.ap ? '' : 'used'}"></i>`).join('')}</div>
     </div>
     <div class="sofar">This quarter: spend <b class="bad">${fmt(s.tempCost)}</b> · bonus rev <b class="good">${fmt(s.tempRev)}</b></div>
@@ -213,7 +321,7 @@ function reportPanel() {
   const s = game.s;
   const h = s.history[s.history.length - 1];
   return `<div class="box">
-    <div class="step">STEP 3/3 · RESULTS</div>
+    <div class="step">STEP 4/4 · RESULTS</div>
     <div class="verdict ${h.hit ? 'good' : 'bad'}">${h.hit ? 'TARGET BEAT!' : 'TARGET MISSED'}</div>
     <div class="kpis">
       <div class="kpi"><small>PROFIT</small><b class="${h.profit >= 0 ? 'good' : 'bad'}">${fmt(h.profit)}</b></div>
@@ -284,6 +392,10 @@ function statsTab() {
       ${row('Your compensation', fmt(s.comp), 'good')}
       ${row('Seed', esc(s.seed))}
       ${extra}
+    </div>
+    <div class="box">
+      <div class="step">STAFF</div>
+      ${s.staff.map((e) => `<div class="mini-emp"><span class="mini-av">${renderEmployee(e)}</span><span class="grow">${esc(e.name)}${e.rarity === 'legend' ? ' ★' : e.rarity === 'rare' ? ' ◆' : ''}<small>${e.unit ? UNITS[e.unit].name : 'Bench'}${e.trait ? ` · ${TRAITS[e.trait].name}` : ''}</small></span>${statLine(e, e.unit)}</div>`).join('')}
     </div>
     <div class="box">
       <div class="step">ALL CEO POWERS</div>
@@ -368,8 +480,8 @@ function renderSelect() {
           : '<p class="muted">No runs yet. Score = total profit (x1.5 if you IPO).</p>'}
       </div>
       <details class="box"><summary class="step">▸ HOW TO PLAY</summary>
-        <p>Each quarter: <b>1)</b> a curveball hits, pick a response (or use a CEO power). <b>2)</b> play up to 2 action cards. <b>3)</b> see results. Beat the target to pick a perk; miss it for a board strike. 2 good quarters in a row remove a strike.</p>
-        <p>Profit = revenue − cost of goods (35%) − recurring costs − one-off spending. Growth fades over time, so keep investing.</p>
+        <p>Each quarter: <b>1)</b> staff your four units and hire people, using intel about what's coming. <b>2)</b> a curveball hits: pick a response (or use a CEO power). <b>3)</b> play up to 2 action cards. <b>4)</b> see results. Beat the target to pick a perk; miss it for a board strike. 2 good quarters in a row remove a strike.</p>
+        <p>Profit = revenue − cost of goods (35%) − recurring costs − one-off spending. Growth fades over time, so keep investing. Blow past a target and Wall Street raises the next one part of the way toward what you made.</p>
       </details>
     </main>`;
 }
@@ -413,8 +525,14 @@ app.addEventListener('click', (e) => {
     return window.scrollTo(0, 0);
   }
 
+  if (act !== 'fire') fireArmed = null;
   const phaseBefore = game.s.phase;
-  if (act === 'choose') game.chooseEvent(Number(el.dataset.i));
+  if (act === 'assign') game.assignStaff(el.dataset.emp, el.dataset.unit || null);
+  else if (act === 'fire') {
+    if (fireArmed === el.dataset.emp) { game.fireStaff(el.dataset.emp); fireArmed = null; } else fireArmed = el.dataset.emp;
+  } else if (act === 'hire') { if (game.hireCandidate(Number(el.dataset.i))) sfx('perk'); }
+  else if (act === 'ready') game.confirmPlan();
+  else if (act === 'choose') game.chooseEvent(Number(el.dataset.i));
   else if (act === 'play') game.playCard(Number(el.dataset.i));
   else if (act === 'ability') game.useAbility(el.dataset.id);
   else if (act === 'end') game.endQuarter();

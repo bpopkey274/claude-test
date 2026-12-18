@@ -1,13 +1,16 @@
 // Core game engine. No DOM access here so it can be run headless (see tools/sim.js).
 import { CEOS } from './ceos.js';
 import { ACTIONS, EVENTS, PERKS, SCANDAL_EVENT, companyName } from './content.js';
+import * as Staff from './staff.js';
 
 export const MAX_QUARTERS = 12;
 const BASE_TARGET = 1.5;     // $M profit expected in Q1
-const TARGET_GROWTH = 1.16;  // Wall Street wants 16% more profit every quarter
+const TARGET_GROWTH = 1.17;  // Wall Street wants 17% more profit every quarter
 const COST_CREEP = 0.02;     // bloat: recurring costs creep up every quarter
-const GROWTH_FLOOR = 0.02;   // growth drifts back toward this every quarter (market saturation)
+const GROWTH_FLOOR = 0.01;   // growth drifts back toward this every quarter (market saturation)
 const GROWTH_DECAY = 0.2;
+const GROWTH_SOFTCAP = 0.06;  // growth above this only counts at half strength (markets saturate)
+const RATCHET = 0.4;         // after a big quarter, Wall Street raises the bar 40% of the way toward what you just made
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -41,8 +44,8 @@ export class Game {
       quarter: 1,
       cash: 20,
       revenue: 10,
-      growth: 0.03,
-      costs: 5.5,
+      growth: 0.01,
+      costs: 4,
       varCost: 0.35,
       morale: 60,
       rep: 50,
@@ -56,8 +59,13 @@ export class Game {
       hand: [],
       perks: [],
       perkChoices: null,
-      phase: 'event',
+      phase: 'plan',
       event: null,
+      staff: [],
+      candidates: [],
+      forecasts: [],
+      empSeq: 0,
+      legendsSeen: [],
       recentEvents: [],
       tempRev: 0,
       tempCost: 0,
@@ -78,6 +86,7 @@ export class Game {
     const g = new Game(s);
     s.company = companyName(g);
     cls.init(g);
+    Staff.startingStaff(g);
     g.log(`${cls.emoji} You are now CEO of ${s.company}. Wall Street expects more profit every single quarter. Good luck.`, 'system');
     g.startQuarter();
     return g;
@@ -110,7 +119,12 @@ export class Game {
   // ---------- helpers used by content ----------
   log(msg, kind = 'info') { this.s.log.push({ q: this.s.quarter, msg, kind }); }
   has(perkId) { return this.s.perks.includes(perkId); }
-  target(q = this.s.quarter) { return r2(BASE_TARGET * Math.pow(TARGET_GROWTH, q - 1) * this.s.targetMult); }
+  /** Profit target: the base curve, raised part of the way toward last quarter's profit if you blew past it. */
+  target(q = this.s.quarter) {
+    const curve = BASE_TARGET * Math.pow(TARGET_GROWTH, q - 1) * this.s.targetMult;
+    const last = this.s.lastProfit || 0;
+    return r2(last > curve ? curve + (last - curve) * RATCHET : curve);
+  }
 
   costOf(x) { return r2(x * (this.cls.spendMult || 1)); }
   canAfford(x) { return this.s.cash >= this.costOf(x); }
@@ -207,9 +221,13 @@ export class Game {
     if (s.lockedOut) s.ap = 0;
 
     this.drawHand();
-    this.pickEvent();
-    s.phase = 'event';
+    Staff.rollIntel(this);
+    Staff.rollCandidates(this);
+    if (s.quarter === 1) Staff.autoAssign(this);
+    s.phase = 'plan';
     if (s.lockedOut) {
+      this.pickEvent();
+      s.phase = 'event';
       // Nobody is in charge: the interim committee picks something at random.
       const ev = this.currentEvent();
       const choices = ev.choices.filter((c) => !c.cond || c.cond(this));
@@ -217,6 +235,46 @@ export class Game {
       this.log(`🪑 With no CEO, an interim committee handles "${ev.title}" and picks: ${choices[idx].label}.`, 'bad');
       this.applyChoice(choices[idx]);
     }
+  }
+
+  // ---------- planning (staffing) ----------
+  confirmPlan() {
+    if (this.s.phase !== 'plan') return;
+    this.pickEvent();
+    this.s.phase = 'event';
+  }
+  assignStaff(empId, unitId) {
+    if (this.s.phase !== 'plan') return false;
+    return Staff.assign(this, empId, unitId);
+  }
+  autoStaff() {
+    if (this.s.phase === 'plan') Staff.autoAssign(this);
+  }
+  hireCandidate(idx) {
+    if (this.s.phase !== 'plan') return false;
+    return Staff.hire(this, idx);
+  }
+  fireStaff(empId) {
+    if (this.s.phase !== 'plan') return;
+    Staff.fire(this, empId);
+  }
+
+  /** Rough profit forecast for the current quarter: median of a few simulated endings. */
+  projectProfit() {
+    const s = this.s;
+    if (!['plan', 'event', 'actions'].includes(s.phase)) return null;
+    const results = [];
+    const base = JSON.stringify({ ...s, log: [], history: [] });
+    for (let k = 0; k < 5; k++) {
+      const h = new Game(JSON.parse(base));
+      h.s.rngState = (h.s.rngState + (k + 1) * 104729) | 0;
+      h.s.event = null;
+      h.s.phase = 'actions';
+      h.endQuarter();
+      if (h.s.history.length) results.push(h.s.history[h.s.history.length - 1].profit);
+    }
+    results.sort((a, b) => a - b);
+    return results[Math.floor(results.length / 2)];
   }
 
   drawHand() {
@@ -349,6 +407,7 @@ export class Game {
     const s = this.s;
     if (s.phase !== 'actions') return;
 
+    const staffGrowth = Staff.applyStaff(this);
     this.cls.onEndQuarter?.(this);
     if (this.has('think_tank')) this.meter(5);
 
@@ -358,7 +417,8 @@ export class Game {
       this.log('🚪 Morale is in the basement. People are quietly leaving; growth slips.', 'bad');
     }
 
-    const effGrowth = s.growth + (s.morale - 50) / 1000 + (s.rep - 50) / 1000 + (this.cls.growthBonus ? this.cls.growthBonus(this) : 0);
+    let effGrowth = s.growth + staffGrowth + (s.morale - 50) / 1000 + (s.rep - 50) / 1000 + (this.cls.growthBonus ? this.cls.growthBonus(this) : 0);
+    if (effGrowth > GROWTH_SOFTCAP) effGrowth = GROWTH_SOFTCAP + (effGrowth - GROWTH_SOFTCAP) * 0.5;
     s.revenue = Math.max(1, s.revenue * (1 + effGrowth));
     s.costs = s.costs * (1 + COST_CREEP);
     s.growth += (GROWTH_FLOOR - s.growth) * GROWTH_DECAY;
@@ -372,6 +432,7 @@ export class Game {
 
     s.history.push({ q: s.quarter, revenue: r2(qRev), costs: r2(cogs + s.costs + s.tempCost), cogs: r2(cogs), fixed: r2(s.costs), oneOff: r2(s.tempCost), profit: r2(profit), target, hit, growth: effGrowth });
     s.totalProfit += profit;
+    s.lastProfit = profit;
     const oldComp = s.comp;
     s.comp = r2(s.comp * 1.25 + 0.5);
 
