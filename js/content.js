@@ -1,7 +1,7 @@
 // Cards, curveball events and perks. Edit freely: the engine picks things up automatically.
 // Money is in $M. Effects receive `g` (see engine.js helpers: spend, overhead, tempRevPct, growth, morale, rep, ...).
 import { fmt } from './engine.js';
-import { makeEmployee, cull, MAX_STAFF, STATS, UNITS, STAT_NAMES } from './staff.js';
+import { makeEmployee, cull, addStaff, ROSTER_SOFT_CAP, STATS, UNITS, UNIT_IDS, unitScore, contribution, slotCap, staffTotal, isOut } from './staff.js';
 
 const pct = (p) => `${Math.round(p * 100)}%`;
 
@@ -61,13 +61,13 @@ export const ACTIONS = {
   headhunter: {
     name: 'Hire a Headhunter', emoji: '🕵️', tag: 'People',
     cost: () => 1.5,
-    cond: (g) => g.s.staff.length < MAX_STAFF,
+    cond: (g) => g.s.staff.length < ROSTER_SOFT_CAP,
     desc: (g) => `Expense ${fmt(g.costOf(1.5))}. A rare-or-better hire joins your bench right now (${g.cls.recruitOdds && g.cls.recruitOdds(g).legend === 0 ? 'never a legend: they\'ve heard about you' : '30% chance of a legend'}). Staff them next quarter.`,
     play(g) {
       g.spend(1.5, 'Headhunter fee');
       const legendOk = !(g.cls.recruitOdds && g.cls.recruitOdds(g).legend === 0);
       const e = makeEmployee(g, legendOk && g.chance(0.3) ? 'legend' : 'rare');
-      g.s.staff.push(e);
+      addStaff(g, e);
       g.log(`🕵️ The headhunter delivers ${e.name}${e.title ? `, "${e.title}"` : ''}. They're on the bench until next quarter.`, 'good');
     },
   },
@@ -219,6 +219,248 @@ export const ACTIONS = {
       g.morale(10);
       g.log('🏓 A ping pong table, kombucha on tap, and a Chief Vibes Officer.', 'good');
     },
+  },
+  // ---------------------------------------------------------- unit boosts (this quarter)
+  hackathon: {
+    name: 'Hackathon', emoji: '🧑‍💻', tag: 'Product',
+    desc: () => 'Product +15 this quarter (counts toward intel). −5 morale. Pizza is involved.',
+    play(g) { boost(g, 'product', 15); g.morale(-5); g.log('🧑‍💻 48 hours, 300 pizzas, one shippable feature.', 'good'); },
+  },
+  kickoff: {
+    name: 'Sales Kickoff in Vegas', emoji: '🎰', tag: 'Sales',
+    cost: () => 0.8,
+    desc: (g) => `Expense ${fmt(g.costOf(0.8))}. Sales +15 this quarter. Nobody remembers the keynote.`,
+    play(g) { g.spend(0.8, 'Sales kickoff'); boost(g, 'sales', 15); g.log('🎰 The sales team comes back from Vegas fired up and hoarse.', 'good'); },
+  },
+  consultants: {
+    name: 'Bring In Consultants', emoji: '🧳', tag: 'Ops',
+    cost: () => 1.5,
+    desc: (g) => `Expense ${fmt(g.costOf(1.5))}. +18 to whichever unit is furthest below its intel target (or your weakest unit).`,
+    play(g) {
+      g.spend(1.5, 'Consultants');
+      const u = neediestUnit(g);
+      boost(g, u, 18);
+      g.log(`🧳 Consultants descend on ${UNITS[u].name} with a 200-slide deck. It helps, annoyingly.`, 'good');
+    },
+  },
+  crunch: {
+    name: 'Crunch Time', emoji: '🔥', tag: 'People',
+    desc: () => 'Every unit +8 this quarter. −15 morale. 20%: someone burns out and is out next quarter.',
+    play(g) {
+      Object.keys(UNITS).forEach((u) => boost(g, u, 8));
+      g.morale(-15);
+      const pool = g.s.staff.filter((e) => e.unit && !e.founder);
+      if (pool.length && g.chance(0.2)) {
+        const e = g.pick(pool);
+        e.outUntil = g.s.quarter + 1;
+        g.log(`🫠 ${e.name} burned out during crunch. Out next quarter.`, 'bad');
+      }
+      g.log('🔥 Everyone sleeps under their desks. Output spikes.', 'info');
+    },
+  },
+  // ---------------------------------------------------------- staff-targeting
+  promote: {
+    name: 'Promote From Within', emoji: '⭐', tag: 'People',
+    cond: (g) => !!bestStaffed(g),
+    desc: (g) => { const e = bestStaffed(g); return `${e ? e.name : 'Your best staffed person'} gets +2 to their unit's main stat and +25% salary. +5 morale.`; },
+    play(g) {
+      const e = bestStaffed(g);
+      const k = UNITS[e.unit].primary;
+      e.stats[k] = Math.min(10, e.stats[k] + 2);
+      e.salary = Math.round(e.salary * 1.25 * 100) / 100;
+      g.morale(5);
+      g.log(`⭐ ${e.name} gets a promotion and a new title nobody understands.`, 'good');
+    },
+  },
+  review: {
+    name: 'Performance Reviews', emoji: '📋', tag: 'People',
+    cond: (g) => g.s.staff.filter((e) => !e.founder).length > 3,
+    desc: () => 'Fire your weakest contributor (no severance). Everyone else gets +1 to their unit\'s main stat. They\'re scared.',
+    play(g) {
+      const pool = g.s.staff.filter((e) => !e.founder && e.trait !== 'loyal');
+      const worst = pool.reduce((a, b) => (contribution(g, b, b.unit || 'ops') < contribution(g, a, a.unit || 'ops') ? b : a));
+      g.s.staff = g.s.staff.filter((e) => e !== worst);
+      g.s.staff.forEach((e) => { if (e.unit && !e.founder) { const k = UNITS[e.unit].primary; e.stats[k] = Math.min(10, e.stats[k] + 1); } });
+      g.morale(-4);
+      g.log(`📋 ${worst.name} is "managed out." Everyone else suddenly answers emails at 11pm.`, 'info');
+    },
+  },
+  handcuffs: {
+    name: 'Golden Handcuffs', emoji: '🔗', tag: 'People',
+    cost: () => 1,
+    desc: (g) => `Expense ${fmt(g.costOf(1))}. Nobody can quit or be poached for the next 3 quarters (this one included).`,
+    play(g) { g.spend(1, 'Retention grants'); g.s.handcuffsUntil = g.s.quarter + 2; g.log('🔗 Retention grants vest in 3 quarters. Nobody is going anywhere.', 'good'); },
+  },
+  poach: {
+    name: 'Poach a Rival\'s Star', emoji: '🎯', tag: 'People', weight: 0.7,
+    capital: () => 3,
+    cond: (g) => !(g.cls.recruitOdds && g.cls.recruitOdds(g).legend === 0),
+    desc: (g) => `Pay ${fmt(g.costOf(3))} cash. A legendary hire (if any are left) joins your bench now. The rival stumbles: +1% growth.`,
+    play(g) {
+      g.cash(-g.costOf(3));
+      const e = makeEmployee(g, 'legend');
+      addStaff(g, e);
+      g.growth(0.01);
+      g.log(`🎯 You poach ${e.name}${e.title ? `, "${e.title}"` : ''}. Their old boss posts a vague quote about loyalty.`, 'good');
+    },
+  },
+  acquihire: {
+    name: 'Acquihire', emoji: '🧑‍🤝‍🧑', tag: 'People', weight: 0.7,
+    capital: () => 4,
+    desc: (g) => `Pay ${fmt(g.costOf(4))} cash. A failing startup's 3 best people join your bench (rare hires).`,
+    play(g) {
+      g.cash(-g.costOf(4));
+      const names = [];
+      for (let i = 0; i < 3; i++) { const e = makeEmployee(g, 'rare'); addStaff(g, e); names.push(e.name); }
+      g.log(`🧑‍🤝‍🧑 Acquihired ${names.join(', ')}. Their product is shut down the same afternoon.`, 'good');
+    },
+  },
+  // ---------------------------------------------------------- delayed payoffs and push-your-luck
+  moonshot: {
+    name: 'Moonshot Bet', emoji: '🌙', tag: 'Product',
+    cost: () => 3,
+    desc: (g) => `Expense ${fmt(g.costOf(3))} now. In 2 quarters: 40% chance of +$14M revenue that quarter.`,
+    play(g) { g.spend(3, 'Moonshot'); g.schedule('moonshot', 2); g.s.announced = true; g.log('🌙 You fund a moonshot. The team asks what it is. You say "yes."', 'info'); },
+  },
+  partnership: {
+    name: 'Strategic Partnership', emoji: '🤝', tag: 'Sales',
+    desc: () => '+8% revenue this quarter AND next quarter. −3 rep (the partner is kind of evil).',
+    play(g) { g.tempRevPct(0.08, 'Partnership'); g.schedule('partnership', 1); g.rep(-3); g.log('🤝 You partner with a company your employees have protested.', 'info'); },
+  },
+  guidance: {
+    name: 'Lower Guidance', emoji: '🎙️', tag: 'Finance',
+    desc: () => 'This quarter\'s target −15%. Next quarter\'s target +10%. Classic expectation management.',
+    play(g) { g.s.targetAdj = (g.s.targetAdj || 0) - 0.15; g.s.nextTargetAdj = (g.s.nextTargetAdj || 0) + 0.1; g.log('🎙️ On the earnings call you say "headwinds" eleven times. Analysts lower expectations.', 'info'); },
+  },
+  buyback: {
+    name: 'Stock Buyback', emoji: '💹', tag: 'Finance', weight: 0.6,
+    cond: (g) => g.s.cash >= 8,
+    desc: () => 'Turn $5M of cash into $7.5M of score. Shareholders love you. Your runway does not.',
+    play(g) { g.cash(-5); g.s.bonusScore = (g.s.bonusScore || 0) + 7.5; g.log('💹 You buy back stock. Your own shares go up. What a coincidence.', 'good'); },
+  },
+  skunkworks: {
+    name: 'Skunkworks', emoji: '🔬', tag: 'Product', weight: 0.7,
+    cond: (g) => g.s.slots.product < slotCap(g, 'product'),
+    desc: () => 'Open a free extra Product seat, permanently.',
+    play(g) { g.s.slots.product += 1; g.log('🔬 A secret team in the basement. Product gets another seat.', 'good'); },
+  },
+  // ---------------------------------------------------------- class signature cards
+  pk_party: {
+    cls: 'pivot', name: 'Launch Party', emoji: '🎉', tag: 'Hype',
+    cost: () => 1.5,
+    desc: (g) => `Expense ${fmt(g.costOf(1.5))}. +20 Hype, Sales +12 this quarter. There is an ice sculpture of you.`,
+    play(g) { g.spend(1.5, 'Launch party'); g.meter(20); boost(g, 'sales', 12); g.s.announced = true; g.log('🎉 Celebrities, a DJ, and an ice sculpture of your face. Hype soars.', 'class'); },
+  },
+  pk_ted: {
+    cls: 'pivot', name: 'TED Talk', emoji: '🧠', tag: 'Hype',
+    desc: () => '+15 Hype, +5 rep. The whistleblower odds go up a little.',
+    play(g) { g.meter(15); g.rep(5); g.s.c.whistle += 3; g.log('🧠 18 minutes, one turtleneck, zero numbers. Standing ovation.', 'class'); },
+  },
+  pk_stage: {
+    cls: 'pivot', name: 'Staged Demo', emoji: '🎭', tag: 'Hype', weight: 1.2,
+    desc: () => '+18% revenue this quarter. Whistleblower odds double.',
+    play(g) { g.tempRevPct(0.18, 'Staged demo deals'); g.s.c.whistle *= 2; g.log('🎭 The demo is a guy behind a curtain. Customers sign anyway.', 'class'); },
+  },
+  em_keynote: {
+    cls: 'emperor', name: '"One More Thing"', emoji: '🍎', tag: 'Vision',
+    desc: () => 'Product +20 this quarter, +10 Brand Loyalty. Your keynote. Your rules.',
+    play(g) { boost(g, 'product', 20); g.meter(10); g.s.announced = true; g.log('🍎 You pause. "One more thing." The crowd loses its mind.', 'class'); },
+  },
+  em_purge: {
+    cls: 'emperor', name: 'Purge the Doubters', emoji: '🧹', tag: 'Vision',
+    cond: (g) => g.s.staff.filter((e) => !e.founder).length > 3,
+    desc: () => 'Fire your 2 weakest people (no severance). +1 Institutional Trust, a hostile director resigns. −8 morale.',
+    play(g) {
+      const pool = g.s.staff.filter((e) => !e.founder && e.trait !== 'loyal').sort((a, b) => staffTotal(a) - staffTotal(b)).slice(0, 2);
+      g.s.staff = g.s.staff.filter((e) => !pool.includes(e));
+      g.s.c.trust = Math.min(10, g.s.c.trust + 1);
+      g.s.c.hostile = Math.max(0, g.s.c.hostile - 1);
+      g.morale(-8);
+      g.log(`🧹 ${pool.map((e) => e.name).join(' and ')} are gone. The board appreciates "decisiveness."`, 'class');
+    },
+  },
+  em_memo: {
+    cls: 'emperor', name: 'The Founder\'s Memo', emoji: '📜', tag: 'Vision',
+    desc: () => 'Everyone gets +1 Integrity and +1 Creativity. −6 morale (it\'s 14 pages).',
+    play(g) { g.s.staff.forEach((e) => { if (!e.founder) { e.stats.int = Math.min(10, e.stats.int + 1); e.stats.cre = Math.min(10, e.stats.cre + 1); } }); g.morale(-6); g.log('📜 Your 14-page memo on "what we believe" circulates. People quote it. Nervously.', 'class'); },
+  },
+  tk_rocket: {
+    cls: 'technoking', name: 'Launch a Rocket', emoji: '🚀', tag: 'Chaos',
+    cost: () => 3,
+    desc: (g) => `Expense ${fmt(g.costOf(3))}. 55%: +20% revenue this quarter, +10 rep. 45%: it explodes, −8 rep, +10 Heat.`,
+    play(g) {
+      g.spend(3, 'Rocket');
+      g.s.announced = true;
+      if (g.chance(0.55)) { g.tempRevPct(0.2, 'Rocket hype'); g.rep(10); g.log('🚀 The rocket lands itself. The internet loses its mind.', 'good'); }
+      else { g.rep(-8); g.meter(10); g.log('🚀 "Rapid unscheduled disassembly." You call it a success anyway.', 'bad'); }
+    },
+  },
+  tk_factory: {
+    cls: 'technoking', name: 'Sleep at the Factory', emoji: '🛏️', tag: 'Chaos',
+    desc: () => 'Ops and Product +15 this quarter. Everyone gets +1 Grind. −10 morale.',
+    play(g) { boost(g, 'ops', 15); boost(g, 'product', 15); g.s.staff.forEach((e) => { e.stats.gri = Math.min(10, e.stats.gri + 1); }); g.morale(-10); g.log('🛏️ You sleep on the factory floor. So does everyone else, involuntarily.', 'class'); },
+  },
+  tk_coin: {
+    cls: 'technoking', name: 'Pump a Meme Coin', emoji: '🐕', tag: 'Chaos',
+    desc: () => '50%: +$6M revenue this quarter. 50%: +20 Heat and an SEC letter.',
+    play(g) { g.s.announced = true; if (g.chance(0.5)) { g.tempRev(6, 'Meme coin'); g.log('🐕 The dog coin moons. You are a genius again.', 'good'); } else { g.meter(20); g.log('🐕 The dog coin rugs. The SEC sends a letter with a lot of footnotes.', 'bad'); } },
+  },
+  pa_fellowship: {
+    cls: 'patriarch', name: 'Fund a Fellowship', emoji: '🎓', tag: 'Shadow',
+    cost: () => 1.5,
+    desc: (g) => `Expense ${fmt(g.costOf(1.5))}. A brilliant young "Fellow" (rare, Lifer) joins your bench. +5 Influence.`,
+    play(g) {
+      g.spend(1.5, 'Fellowship');
+      const e = makeEmployee(g, 'rare');
+      e.trait = 'loyal';
+      e.title = 'Fellow';
+      addStaff(g, e);
+      g.meter(5);
+      g.log(`🎓 ${e.name} drops out of college to join you as a Fellow. They will never leave.`, 'class');
+    },
+  },
+  pa_dinner: {
+    cls: 'patriarch', name: 'A Quiet Dinner', emoji: '🍷', tag: 'Shadow',
+    desc: () => '+15 Influence, Legal +12 this quarter. Nobody else was at the dinner, officially.',
+    play(g) { g.meter(15); boost(g, 'legal', 12); g.log('🍷 A dinner with a senator, a judge and a podcast host. No photos.', 'class'); },
+  },
+  pa_bunker: {
+    cls: 'patriarch', name: 'Bunker Retreat', emoji: '🏚️', tag: 'Shadow',
+    desc: () => '+12 morale (the devoted love it), −4 rep (the photos leak).',
+    play(g) { g.morale(12); g.rep(-4); g.log('🏚️ An offsite in your New Zealand bunker. The team bonds. The press finds out.', 'class'); },
+  },
+};
+
+// ---------------------------------------------------------------------------
+// helpers for unit-boosting cards
+// ---------------------------------------------------------------------------
+function boost(g, unitId, n) {
+  g.s.unitBonus = g.s.unitBonus || {};
+  g.s.unitBonus[unitId] = (g.s.unitBonus[unitId] || 0) + n;
+}
+/** The unit furthest below its intel target, or the weakest unit if there is no intel. */
+function neediestUnit(g) {
+  const gaps = (g.s.forecasts || []).map((f) => ({ u: f.unit, gap: f.need - unitScore(g, f.unit) })).filter((x) => x.gap > 0);
+  if (gaps.length) return gaps.reduce((a, b) => (b.gap > a.gap ? b : a)).u;
+  return UNIT_IDS.reduce((a, b) => (unitScore(g, b) < unitScore(g, a) ? b : a));
+}
+function bestStaffed(g) {
+  const pool = g.s.staff.filter((e) => e.unit && !e.founder && !isOut(g, e));
+  if (!pool.length) return null;
+  return pool.reduce((a, b) => (contribution(g, b) > contribution(g, a) ? b : a));
+}
+
+// ---------------------------------------------------------------------------
+// PENDING — delayed effects scheduled with g.schedule(id, quarters). They fire at the start of the due quarter.
+// ---------------------------------------------------------------------------
+export const PENDING = {
+  moonshot(g) {
+    if (g.chance(0.4)) { g.tempRev(14, 'Moonshot pays off'); g.log('🌙 THE MOONSHOT LANDS. +$14M this quarter. You pretend you always knew.', 'good'); }
+    else g.log('🌙 The moonshot quietly becomes a "learning."', 'bad');
+  },
+  partnership(g) {
+    g.tempRevPct(0.08, 'Partnership (year 2)');
+    g.log('🤝 The partnership pays out again this quarter.', 'good');
   },
 };
 

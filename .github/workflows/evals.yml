@@ -1,0 +1,24 @@
+name: Game evals
+
+# Runs the balance report on every pull request so you can see how a change moves win rates.
+# Fails only if something is broken (crash, NaN, save/load, determinism). Balance bands are warnings.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Evals (50 runs per CEO per bot)
+        run: node tests/evals.js --runs 50 | tee evals.txt
+      - name: Job summary
+        if: always()
+        run: |
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          cat evals.txt >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
