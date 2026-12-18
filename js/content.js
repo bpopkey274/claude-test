@@ -1,6 +1,7 @@
 // Cards, curveball events and perks. Edit freely: the engine picks things up automatically.
 // Money is in $M. Effects receive `g` (see engine.js helpers: spend, overhead, tempRevPct, growth, morale, rep, ...).
 import { fmt } from './engine.js';
+import { makeEmployee, cull, MAX_STAFF, STATS, UNITS, STAT_NAMES } from './staff.js';
 
 const pct = (p) => `${Math.round(p * 100)}%`;
 
@@ -57,23 +58,44 @@ export const ACTIONS = {
       }
     },
   },
-  hire: {
-    name: 'Hire a Sales Team', emoji: '🧑‍💼', tag: 'People',
-    desc: (g) => `+${fmt(hireCost(g))} recurring costs. ${g.cls.talentCeiling ? '+1% growth (Talent Ceiling: the good ones won\'t work for you)' : '+2.5% growth'}.`,
+  headhunter: {
+    name: 'Hire a Headhunter', emoji: '🕵️', tag: 'People',
+    cost: () => 1.5,
+    cond: (g) => g.s.staff.length < MAX_STAFF,
+    desc: (g) => `Expense ${fmt(g.costOf(1.5))}. A rare-or-better hire joins your bench right now (${g.cls.recruitOdds && g.cls.recruitOdds(g).legend === 0 ? 'never a legend: they\'ve heard about you' : '30% chance of a legend'}). Staff them next quarter.`,
     play(g) {
-      g.costs(hireCost(g));
-      g.growth(g.cls.talentCeiling ? 0.01 : 0.025);
-      g.log(g.cls.talentCeiling ? '🧑‍💼 You hire juniors. The senior candidates "went another direction."' : '🧑‍💼 A fleet of quota-carrying optimists joins.', 'info');
+      g.spend(1.5, 'Headhunter fee');
+      const legendOk = !(g.cls.recruitOdds && g.cls.recruitOdds(g).legend === 0);
+      const e = makeEmployee(g, legendOk && g.chance(0.3) ? 'legend' : 'rare');
+      g.s.staff.push(e);
+      g.log(`🕵️ The headhunter delivers ${e.name}${e.title ? `, "${e.title}"` : ''}. They're on the bench until next quarter.`, 'good');
+    },
+  },
+  training: {
+    name: 'Training Budget', emoji: '🎓', tag: 'People',
+    cost: () => 1,
+    desc: (g) => `Expense ${fmt(g.costOf(1))}. Everyone currently staffed gets +1 to their unit's main stat. Permanent.`,
+    play(g) {
+      g.spend(1, 'Training');
+      let n = 0;
+      g.s.staff.forEach((e) => {
+        if (!e.unit) return;
+        const k = UNITS[e.unit].primary;
+        if (e.stats[k] < 10) { e.stats[k] += 1; n++; }
+      });
+      g.log(`🎓 A two-day workshop with lanyards. ${n} people got measurably better.`, 'good');
     },
   },
   layoffs: {
     name: 'Layoffs', emoji: '🔪', tag: 'People',
-    desc: () => 'Recurring costs −15%. −20 morale, −5 rep. "We are a family" (past tense).',
+    cond: (g) => g.s.staff.length > 3,
+    desc: () => 'Lay off ~25% of staff at random (Lifers survive). Recurring costs −8%. −15 morale, −5 rep.',
     play(g) {
-      g.costsPct(-0.15);
-      g.morale(-20);
+      const gone = cull(g, 0.25);
+      g.costsPct(-0.08);
+      g.morale(-15);
       g.rep(-5);
-      g.log('🔪 You announce a "realignment." Slack goes very quiet.', 'bad');
+      g.log(`🔪 You announce a "realignment." Gone: ${gone.map((e) => e.name).join(', ')}. Slack goes very quiet.`, 'bad');
     },
   },
   prices: {
@@ -200,11 +222,15 @@ export const ACTIONS = {
   },
 };
 
+function starEmployee(g) {
+  const pool = g.s.staff.filter((e) => e.rarity !== 'common' && e.trait !== 'loyal');
+  if (!pool.length) return null;
+  const tot = (e) => STATS.reduce((a, k) => a + e.stats[k], 0);
+  return pool.reduce((a, b) => (tot(a) >= tot(b) ? a : b));
+}
+
 function launchChance(g) {
   return Math.min(0.95, 0.55 + (g.cls.launchBonus || 0) + (g.s.rep - 50) / 400);
-}
-function hireCost(g) {
-  return Math.round(0.8 * (g.cls.hireCostMult ? g.cls.hireCostMult(g) : 1) * 100) / 100;
 }
 function raiseAmount(g) {
   return Math.round((6 + g.s.revenue * 0.6) * (0.5 + g.s.rep / 100) * 10) / 10;
@@ -250,11 +276,21 @@ export const EVENTS = [
     ],
   },
   {
-    id: 'engineer', emoji: '🧑‍💻', title: 'Your Best Engineer Quits', tags: ['people'],
-    text: 'The only person who understands the billing system has accepted an offer from a crypto yacht.',
+    id: 'poach', emoji: '🎣', title: 'Your Star Is Being Poached', tags: ['people'],
+    cond: (g) => !!starEmployee(g),
+    text: (g) => `A competitor offered ${starEmployee(g).name} double. They're "just letting you know."`,
     choices: [
-      { label: 'Counter-offer', desc: '+$0.6M recurring costs.', effect: (g) => g.costs(0.6) },
-      { label: 'Let them go', desc: '−1.5% growth, −8 morale.', effect: (g) => { g.growth(-0.015); g.morale(-8); } },
+      { label: 'Counter-offer', desc: 'Their salary goes up 60%.', effect: (g) => { const e = starEmployee(g); e.salary = Math.round(e.salary * 1.6 * 100) / 100; g.log(`💰 ${e.name} stays, now with a much nicer car.`, 'info'); } },
+      { label: 'Let them go', desc: 'They leave. −5 morale.', effect: (g) => { const e = starEmployee(g); g.s.staff = g.s.staff.filter((x) => x !== e); g.morale(-5); g.log(`👋 ${e.name} leaves for the competitor.`, 'bad'); } },
+      { label: 'Guilt trip them', desc: '50%: they stay for free. 50%: they leave and post about it (−6 rep).', effect: (g) => { const e = starEmployee(g); if (g.chance(0.5)) g.log(`🥺 ${e.name} stays. "For the mission."`, 'good'); else { g.s.staff = g.s.staff.filter((x) => x !== e); g.rep(-6); g.log(`📝 ${e.name} leaves and writes a 40-tweet thread about it.`, 'bad'); } } },
+    ],
+  },
+  {
+    id: 'talent_show', emoji: '🎤', title: 'All-Hands Q&A Goes Off Script', tags: ['people'],
+    text: 'Someone asks, live, why executive bonuses went up while snacks got cut.',
+    choices: [
+      { label: 'Let your most charming person answer', desc: 'Best Charm on staff ≥7: +10 morale. Otherwise −10 morale.', effect: (g) => { const top = Math.max(0, ...g.s.staff.map((e) => e.stats.cha)); if (top >= 7) { g.morale(10); g.log('🎤 They nail it. Standing ovation. Snacks are back.', 'good'); } else { g.morale(-10); g.log('🎤 Nobody on staff can talk their way out of it.', 'bad'); } } },
+      { label: 'Restore the snacks', desc: '+$0.3M recurring costs, +6 morale.', effect: (g) => { g.costs(0.3); g.morale(6); } },
     ],
   },
   {

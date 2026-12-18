@@ -19,7 +19,14 @@ function smartBot(g) {
   let guard = 0;
   while (!g.s.over && guard++ < 500) {
     const s = g.s;
-    if (s.phase === 'event') {
+    if (s.phase === 'plan') {
+      // hire the best-value candidate if we can afford it and have room
+      const tot = (e) => e.stats.cre + e.stats.gri + e.stats.cha + e.stats.int;
+      const order = s.candidates.map((c, i) => [tot(c) / c.salary, i]).sort((a, b) => b[0] - a[0]);
+      if (order.length && s.staff.length < 9 && s.cash > 12) g.hireCandidate(order[0][1]);
+      g.autoStaff();
+      g.confirmPlan();
+    } else if (s.phase === 'event') {
       const opts = g.visibleChoices().map((c, i) => ['c', i]).filter(([, i]) => { const c = g.visibleChoices()[i]; return !c.cost || g.canAfford(c.cost); });
       for (const ab of g.cls.abilities || []) if (ab.phases.includes('event') && g.abilityState(ab).ok) opts.push(['a', ab.id]);
       let best = null, bv = -Infinity;
@@ -54,7 +61,11 @@ function bot(g, smart) {
   let guard = 0;
   while (!g.s.over && guard++ < 500) {
     const s = g.s;
-    if (s.phase === 'event') {
+    if (s.phase === 'plan') {
+      if (s.candidates.length && Math.random() < 0.4) g.hireCandidate(Math.floor(Math.random() * s.candidates.length));
+      g.autoStaff();
+      g.confirmPlan();
+    } else if (s.phase === 'event') {
       for (const ab of g.cls.abilities || []) if (ab.phases.includes('event') && g.abilityState(ab).ok && Math.random() < 0.5) g.useAbility(ab.id);
       if (s.phase === 'event') {
         const ch = g.visibleChoices();
