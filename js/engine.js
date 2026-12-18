@@ -1,6 +1,7 @@
 // Core game engine. No DOM access here so it can be run headless (see tools/sim.js).
 import { CEOS } from './ceos.js';
-import { ACTIONS, EVENTS, PERKS, SCANDAL_EVENT, companyName } from './content.js';
+import { ACTIONS, EVENTS, PERKS, SCANDAL_EVENT, PENDING, companyName } from './content.js';
+import { BOARD_APPROACHES } from './board.js';
 import * as Staff from './staff.js';
 
 export const MAX_QUARTERS = 12;
@@ -36,7 +37,7 @@ export class Game {
   static newRun(classId, seed = randomSeed()) {
     const cls = CEOS[classId];
     const s = {
-      version: 1,
+      version: 2,
       seed,
       rngState: hashSeed(seed + ':' + classId),
       classId,
@@ -55,13 +56,22 @@ export class Game {
       targetMult: 1,
       apMax: 2,
       ap: 2,
-      handSize: 4,
+      handSize: 5,
       hand: [],
       perks: [],
       perkChoices: null,
       phase: 'plan',
       event: null,
       staff: [],
+      slots: {},
+      unitBonus: {},
+      pending: [],
+      staffNews: [],
+      board: null,
+      targetAdj: 0,
+      nextTargetAdj: 0,
+      handcuffsUntil: 0,
+      bonusScore: 0,
       candidates: [],
       forecasts: [],
       empSeq: 0,
@@ -123,7 +133,8 @@ export class Game {
   target(q = this.s.quarter) {
     const curve = BASE_TARGET * Math.pow(TARGET_GROWTH, q - 1) * this.s.targetMult;
     const last = this.s.lastProfit || 0;
-    return r2(last > curve ? curve + (last - curve) * RATCHET : curve);
+    const t = last > curve ? curve + (last - curve) * RATCHET : curve;
+    return r2(t * (q === this.s.quarter ? 1 + (this.s.targetAdj || 0) : 1));
   }
 
   costOf(x) { return r2(x * (this.cls.spendMult || 1)); }
@@ -209,12 +220,22 @@ export class Game {
     s.mulliganUsed = false;
     s.lockedOut = false;
     s.ap = s.apMax;
+    s.unitBonus = {};
+    s.staffNews = [];
+    s.board = null;
+    s.targetAdj = s.nextTargetAdj || 0;
+    s.nextTargetAdj = 0;
 
     if (s.deferredRevHit) {
       this.tempRev(-s.deferredRevHit, 'Accounting Magic reversal');
       this.log('📊 Last quarter\'s "Accounting Magic" comes due.', 'bad');
       s.deferredRevHit = 0;
     }
+
+    // delayed effects from earlier cards (moonshots, partnerships...)
+    const due = (s.pending || []).filter((p) => p.q === s.quarter);
+    s.pending = (s.pending || []).filter((p) => p.q !== s.quarter);
+    due.forEach((p) => PENDING[p.id] && PENDING[p.id](this, p));
 
     this.cls.onQuarterStart?.(this);
     if (s.over) return;
@@ -223,7 +244,7 @@ export class Game {
     this.drawHand();
     Staff.rollIntel(this);
     Staff.rollCandidates(this);
-    if (s.quarter === 1) Staff.autoAssign(this);
+    if (!s.lockedOut) Staff.rollStaffNews(this);
     s.phase = 'plan';
     if (s.lockedOut) {
       this.pickEvent();
@@ -239,9 +260,28 @@ export class Game {
 
   // ---------- planning (staffing) ----------
   confirmPlan() {
-    if (this.s.phase !== 'plan') return;
+    if (this.s.phase !== 'plan' || this.unresolvedNews()) return false;
     this.pickEvent();
     this.s.phase = 'event';
+    return true;
+  }
+  unresolvedNews() {
+    return (this.s.staffNews || []).filter((n) => n.done === undefined).length;
+  }
+  resolveNews(idx, choice) {
+    if (this.s.phase !== 'plan') return false;
+    return Staff.resolveStaffNews(this, idx, choice);
+  }
+  buySlot(unitId) {
+    if (this.s.phase !== 'plan') return false;
+    return Staff.buySlot(this, unitId);
+  }
+  fillEmpty() {
+    if (this.s.phase === 'plan') Staff.fillEmpty(this);
+  }
+  /** Schedule a delayed effect `quarters` from now (handled by PENDING in content.js). */
+  schedule(id, quarters, data = {}) {
+    this.s.pending.push({ id, q: this.s.quarter + quarters, ...data });
   }
   assignStaff(empId, unitId) {
     if (this.s.phase !== 'plan') return false;
@@ -279,10 +319,10 @@ export class Game {
 
   drawHand() {
     const s = this.s;
-    const pool = Object.keys(ACTIONS).filter((id) => !ACTIONS[id].cond || ACTIONS[id].cond(this));
+    const pool = Object.keys(ACTIONS).filter((id) => (!ACTIONS[id].cls || ACTIONS[id].cls === s.classId) && (!ACTIONS[id].cond || ACTIONS[id].cond(this)));
     const hand = [];
     while (hand.length < s.handSize && hand.length < pool.length) {
-      const id = this.weightedPick(pool.filter((p) => !hand.includes(p)), (p) => ACTIONS[p].weight || 1);
+      const id = this.weightedPick(pool.filter((p) => !hand.includes(p)), (p) => ACTIONS[p].weight || (ACTIONS[p].cls ? 1.8 : 1));
       hand.push(id);
     }
     s.hand = hand;
@@ -363,6 +403,7 @@ export class Game {
     if (this.s.phase !== 'actions' || this.s.ap < 1) return false;
     if (a.cost && !this.canAfford(a.cost(this))) return false;
     if (a.capital && this.s.cash < this.costOf(a.capital(this))) return false;
+    if (a.cond && !a.cond(this)) return false; // the situation may have changed since the hand was drawn
     return true;
   }
 
@@ -439,14 +480,7 @@ export class Game {
     if (hit) {
       this.log(`✅ Q${s.quarter}: profit ${fmt(profit)} beat the ${fmt(target)} target.`, 'good');
       this.morale(4);
-      s.streak = (s.streak || 0) + 1;
-      if (s.streak >= 2 && s.strikes > 0) {
-        s.strikes -= 1;
-        s.streak = 0;
-        this.log('🤝 Two good quarters in a row: the board regains some confidence. One strike removed.', 'good');
-      }
     } else {
-      s.streak = 0;
       s.strikes += 1;
       this.log(`❌ Q${s.quarter}: profit ${fmt(profit)} missed the ${fmt(target)} target. Board strike ${s.strikes}/${s.maxStrikes}.`, 'bad');
       if (!this.cls.noMissPanic) {
@@ -459,21 +493,66 @@ export class Game {
     this.cls.onAfterResults?.(this, hit);
     this.log(`🪂 Golden Parachute: regardless of all that, your personal compensation rose from ${fmt(oldComp)} to ${fmt(s.comp)}.`, 'system');
 
-    // Game over checks
+    // Bankruptcy ends the run immediately; strikes go to the board meeting first.
+    if (!s.over && s.cash < 0) {
+      s.over = { win: false, reason: 'Bankrupt. The company ran out of cash. Your parachute deploys flawlessly.' };
+    }
+    if (!s.over && hit) s.perkChoices = this.rollPerks();
+    // The board meets when you have strikes and either beat the target (a chance to clear one)
+    // or are about to be fired (one last pitch to survive).
+    if (!s.over && s.strikes > 0 && (hit || s.strikes >= s.maxStrikes)) {
+      s.board = { lastChance: s.strikes >= s.maxStrikes, profit, target, done: false };
+      s.phase = 'report';
+      return;
+    }
+    this.finishQuarter();
+  }
+
+  /** After results (and any board meeting): decide if the run is over. */
+  finishQuarter() {
+    const s = this.s;
     if (!s.over) {
-      if (s.cash < 0) {
-        s.over = { win: false, reason: 'Bankrupt. The company ran out of cash. Your parachute deploys flawlessly.' };
-      } else if (s.strikes >= s.maxStrikes) {
-        s.over = { win: false, reason: `Fired. The board ran out of patience after ${s.strikes} missed quarters.` };
+      if (s.strikes >= s.maxStrikes) {
+        s.over = { win: false, reason: `Fired. The board ran out of patience after ${s.strikes} strikes.` };
       } else if (s.quarter >= MAX_QUARTERS) {
         s.over = { win: true, reason: 'You survived 12 quarters and rang the IPO bell. Somehow.' };
       }
     }
-
-    if (!s.over && hit) {
-      s.perkChoices = this.rollPerks();
-    }
     s.phase = s.over ? 'over' : 'report';
+  }
+
+  // ---------- board meeting ----------
+  boardOptions() {
+    const s = this.s;
+    if (!s.board || s.board.done) return [];
+    return BOARD_APPROACHES.filter((a) => (!a.cls || a.cls === s.classId) && (!a.cond || a.cond(this)))
+      .map((a) => ({ id: a.id, name: a.name, emoji: a.emoji, desc: a.desc(this), odds: a.odds(this) }));
+  }
+
+  boardChoose(id) {
+    const s = this.s;
+    if (!s.board || s.board.done) return;
+    if (id === 'skip') {
+      s.board.done = true;
+      s.board.result = 'skipped';
+      this.log('🪑 You skip the board meeting. The strikes stay on the record.', 'info');
+      return this.finishQuarter();
+    }
+    const a = BOARD_APPROACHES.find((x) => x.id === id && (!x.cls || x.cls === s.classId) && (!x.cond || x.cond(this)));
+    if (!a) return;
+    const ok = this.chance(a.odds(this));
+    a.apply(this, ok);
+    s.board.done = true;
+    s.board.result = ok ? 'won' : 'lost';
+    s.board.approach = a.name;
+    if (ok) {
+      s.strikes = Math.max(0, s.strikes - 1);
+      this.log(`🏛️ BOARD MEETING (${a.name}): it works. One strike removed (${s.strikes}/${s.maxStrikes}).`, 'good');
+    } else {
+      this.morale(-4);
+      this.log(`🏛️ BOARD MEETING (${a.name}): it doesn't land. The board's faces say everything.`, 'bad');
+    }
+    this.finishQuarter();
   }
 
   rollPerks() {
@@ -500,14 +579,14 @@ export class Game {
 
   nextQuarter() {
     const s = this.s;
-    if (s.phase !== 'report' || s.perkChoices) return;
+    if (s.phase !== 'report' || s.perkChoices || (s.board && !s.board.done)) return;
     s.quarter += 1;
     this.startQuarter();
   }
 
   score() {
     const s = this.s;
-    return r2(s.totalProfit * (s.over && s.over.win ? 1.5 : 1));
+    return r2(s.totalProfit * (s.over && s.over.win ? 1.5 : 1) + (s.bonusScore || 0));
   }
 
   /** Called by content when something ends the run immediately. */

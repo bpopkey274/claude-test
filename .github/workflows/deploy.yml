@@ -22,8 +22,8 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Smoke test (headless game simulation)
-        run: node tools/sim.js 50
+      - name: Game evals (content + invariants must pass; balance is report-only)
+        run: node tests/evals.js --quick
       - name: Bundle site
         run: |
           mkdir -p _site
