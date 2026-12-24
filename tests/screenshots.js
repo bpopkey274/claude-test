@@ -46,7 +46,7 @@ await Promise.all(SHOTS.filter(([name]) => !only || only.includes(name)).map(asy
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   if (wide > 0 && !url.includes('compare')) problems.push(`${name}: scrolls sideways by ${wide}px`);
   if (full) { // fixed bars would float in the middle of a full-page shot
-    await page.addStyleTag({ content: '.tabs,.plan-bar,.topbar,.plan-pin,.g-bar{position:static!important;transform:none!important}#app{padding-bottom:0!important}' });
+    await page.addStyleTag({ content: '.tabs,.plan-bar,.topbar,.money,.g-bar{position:static!important;transform:none!important}#app{padding-bottom:0!important}' });
   }
   await page.screenshot({ path: join(OUT, `${name}.png`), fullPage: !!full });
   const touched = await page.evaluate(() => Object.keys(localStorage));

@@ -255,6 +255,19 @@ function moneyLoop() {
   return worst;
 }
 
+/** The bars on the Play screen: looking must not change the run, in minus out must be profit, and every department gets a number. */
+function forecastChecks() {
+  for (const cls of CLASSES) {
+    const g = Game.newRun(cls, `forecast-${cls}`);
+    g.choosePerk(g.s.perkChoices[0]);
+    const before = JSON.stringify(g.s);
+    const f = g.forecast();
+    if (JSON.stringify(g.s) !== before) fail(`${cls}: forecast() changed the run`);
+    if (Math.abs(f.in - f.out - f.profit) > 0.02) fail(`${cls}: money in minus money out is not the profit`);
+    for (const u of UNIT_IDS) if (!Number.isFinite(f.depts[u])) fail(`${cls}: no forecast for ${u}`);
+  }
+}
+
 function invariantChecks() {
   console.log('\nINVARIANTS');
   const before = failures;
@@ -286,6 +299,7 @@ function invariantChecks() {
       }
     } catch (e) { fail(`${cls}: save/load run threw: ${e.message}`); }
   }
+  forecastChecks();
   const loop = moneyLoop();
   if (loop > BANDS.loopMax) fail(`The Axe is a money machine: hiring and firing alone earns $${loop.toFixed(2)}M a quarter (want ≤$${BANDS.loopMax}M)`);
   if (failures === before) ok(`${CLASSES.length * 3} policy×CEO combos: no crashes, no NaN, deterministic, save/load safe, always ends by Q${MAX_QUARTERS}, results add up, best hire-and-fire loop $${loop.toFixed(2)}M/q`);

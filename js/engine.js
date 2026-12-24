@@ -342,11 +342,14 @@ export class Game {
     Staff.fire(this, empId);
   }
 
-  /** Rough profit forecast for the current quarter: median of a few simulated endings. */
-  projectProfit() {
+  /**
+   * What this quarter looks like if you ended it now: money in, money out, profit and what each department adds.
+   * The middle of five simulated endings. Curveballs and unplayed Moves aren't in it. Null outside plan, event and actions.
+   */
+  forecast() {
     const s = this.s;
     if (!['plan', 'event', 'actions'].includes(s.phase)) return null;
-    const results = [];
+    const runs = [];
     const base = JSON.stringify({ ...s, log: [], history: [] });
     for (let k = 0; k < 5; k++) {
       const h = new Game(JSON.parse(base));
@@ -354,10 +357,16 @@ export class Game {
       h.s.event = null;
       h.s.phase = 'actions';
       h.endQuarter();
-      if (h.s.history.length) results.push(h.s.history[h.s.history.length - 1].profit);
+      if (h.s.history.length) runs.push({ last: h.s.history[h.s.history.length - 1], steps: h.s.results.steps });
     }
-    results.sort((a, b) => a - b);
-    return results[Math.floor(results.length / 2)];
+    runs.sort((a, b) => a.last.profit - b.last.profit);
+    const { last, steps } = runs[Math.floor(runs.length / 2)];
+    return {
+      in: last.revenue,
+      out: r2(last.revenue - last.profit),
+      profit: last.profit,
+      depts: Object.fromEntries(steps.filter((x) => x.kind === 'dept').map((x) => [x.id, x.gross])),
+    };
   }
 
   drawHand() {
@@ -560,7 +569,8 @@ export class Game {
     const perkSteps = Object.entries(s.perkMoney).map(([id, amount]) => ({ kind: 'perk', id, amount }));
     const perkSum = perkSteps.reduce((a, p) => a + p.amount, 0);
     const amounts = { product: productRev * net, sales: sales * net, ops, legal: 0 };
-    const depts = Staff.UNIT_IDS.map((u) => ({ kind: 'dept', id: u, score: scores[u], perks: parts[u], amount: amounts[u], text: Staff.unitEffectText(this, u, scores[u]) }));
+    const gross = { product: productRev, sales, ops, legal: 0 }; // before cost of goods: how it shows in money in and out
+    const depts = Staff.UNIT_IDS.map((u) => ({ kind: 'dept', id: u, score: scores[u], perks: parts[u], gross: gross[u], amount: amounts[u], text: Staff.unitEffectText(this, u, scores[u]) }));
     const business = (s.revenue - productRev) * net;
     const deptSum = depts.reduce((a, d) => a + d.amount, 0);
     const perkRev = ['badpress', 'synergy'].reduce((a, id) => a + (s.perkMoney[id] || 0), 0); // already inside tempRev
@@ -572,7 +582,7 @@ export class Game {
       ...depts,
       ...perkSteps,
     ];
-    return { profit, target, hit: profit >= target, steps: steps.map((x) => ({ ...x, amount: r2(x.amount) })) };
+    return { profit, target, hit: profit >= target, steps: steps.map((x) => ({ ...x, amount: r2(x.amount), ...(x.kind === 'dept' ? { gross: r2(x.gross) } : {}) })) };
   }
 
   /** After results (and any board meeting): decide if the run is over. */
