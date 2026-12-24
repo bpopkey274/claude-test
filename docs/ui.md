@@ -1,0 +1,29 @@
+# UI
+
+Phone only: 390 px wide, one hand, one thumb. Bigger screens just show a phone in the middle.
+
+## Sizes
+
+- **Tap targets:** 44 px high or more for anything that changes the run. Small glyph buttons in the top bar: 34 px, with space around them.
+- **Text:** nothing below `--t1` (12 px). Anything you need to read to decide is `--t2` (13 px) or bigger, in `--body`.
+- **Pixel lettering** (`--head`) is for headings, labels and numbers. Never for a sentence.
+- Text sizes, colors, fonts and borders come from `art/<style>/theme.css`. Only layout goes in `css/style.css`.
+
+## What to use when
+
+| You want to... | Use |
+|---|---|
+| offer a Move, Perk, Curveball, CEO Power or board pitch | `card()` in `js/ui.js`, always |
+| answer a Curveball or Staff Drama | `choiceButton()`: full width, stacked, label then effect |
+| show a fact about a person | a badge (`.tag`). Quirks say "QUIRK:" |
+| show details or act on one thing without leaving the screen | a bottom sheet |
+| move the run forward | one gold `.btn.primary` per screen |
+| do something you can't undo | `.btn.danger`, and a second tap to confirm |
+
+## Habits
+
+- Show the number and the consequence before the tap, not after.
+- If something is locked, say why on the card itself.
+- The most important thing is visible without scrolling.
+- Every step says where you are: "STEP 2/4 · CURVEBALL".
+- Respect `prefers-reduced-motion`. Any animation can be skipped with a tap.

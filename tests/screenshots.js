@@ -1,0 +1,54 @@
+#!/usr/bin/env node
+// Phone-sized screenshots of the main screens and the gallery (emulated iPhone 13), and a check for console errors.
+//   node tests/screenshots.js [outDir] [--only perk,moves]
+// Needs Playwright with Chromium. CI runs this on every pull request (.github/workflows/screenshots.yml).
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { openBrowser } from './browser.js';
+
+const args = process.argv.slice(2);
+const only = args.includes('--only') ? args[args.indexOf('--only') + 1].split(',') : null;
+const OUT = args[0] && !args[0].startsWith('--') ? args[0] : 'screenshots';
+const SHOTS = [
+  ['start', 'index.html?test=start'],
+  ['staff', 'index.html?test=staff&ceo=pivot&q=5', true],
+  ['employee', 'index.html?test=employee&ceo=pivot&q=5'],
+  ['curveball', 'index.html?test=curveball&ceo=technoking&q=5&id=whale'],
+  ['moves', 'index.html?test=moves&ceo=technoking&q=5', true],
+  ['results', 'index.html?test=results&ceo=emperor&q=5'],
+  ['perk', 'index.html?test=perk&ceo=technoking&q=5', true],
+  ['board', 'index.html?test=board&ceo=patriarch&q=5', true],
+  ['stats', 'index.html?test=stats&ceo=patriarch&q=8', true],
+  ['won', 'index.html?test=won&ceo=pivot'],
+  ['memo-style', 'index.html?test=moves&ceo=emperor&q=5&style=memo'],
+  ['gallery-basics', 'gallery.html'],
+  ['gallery-perks', 'gallery.html?only=perk', true],
+  ['gallery-curveballs', 'gallery.html?only=curveball'],
+  ['gallery-compare', 'gallery.html?only=power&compare=memo'],
+];
+
+const { base, browser, device, close } = await openBrowser();
+await mkdir(OUT, { recursive: true });
+const context = await browser.newContext({ ...device, reducedMotion: 'reduce' });
+const problems = [];
+await Promise.all(SHOTS.filter(([name]) => !only || only.includes(name)).map(async ([name, url, full]) => {
+  const page = await context.newPage();
+  page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) problems.push(`${name}: ${m.text()}`); });
+  page.on('pageerror', (e) => problems.push(`${name}: ${e.message}`));
+  await page.goto(base + url, { waitUntil: 'load' });
+  await page.evaluate(() => document.fonts.ready);
+  if (await page.locator('text=BAD TEST LINK').count()) problems.push(`${name}: bad test link`);
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  if (wide > 0 && !url.includes('compare')) problems.push(`${name}: scrolls sideways by ${wide}px`);
+  if (full) { // fixed bars would float in the middle of a full-page shot
+    await page.addStyleTag({ content: '.tabs,.plan-bar,.topbar,.plan-pin,.g-bar{position:static!important;transform:none!important}#app{padding-bottom:0!important}' });
+  }
+  await page.screenshot({ path: join(OUT, `${name}.png`), fullPage: !!full });
+  const touched = await page.evaluate(() => Object.keys(localStorage));
+  if (touched.length) problems.push(`${name}: a test link wrote to localStorage: ${touched}`);
+  await page.close();
+}));
+await close();
+console.log(`${only ? only.length : SHOTS.length} screenshots in ${OUT}/`);
+problems.forEach((p) => console.log(`✗ ${p}`));
+process.exitCode = problems.length ? 1 : 0;

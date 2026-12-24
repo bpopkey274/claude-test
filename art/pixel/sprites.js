@@ -130,8 +130,14 @@ export function renderSprite(id, { bg = true, cls = 'sprite' } = {}) {
 
 // ---------------------------------------------------------------- employee avatars
 // Procedural 12x12 faces from an employee's `look` ({ skin, hair, style, shirt }).
-const SKINS = ['#f6d1b1', '#e8b896', '#c68e64', '#9a6440', '#6b4428'];
-const HAIR = { K: '#1d1a1a', B: '#5a3a22', Y: '#e8c05a', R: '#b8452a', G: '#b8b8c0', P: '#ff6fb5' };
+// Employee looks are saved as words; this is what the words mean in this style.
+export const SKINS = { pale: '#f6d1b1', light: '#e8b896', tan: '#c68e64', brown: '#9a6440', dark: '#6b4428' };
+export const HAIR = { black: '#1d1a1a', brown: '#5a3a22', blond: '#e8c05a', red: '#b8452a', grey: '#b8b8c0', pink: '#ff6fb5' };
+export const SHIRTS = {
+  blue: '#2b56c9', purple: '#7b34b8', grey: '#555555', pine: '#1f4f3a', pink: '#ff6fb5', black: '#111111', amber: '#e0a030',
+  navy: '#2a2a40', white: '#dddddd', brown: '#8a4a2a', coral: '#ff4d6d', slate: '#3a3a52', steel: '#3a6ea5', green: '#4a7a3a',
+  maroon: '#8a3a3a', violet: '#5a4a8a', olive: '#7a6a3a', teal: '#3a7a7a', dusk: '#555570',
+};
 const FRAME = { common: '#2c2c48', rare: '#1c3f6e', legend: '#6e5310' };
 const FACE = [
   '....HHHH....',
@@ -150,10 +156,10 @@ const FACE = [
 
 function faceGrid(style) {
   const g = FACE.map((r) => r.split(''));
-  if (style === 1) { // spiky
+  if (style === 'spiky') { // spiky
     g[0] = '...H.HH.H...'.split('');
     g[1] = '..HHHHHHHH..'.split('');
-  } else if (style === 2) { // long
+  } else if (style === 'long') { // long
     for (let y = 2; y <= 9; y++) { g[y][1] = 'H'; g[y][10] = 'H'; }
     for (let y = 2; y <= 4; y++) { g[y][2] = 'H'; g[y][9] = 'H'; }
   }
@@ -163,8 +169,8 @@ function faceGrid(style) {
 export function renderEmployee(e, cls = 'avatar') {
   const key = `emp|${JSON.stringify(e.look)}|${e.rarity}|${cls}`;
   if (cache[key]) return cache[key];
-  const look = e.look || { skin: 1, hair: 'K', style: 0, shirt: '#555' };
-  const pal = { H: HAIR[look.hair] || HAIR.K, S: SKINS[look.skin] || SKINS[1], E: '#111', M: '#7a2a2a', T: look.shirt };
+  const look = e.look || {};
+  const pal = { H: HAIR[look.hair] || HAIR.black, S: SKINS[look.skin] || SKINS.light, E: '#111', M: '#7a2a2a', T: SHIRTS[look.shirt] || SHIRTS.grey };
   let rects = '';
   faceGrid(look.style).forEach((row, y) => {
     row.forEach((ch, x) => {

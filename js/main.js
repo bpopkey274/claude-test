@@ -1,8 +1,10 @@
-// UI layer (mobile-first, 8-bit). All rules live in engine.js / ceos.js / content.js.
-import { Game, MAX_QUARTERS, fmt, randomSeed } from './engine.js';
+// UI layer (phone only). All rules live in engine.js / ceos.js / content.js; everything visual comes from art/.
+import { Game, MAX_QUARTERS, SAVE_VERSION, fmt, randomSeed } from './engine.js';
 import { CEOS } from './ceos.js';
 import { ACTIONS, PERKS } from './content.js';
-import { renderSprite, renderEmployee } from './sprites.js';
+import { STYLES, icon, portrait, employee, setStyle } from '../art/index.js';
+import { esc, card, choiceButton, quirkBadge } from './ui.js';
+import { openTestLink } from './testlinks.js';
 import { UNITS, STATS, STAT_SHORT, TRAITS, ROSTER_SOFT_CAP, STAFF_NEWS, unitScore, unitMembers, unitEffectText, contribution, signingCost, salaryOf, intelDef, payroll, slotCap, slotPrice, isOut } from './staff.js';
 import { startMusic, stopMusic, isPlaying, sfx } from './audio.js';
 
@@ -13,20 +15,21 @@ const app = document.getElementById('app');
 let game = null;
 let tab = 'play';
 let seenLog = 0; // log entries the player has seen in the Feed tab
+let testing = false; // opened from a test link: never touch the saved run or the scores
 let musicWanted = localStorage.getItem(MUSIC_KEY) !== 'off';
 
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pct = (v) => `${v >= 0 ? '+' : ''}${(v * 100).toFixed(1)}%`;
 
 // ---------------------------------------------------------------- persistence
 function save() {
+  if (testing) return;
   if (!game) return localStorage.removeItem(SAVE_KEY);
   localStorage.setItem(SAVE_KEY, JSON.stringify(game.s));
 }
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY));
-    if (!s || s.version !== 2 || !CEOS[s.classId]) return null; // older saves can't load into the new rules
+    if (!s || s.version !== SAVE_VERSION || !CEOS[s.classId]) return null; // older saves can't load into the new rules
     return new Game(s);
   } catch {
     return null;
@@ -36,7 +39,7 @@ function scores() {
   try { return JSON.parse(localStorage.getItem(SCORES_KEY)) || []; } catch { return []; }
 }
 function recordScore(g) {
-  if (g.s.scored) return;
+  if (testing || g.s.scored) return;
   g.s.scored = true;
   const list = scores();
   list.push({ cls: g.s.classId, score: g.score(), q: g.s.quarter, win: g.s.over.win, seed: g.s.seed, company: g.s.company, date: new Date().toISOString().slice(0, 10) });
@@ -71,7 +74,7 @@ async function share(seed, cls) {
 
 // ---------------------------------------------------------------- music
 function musicButton() {
-  return `<button class="icon-btn ${musicWanted ? 'on' : ''}" data-act="music" aria-label="Toggle music">${musicWanted ? '♪' : '♪̸'}</button>`;
+  return `<button class="icon-btn ${musicWanted ? 'on' : ''}" data-act="music" aria-label="Toggle music">${icon(musicWanted ? 'ui:music-on' : 'ui:music-off')}</button>`;
 }
 function ensureMusic() {
   if (musicWanted && !isPlaying()) startMusic();
@@ -88,16 +91,16 @@ function render() {
     ${hud()}
     <main class="screen">${tab === 'play' ? playTab() : tab === 'stats' ? statsTab() : feedTab()}</main>
     <nav class="tabs">
-      ${tabBtn('play', '▶', 'PLAY')}
-      ${tabBtn('stats', '▤', 'STATS')}
-      ${tabBtn('feed', '✉', 'FEED', tab !== 'feed' && unread ? unread : 0)}
+      ${tabBtn('play', 'ui:play', 'PLAY')}
+      ${tabBtn('stats', 'ui:stats', 'STATS')}
+      ${tabBtn('feed', 'ui:feed', 'FEED', tab !== 'feed' && unread ? unread : 0)}
     </nav>`;
   if (tab === 'feed') seenLog = s.log.length;
   save();
 }
 
-function tabBtn(id, icon, label, badge = 0) {
-  return `<button class="tab ${tab === id ? 'active' : ''}" data-act="tab" data-id="${id}"><span>${icon}</span>${label}${badge ? `<i class="badge">${badge > 99 ? '99' : badge}</i>` : ''}</button>`;
+function tabBtn(id, glyph, label, badge = 0) {
+  return `<button class="tab ${tab === id ? 'active' : ''}" data-act="tab" data-id="${id}"><span>${icon(glyph)}</span>${label}${badge ? `<i class="badge">${badge > 99 ? '99' : badge}</i>` : ''}</button>`;
 }
 
 function topbar() {
@@ -107,7 +110,7 @@ function topbar() {
     ${s ? `<span class="chip">Q${s.quarter}/${MAX_QUARTERS}</span>` : ''}
     <div class="spacer"></div>
     ${musicButton()}
-    ${s ? `<button class="icon-btn" data-act="share" aria-label="Challenge a friend">⇪</button><button class="icon-btn" data-act="quit" aria-label="New run">✕</button>` : ''}
+    ${s ? `<button class="icon-btn" data-act="share" aria-label="Challenge a friend">${icon('ui:share')}</button><button class="icon-btn" data-act="quit" aria-label="New run">${icon('ui:close')}</button>` : ''}
   </header>`;
 }
 
@@ -121,7 +124,7 @@ function hud() {
   const proj = game.projectProfit();
   return `<section class="hud">
     <div class="hud-top">
-      <div class="portrait">${renderSprite(s.classId)}</div>
+      <div class="portrait">${portrait(s.classId)}</div>
       <div class="hud-main">
         <div class="hud-name">${esc(s.company)}</div>
         <div class="hud-row ${proj === null ? '' : 'four'}">
@@ -134,7 +137,7 @@ function hud() {
     </div>
     ${meterBar('MOR', s.morale, s.morale < 30 ? 'var(--bad)' : 'var(--good)')}
     ${meterBar('REP', s.rep, 'var(--accent)')}
-    ${meterBar(cls.meter.label.slice(0, 3).toUpperCase(), s.c.meter, cls.meter.color)}
+    ${meterBar(cls.meter.label.slice(0, 3).toUpperCase(), s.c.meter, `var(--meter-${s.classId})`)}
   </section>`;
 }
 
@@ -154,7 +157,7 @@ function newsTicker() {
   const s = game.s;
   const recent = s.log.filter((e) => e.q === s.quarter && e.kind !== 'system').slice(-3).reverse();
   if (!recent.length) return '';
-  return `<div class="ticker">${recent.map((e) => `<div class="tick ${e.kind}">${esc(e.msg)}</div>`).join('')}</div>`;
+  return `<div class="ticker">${recent.map((e) => `<div class="tick ${e.kind}">${icon(e.id)} ${esc(e.msg)}</div>`).join('')}</div>`;
 }
 
 // ---------------------------------------------------------------- planning (staffing)
@@ -164,8 +167,8 @@ let sheet = null; // bottom sheet: { kind: 'seat', unit } | { kind: 'emp', id }
 const UNIT_ORDER = Object.keys(UNITS);
 const badgeHtml = (e) => [
   isOut(game, e) ? '<i class="tag out">OUT</i>' : '',
-  e.tags && e.tags.includes('believer') ? '<i class="tag">♥ BELIEVER</i>' : '',
-  e.tags && e.tags.includes('devoted') ? '<i class="tag">🕯 DEVOTED</i>' : '',
+  e.tags && e.tags.includes('believer') ? `<i class="tag">${icon('ui:believer')} BELIEVER</i>` : '',
+  e.tags && e.tags.includes('devoted') ? `<i class="tag">${icon('ui:devoted')} DEVOTED</i>` : '',
   e.founder ? '<i class="tag gold">FOUNDER</i>' : '',
 ].join('');
 const firstName = (e) => (e.founder ? 'YOU' : e.name.split(' ')[0]);
@@ -177,14 +180,14 @@ function statLine(e, unitId) {
 }
 
 function empHeader(e) {
-  const trait = e.trait ? TRAITS[e.trait] : null;
+  const quirk = e.trait ? TRAITS[e.trait] : null;
   return `<div class="emp-head">
-    <div class="emp-av">${renderEmployee(e)}</div>
+    <div class="emp-av">${employee(e)}</div>
     <div class="emp-id">
       <div class="emp-name ${e.rarity}">${esc(e.name)}${e.rarity === 'legend' ? ' ★' : e.rarity === 'rare' ? ' ◆' : ''}</div>
       ${e.title ? `<div class="emp-title">"${esc(e.title)}"</div>` : ''}
-      ${trait ? `<div class="emp-trait"><b>${esc(trait.name)}:</b> ${esc(trait.desc)}</div>` : ''}
-      <div class="tags">${badgeHtml(e)}</div>
+      <div class="tags">${quirk ? quirkBadge(e.trait, quirk.name) : ''}${badgeHtml(e)}</div>
+      ${quirk ? `<div class="emp-quirk">${esc(quirk.desc)}</div>` : ''}
     </div>
   </div>`;
 }
@@ -196,7 +199,7 @@ function planPin() {
     const d = intelDef(f.id);
     const sc = unitScore(game, f.unit);
     const ok = sc >= f.need;
-    return `<span class="pin ${ok ? 'ok' : 'no'}">${d.kind === 'opp' ? '★' : '⚠'} ${UNITS[f.unit].short} ${sc}/${f.need}</span>`;
+    return `<span class="pin ${ok ? 'ok' : 'no'}">${icon(d.kind === 'opp' ? 'ui:opportunity' : 'ui:threat')} ${UNITS[f.unit].short} ${sc}/${f.need}</span>`;
   }).join('')}<span class="pin pay">PAY ${fmt(payroll(game))}/q</span></div>`;
 }
 
@@ -207,27 +210,27 @@ function intelPanel() {
     const sc = unitScore(game, f.unit);
     const ok = sc >= f.need;
     return `<div class="intel-card ${d.kind}">
-      <div class="row between"><b>${d.kind === 'opp' ? '★ OPPORTUNITY' : '⚠ THREAT'}</b><span class="${ok ? 'good' : 'bad'}">${UNITS[f.unit].short} ${sc}/${f.need} ${ok ? '✓' : '✗'}</span></div>
+      <div class="row between"><b>${d.kind === 'opp' ? `${icon('ui:opportunity')} OPPORTUNITY` : `${icon('ui:threat')} THREAT`}</b><span class="${ok ? 'good' : 'bad'}">${UNITS[f.unit].short} ${sc}/${f.need} ${ok ? '✓' : '✗'}</span></div>
       <div class="intel-title">${esc(d.title)}</div>
       <div class="intel-out">${d.kind === 'opp' ? `If ${esc(UNITS[f.unit].name)} hits ${f.need}: ${esc(d.win)}` : `If ${esc(UNITS[f.unit].name)} is under ${f.need}: ${esc(d.lose)}`}</div>
     </div>`;
   }).join('')}</div>`;
 }
 
-function newsPanel() {
+function dramaPanel() {
   const s = game.s;
   if (!s.staffNews || !s.staffNews.length) return '';
   const open = game.unresolvedNews();
   return `<div class="box news">
-    <div class="step">PERSONAL NEWS${open ? ` · ${open} TO HANDLE` : ' · DONE'}</div>
+    <div class="step">STAFF DRAMA${open ? ` · ${open} TO HANDLE` : ' · DONE'}</div>
     ${s.staffNews.map((n, i) => {
       const def = STAFF_NEWS[n.id];
       const e = s.staff.find((x) => x.id === n.emp);
-      if (n.done !== undefined) return `<div class="news-done">${def.emoji} ${e ? esc(firstName(e)) : 'Gone'} → ${esc(def.choices[n.done].label)} ✓</div>`;
-      if (!e) return `<div class="news-item"><p>${def.emoji} They already left.</p><button class="btn" data-act="news" data-i="${i}" data-c="0">OK</button></div>`;
+      if (n.done !== undefined) return `<div class="news-done">${icon(`drama:${n.id}`)} ${e ? esc(firstName(e)) : 'Gone'} → ${esc(def.choices[n.done].label)} ✓</div>`;
+      if (!e) return `<div class="news-item"><p>They already left.</p><button class="btn" data-act="news" data-i="${i}" data-c="0">OK</button></div>`;
       return `<div class="news-item">
-        <div class="row gap"><span class="mini-av">${renderEmployee(e)}</span><p class="grow">${def.emoji} ${esc(def.text(e))}</p></div>
-        ${def.choices.map((c, ci) => `<button class="btn choice" data-act="news" data-i="${i}" data-c="${ci}" ${c.cost && !game.canAfford(c.cost) ? 'disabled' : ''}><b>▸ ${esc(c.label)}</b><span>${esc(c.desc)}</span></button>`).join('')}
+        <div class="row gap"><span class="mini-av">${employee(e)}</span><p class="grow">${icon(`drama:${n.id}`)} ${esc(def.text(e))}</p></div>
+        ${def.choices.map((c, ci) => choiceButton({ label: c.label, desc: c.desc, data: { act: 'news', i, c: ci }, disabled: c.cost && !game.canAfford(c.cost) })).join('')}
       </div>`;
     }).join('')}
   </div>`;
@@ -245,16 +248,16 @@ function orgPanel() {
     for (let i = 0; i < s.slots[u]; i++) {
       const e = mem[i];
       seats.push(e
-        ? `<button class="seat ${isOut(game, e) ? 'out' : ''}" data-act="emp" data-emp="${e.id}"><span class="mini-av">${renderEmployee(e)}</span><b>${esc(firstName(e))}</b><i>${isOut(game, e) ? 'OUT' : Math.round(contribution(game, e, u))}</i></button>`
+        ? `<button class="seat ${isOut(game, e) ? 'out' : ''}" data-act="emp" data-emp="${e.id}"><span class="mini-av">${employee(e)}</span><b>${esc(firstName(e))}</b><i>${isOut(game, e) ? 'OUT' : Math.round(contribution(game, e, u))}</i></button>`
         : `<button class="seat empty" data-act="seat" data-unit="${u}"><span class="plus">+</span><i>EMPTY</i></button>`);
     }
     if (s.slots[u] < cap) {
       const price = game.costOf(slotPrice(game, u));
-      seats.push(`<button class="seat buy" data-act="buyslot" data-unit="${u}" ${game.canAfford(slotPrice(game, u)) ? '' : 'disabled'}><span class="plus">🪑</span><i>+SEAT ${fmt(price)}</i></button>`);
+      seats.push(`<button class="seat buy" data-act="buyslot" data-unit="${u}" ${game.canAfford(slotPrice(game, u)) ? '' : 'disabled'}><span class="plus">${icon('ui:seat')}</span><i>+SEAT ${fmt(price)}</i></button>`);
     }
     return `<div class="org ${need ? (sc >= need.need ? 'flag ok' : 'flag') : ''}">
       <div class="row between org-head">
-        <b>${unit.emoji} ${esc(unit.name.toUpperCase())}</b>
+        <b>${icon(`dept:${u}`)} ${esc(unit.name.toUpperCase())}</b>
         <span><span class="unit-score">${sc}</span>${need ? `<span class="${sc >= need.need ? 'good' : 'bad'}">/${need.need}</span>` : ''}</span>
       </div>
       <div class="org-sub">${esc(unitEffectText(game, u))} · needs ${STAT_SHORT[unit.primary]}×2 + ${STAT_SHORT[unit.secondary]} · ${s.slots[u]}/${cap} seats</div>
@@ -269,7 +272,7 @@ function benchPanel() {
   return bench.map((e) => {
     const b = bestUnit(e);
     return `<button class="bench-row" data-act="emp" data-emp="${e.id}">
-      <span class="mini-av">${renderEmployee(e)}</span>
+      <span class="mini-av">${employee(e)}</span>
       <span class="grow"><b class="${e.rarity}">${esc(e.name)}</b><small>best: ${UNITS[b].short} ${Math.round(contribution(game, e, b))} · ${fmt(salaryOf(game, e))}/q</small></span>
       ${badgeHtml(e)}<span class="chev">▸</span>
     </button>`;
@@ -297,7 +300,7 @@ function planPanel() {
   const empty = UNIT_ORDER.reduce((a, u) => a + s.slots[u] - unitMembers(game, u).length, 0);
   const bench = s.staff.filter((e) => !e.unit && !e.founder).length;
   return `${planPin()}
-    ${newsPanel()}
+    ${dramaPanel()}
     <div class="box">
       <div class="step">STEP 1/4 · STAFF UP</div>
       <p class="muted tight">Tap a seat to fill it, tap a person to move or fire them. Intel says which departments must be strong this quarter.</p>
@@ -320,7 +323,7 @@ function planPanel() {
       ${recruitPanel()}
     </div>
     <div class="plan-bar">
-      <button class="btn primary wide" data-act="ready" ${open ? 'disabled' : ''}>${open ? `HANDLE ${open} PERSONAL NEWS ↑` : `READY · START Q${s.quarter} ▸`}</button>
+      <button class="btn primary wide" data-act="ready" ${open ? 'disabled' : ''}>${open ? `HANDLE ${open} STAFF DRAMA ↑` : `READY · START Q${s.quarter} ▸`}</button>
     </div>
     ${sheet ? sheetHtml() : ''}`;
 }
@@ -333,7 +336,7 @@ function sheetHtml() {
     const pool = s.staff.filter((e) => !e.founder && e.unit !== u).sort((a, b) => contribution(game, b, u) - contribution(game, a, u));
     body = `<div class="step">FILL A ${esc(UNITS[u].name.toUpperCase())} SEAT</div>
       ${pool.length ? pool.map((e) => `<button class="bench-row" data-act="place" data-emp="${e.id}" data-unit="${u}">
-        <span class="mini-av">${renderEmployee(e)}</span>
+        <span class="mini-av">${employee(e)}</span>
         <span class="grow"><b class="${e.rarity}">${esc(e.name)}</b><small>${e.unit ? `from ${UNITS[e.unit].short}` : 'bench'} · ${fmt(salaryOf(game, e))}/q</small></span>
         ${badgeHtml(e)}<span class="add">+${Math.round(contribution(game, e, u))}</span>
       </button>`).join('') : '<p class="muted">Nobody available. Hire someone below.</p>'}`;
@@ -356,21 +359,21 @@ function sheetHtml() {
       <button class="btn wide danger mt" data-act="fire" data-emp="${e.id}">${fireArmed === e.id ? `CONFIRM: FIRE ${esc(firstName(e).toUpperCase())} (${fmt(e.salary)} SEVERANCE)` : 'FIRE'}</button>`}`;
   }
   return `<div class="sheet-back" data-act="close"></div>
-    <div class="sheet"><button class="sheet-x" data-act="close" aria-label="Close">✕</button>${body}</div>`;
+    <div class="sheet"><button class="sheet-x" data-act="close" aria-label="Close">${icon('ui:close')}</button>${body}</div>`;
 }
 
 function eventPanel() {
   const ev = game.currentEvent();
   const choices = game.visibleChoices();
-  return `<div class="box event">
+  return `<div class="box curveball">
     <div class="step">STEP 2/4 · CURVEBALL</div>
-    <div class="ev-emoji">${ev.emoji || '⚡'}</div>
-    <h2>${esc(ev.title)}</h2>
-    <p>${esc(typeof ev.text === 'function' ? ev.text(game) : ev.text)}</p>
-    <div class="choices">
-      ${choices.map((c, i) => `<button class="btn choice" data-act="choose" data-i="${i}" ${c.cost && !game.canAfford(c.cost) ? 'disabled' : ''}>
-        <b>▸ ${esc(c.label)}</b><span>${esc(c.desc)}</span></button>`).join('')}
-    </div>
+    ${card({
+      id: `curveball:${ev.id}`,
+      layout: 'hero',
+      name: ev.title,
+      text: typeof ev.text === 'function' ? ev.text(game) : ev.text,
+      body: `<div class="choices">${choices.map((c, i) => choiceButton({ label: c.label, desc: c.desc, data: { act: 'choose', i }, disabled: c.cost && !game.canAfford(c.cost) })).join('')}</div>`,
+    })}
   </div>`;
 }
 
@@ -378,18 +381,15 @@ function actionsPanel() {
   const s = game.s;
   return `<div class="box">
     <div class="row between">
-      <div class="step">STEP 3/4 · MAKE MOVES</div>
-      <div class="ap">${Array.from({ length: s.apMax }, (_, i) => `<i class="${i < s.ap ? '' : 'used'}"></i>`).join('')}</div>
+      <div class="step">STEP 3/4 · PLAY MOVES</div>
+      <div class="ap" role="img" aria-label="${s.ap} of ${s.apMax} Moves left">${Array.from({ length: s.apMax }, (_, i) => `<i class="${i < s.ap ? '' : 'used'}"></i>`).join('')}</div>
     </div>
     <div class="sofar">This quarter: spend <b class="bad">${fmt(s.tempCost)}</b> · bonus rev <b class="good">${fmt(s.tempRev)}</b></div>
-    ${s.c.overrideArmed ? '<div class="armed">☝ OVERRIDE ARMED: next risky card succeeds</div>' : ''}
+    ${s.c.overrideArmed ? `<div class="armed">${icon('ui:armed')} OVERRIDE ARMED: next risky Move succeeds</div>` : ''}
     <div class="hand">
       ${s.hand.map((id, i) => {
         const a = ACTIONS[id];
-        return `<button class="card" data-act="play" data-i="${i}" ${game.canPlay(id) ? '' : 'disabled'}>
-          <div class="card-head"><span class="card-emoji">${a.emoji}</span><span class="card-tag">${esc(a.tag)}</span></div>
-          <div class="card-name">${esc(a.name)}</div>
-          <div class="card-desc">${esc(a.desc(game))}</div></button>`;
+        return card({ id: `move:${id}`, layout: 'tile', name: a.name, text: a.desc(game), tag: a.tag, data: { act: 'play', i }, disabled: !game.canPlay(id) });
       }).join('') || '<p class="muted">Hand empty.</p>'}
     </div>
     <div class="row gap mt">
@@ -399,19 +399,16 @@ function actionsPanel() {
   </div>`;
 }
 
+const powerText = (ab) => (typeof ab.desc === 'function' ? ab.desc(game) : ab.desc);
 function abilitiesPanel(phase) {
   const list = (game.cls.abilities || []).filter((a) => a.phases.includes(phase));
   if (!list.length) return '';
   return `<div class="box">
     <div class="step">CEO POWERS</div>
-    ${list.map((ab) => {
+    <div class="cards">${list.map((ab) => {
       const st = game.abilityState(ab);
-      return `<button class="btn ability" data-act="ability" data-id="${ab.id}" ${st.ok ? '' : 'disabled'}>
-        <b>${ab.emoji} ${esc(ab.name)}</b>
-        <span>${esc(typeof ab.desc === 'function' ? ab.desc(game) : ab.desc)}</span>
-        ${st.why ? `<em>${esc(st.why)}</em>` : ''}
-      </button>`;
-    }).join('')}
+      return card({ id: `power:${ab.id}`, name: ab.name, text: powerText(ab), note: st.why, data: { act: 'ability', id: ab.id }, disabled: !st.ok });
+    }).join('')}</div>
   </div>`;
 }
 
@@ -438,7 +435,7 @@ function reportPanel() {
     </details>
     ${boardPanel()}
     ${s.board && !s.board.done ? '' : s.perkChoices ? `<div class="step mt good">PICK A PERK</div>
-      ${s.perkChoices.map((id) => `<button class="btn perk" data-act="perk" data-id="${id}"><b>${PERKS[id].emoji} ${esc(PERKS[id].name)}</b><span>${esc(PERKS[id].desc)}</span></button>`).join('')}`
+      <div class="cards">${s.perkChoices.map((id) => card({ id: `perk:${id}`, name: PERKS[id].name, text: PERKS[id].desc, data: { act: 'perk', id } })).join('')}</div>`
       : `<button class="btn primary wide mt" data-act="next">START Q${s.quarter + 1} ▸</button>`}
   </div>
   <div class="box">${chart()}</div>`;
@@ -449,22 +446,21 @@ function boardPanel() {
   const b = s.board;
   if (!b) return '';
   if (b.done) {
-    const msg = b.result === 'won' ? `🏛️ ${esc(b.approach)}: the board wipes a strike.` : b.result === 'lost' ? `🏛️ ${esc(b.approach)}: the board isn't buying it.` : '🏛️ You skipped the board meeting.';
-    return `<div class="board-result ${b.result === 'won' ? 'good' : 'bad'}">${msg}</div>`;
+    const msg = b.result === 'won' ? `${esc(b.approach)}: the board wipes a strike.` : b.result === 'lost' ? `${esc(b.approach)}: the board isn't buying it.` : 'You skipped the board meeting.';
+    return `<div class="board-result ${b.result === 'won' ? 'good' : 'bad'}">${icon('ui:board')} ${msg}</div>`;
   }
   return `<div class="boardroom">
-    <div class="step">🏛️ BOARD MEETING</div>
+    <div class="step">${icon('ui:board')} BOARD MEETING</div>
     <p>${b.lastChance ? `That's strike ${s.strikes}/${s.maxStrikes}. <b class="bad">Convince the board or you're fired.</b>` : `You beat the target. Ask the board to wipe one of your ${s.strikes} strike${s.strikes > 1 ? 's' : ''}.`}</p>
-    ${game.boardOptions().map((o) => `<button class="btn choice" data-act="board" data-id="${o.id}">
-      <b>${o.emoji} ${esc(o.name)} <em class="odds">${Math.round(o.odds * 100)}%</em></b><span>${esc(o.desc)}</span></button>`).join('')}
-    <button class="btn" data-act="board" data-id="skip">${b.lastChance ? 'ACCEPT YOUR FATE' : 'SKIP (keep the strike)'}</button>
+    <div class="cards">${game.boardOptions().map((o) => card({ id: `board:${o.id}`, name: o.name, side: `${Math.round(o.odds * 100)}%`, text: o.desc, data: { act: 'board', id: o.id } })).join('')}</div>
+    <button class="btn wide center" data-act="board" data-id="skip">${b.lastChance ? 'ACCEPT YOUR FATE' : 'SKIP (keep the strike)'}</button>
   </div>`;
 }
 
 function overPanel() {
   const s = game.s;
   return `<div class="box over">
-    <div class="portrait big ${s.over.win ? '' : 'dead'}">${renderSprite(s.classId)}</div>
+    <div class="portrait big ${s.over.win ? '' : 'dead'}">${portrait(s.classId)}</div>
     <div class="verdict ${s.over.win ? 'good' : 'bad'}">${s.over.win ? 'IPO!!' : 'GAME OVER'}</div>
     <p>${esc(s.over.reason)}</p>
     <div class="kpis">
@@ -498,7 +494,7 @@ function statsTab() {
     extra = row('Market share', `${c.share.toFixed(1)}%`) + row('Next "Tell"', `${c.tellTimer}q`, c.tellTimer <= 1 ? 'bad' : '');
   }
   return `<div class="box">
-      <div class="ceo-line"><div class="portrait">${renderSprite(s.classId)}</div><div><b>${esc(cls.name)}</b><small>CEO of ${esc(s.company)}</small></div></div>
+      <div class="ceo-line"><div class="portrait">${portrait(s.classId)}</div><div><b>${esc(cls.name)}</b><small>CEO of ${esc(s.company)}</small></div></div>
       ${row('Cash', fmt(s.cash), s.cash < 3 ? 'bad' : '')}
       ${row('Revenue / quarter', fmt(s.revenue))}
       ${row('Recurring costs / q', fmt(s.costs))}
@@ -511,13 +507,13 @@ function statsTab() {
     </div>
     <div class="box">
       <div class="step">STAFF</div>
-      ${s.staff.map((e) => `<div class="mini-emp"><span class="mini-av">${renderEmployee(e)}</span><span class="grow">${esc(e.name)}${e.rarity === 'legend' ? ' ★' : e.rarity === 'rare' ? ' ◆' : ''}<small>${e.unit ? UNITS[e.unit].name : 'Bench'} · ${e.tenure || 0}q${e.trait ? ` · ${TRAITS[e.trait].name}` : ''}</small></span>${statLine(e, e.unit)}</div>`).join('')}
+      ${s.staff.map((e) => `<div class="mini-emp"><span class="mini-av">${employee(e)}</span><span class="grow">${esc(e.name)}${e.rarity === 'legend' ? ' ★' : e.rarity === 'rare' ? ' ◆' : ''}<small>${e.unit ? UNITS[e.unit].name : 'Bench'} · ${e.tenure || 0}q${e.trait ? ` · ${TRAITS[e.trait].name}` : ''}</small></span>${statLine(e, e.unit)}</div>`).join('')}
     </div>
     <div class="box">
       <div class="step">ALL CEO POWERS</div>
-      ${(cls.abilities || []).map((ab) => `<div class="mini"><b>${ab.emoji} ${esc(ab.name)}</b><span>${esc(typeof ab.desc === 'function' ? ab.desc(game) : ab.desc)}</span></div>`).join('')}
+      <div class="cards">${(cls.abilities || []).map((ab) => card({ id: `power:${ab.id}`, name: ab.name, text: powerText(ab) })).join('')}</div>
     </div>
-    ${s.perks.length ? `<div class="box"><div class="step">PERKS</div>${s.perks.map((p) => `<div class="mini"><b>${PERKS[p].emoji} ${esc(PERKS[p].name)}</b><span>${esc(PERKS[p].desc)}</span></div>`).join('')}</div>` : ''}
+    ${s.perks.length ? `<div class="box"><div class="step">PERKS</div><div class="cards">${s.perks.map((p) => card({ id: `perk:${p}`, name: PERKS[p].name, text: PERKS[p].desc })).join('')}</div></div>` : ''}
     <div class="box">${chart()}</div>`;
 }
 
@@ -531,15 +527,15 @@ function chart() {
   const min = Math.min(...vals);
   const x = (q) => Math.round(P + ((q - 1) / (MAX_QUARTERS - 1)) * (W - P * 2));
   const y = (v) => Math.round(H - P - ((v - min) / (max - min || 1)) * (H - P * 2));
-  const tDots = targets.map((t, i) => `<rect x="${x(i + 1) - 2}" y="${y(t) - 2}" width="4" height="4" fill="#f5c542"/>`).join('');
+  const tDots = targets.map((t, i) => `<rect x="${x(i + 1) - 2}" y="${y(t) - 2}" width="4" height="4" class="c-target"/>`).join('');
   const pLine = pts.map((p) => `${x(p.q)},${y(p.profit)}`).join(' ');
-  return `<div class="step">PROFIT ▪ vs TARGET <span style="color:#f5c542">▪</span></div>
+  return `<div class="step"><span class="c-profit-key">■</span> PROFIT vs <span class="c-target">■</span> TARGET</div>
     <svg class="chart" viewBox="0 0 ${W} ${H}" shape-rendering="crispEdges">
-      <line x1="${P}" x2="${W - P}" y1="${y(0)}" y2="${y(0)}" stroke="#3b3b5c" stroke-width="2"/>
+      <line x1="${P}" x2="${W - P}" y1="${y(0)}" y2="${y(0)}" class="c-axis" stroke-width="2"/>
       ${tDots}
-      ${pts.length > 1 ? `<polyline points="${pLine}" fill="none" stroke="#5fd3ff" stroke-width="3" shape-rendering="auto"/>` : ''}
-      ${pts.map((p) => `<rect x="${x(p.q) - 4}" y="${y(p.profit) - 4}" width="8" height="8" fill="${p.hit ? '#4cff7a' : '#ff4d6d'}"/>`).join('')}
-      ${targets.map((_, i) => (i % 2 === 0 ? `<text x="${x(i + 1)}" y="${H - 3}" fill="#8888aa" font-size="9" text-anchor="middle">Q${i + 1}</text>` : '')).join('')}
+      ${pts.length > 1 ? `<polyline points="${pLine}" class="c-profit" stroke-width="3" shape-rendering="auto"/>` : ''}
+      ${pts.map((p) => `<rect x="${x(p.q) - 4}" y="${y(p.profit) - 4}" width="8" height="8" class="${p.hit ? 'c-hit' : 'c-miss'}"/>`).join('')}
+      ${targets.map((_, i) => (i % 2 === 0 ? `<text x="${x(i + 1)}" y="${H - 3}" class="c-label" font-size="12" text-anchor="middle">Q${i + 1}</text>` : '')).join('')}
     </svg>`;
 }
 
@@ -547,7 +543,7 @@ function chart() {
 function feedTab() {
   const s = game.s;
   return `<div class="box"><div class="step">COMPANY FEED</div><div class="log">
-    ${s.log.slice().reverse().map((e) => `<div class="entry ${e.kind}"><span class="q">Q${e.q}</span>${esc(e.msg)}</div>`).join('')}
+    ${s.log.slice().reverse().map((e) => `<div class="entry ${e.kind}"><span class="q">Q${e.q}</span>${icon(e.id)} ${esc(e.msg)}</div>`).join('')}
   </div></div>`;
 }
 
@@ -563,13 +559,13 @@ function renderSelect() {
       <div class="title-card">
         <div class="logo">CEO<br><span>SIMULATOR</span></div>
         <p>A business roguelike. Survive ${MAX_QUARTERS} quarters. Beat Wall Street's profit target every quarter. It goes up every quarter. 3 misses and you're fired.</p>
-        ${seed ? `<div class="challenge">⚔ CHALLENGE! Seed <b>${esc(seed)}</b>${forced && CEOS[forced] ? ` as <b>${esc(CEOS[forced].name)}</b>` : ''}</div>` : ''}
+        ${seed ? `<div class="challenge">${icon('ui:challenge')} CHALLENGE: seed <b>${esc(seed)}</b>${forced && CEOS[forced] ? ` as <b>${esc(CEOS[forced].name)}</b>` : ''}</div>` : ''}
       </div>
       <div class="step center">SELECT YOUR CEO</div>
       ${Object.values(CEOS).map((c) => `
         <div class="box ceo-card ${forced && CEOS[forced] && forced !== c.id ? 'dim' : ''}">
           <div class="ceo-top">
-            <div class="portrait big">${renderSprite(c.id)}</div>
+            <div class="portrait big">${portrait(c.id)}</div>
             <div>
               <h2>${esc(c.name)}</h2>
               <div class="diff">${esc(c.difficulty)}</div>
@@ -592,11 +588,11 @@ function renderSelect() {
       </div>
       <div class="box">
         <div class="step">HIGH SCORES</div>
-        ${list.length ? list.map((r, i) => `<div class="score-row"><span>${i + 1}.</span><span class="mini-portrait">${renderSprite(r.cls)}</span><span class="grow">${esc(r.company || '')}<small>${r.win ? 'IPO' : `fired Q${r.q}`} · seed ${esc(r.seed)}</small></span><b>${fmt(r.score)}</b></div>`).join('')
+        ${list.length ? list.map((r, i) => `<div class="score-row"><span>${i + 1}.</span><span class="mini-portrait">${portrait(r.cls)}</span><span class="grow">${esc(r.company || '')}<small>${r.win ? 'IPO' : `fired Q${r.q}`} · seed ${esc(r.seed)}</small></span><b>${fmt(r.score)}</b></div>`).join('')
           : '<p class="muted">No runs yet. Score = total profit (x1.5 if you IPO).</p>'}
       </div>
       <details class="box"><summary class="step">▸ HOW TO PLAY</summary>
-        <p>Each quarter: <b>1)</b> handle your staff's personal news, then staff your four departments (buy more seats, hire, fire) using intel about what's coming. <b>2)</b> a curveball hits: pick a response (or use a CEO power). <b>3)</b> play up to 2 action cards. <b>4)</b> see results. Beat the target to pick a perk; miss it for a board strike. After a good quarter, the board meets: pitch them to wipe a strike. On your last strike you get one final pitch to keep your job.</p>
+        <p>Each quarter: <b>1)</b> <b>Staff Up</b>: settle any Staff Drama, then fill your four departments (buy seats, hire, fire) using Intel about what's coming. <b>2)</b> a <b>Curveball</b> hits: pick a response, or use a CEO Power. <b>3)</b> play up to 2 <b>Moves</b>. <b>4)</b> <b>Results</b>. Beat the target to pick a Perk, which you keep for the run. Miss it and you get a strike. After a good quarter you can pitch the board to wipe a strike. On your last strike you get one final pitch to keep your job.</p>
         <p>Profit = revenue − cost of goods (35%) − recurring costs − one-off spending. Growth fades over time, so keep investing. Blow past a target and Wall Street raises the next one part of the way toward what you made.</p>
       </details>
     </main>`;
@@ -622,7 +618,7 @@ app.addEventListener('click', (e) => {
     game = Game.newRun(el.dataset.cls, seed);
     tab = 'play';
     seenLog = game.s.log.length;
-    history.replaceState(null, '', location.pathname);
+    if (!testing) history.replaceState(null, '', location.pathname);
     render();
     return window.scrollTo(0, 0);
   }
@@ -677,6 +673,27 @@ app.addEventListener('click', (e) => {
 
 // ---------------------------------------------------------------- boot
 const params = new URLSearchParams(location.search);
-game = params.get('seed') ? null : load();
-if (game) seenLog = game.s.log.length;
-render();
+function boot() {
+  if (params.has('test')) {
+    testing = true; // before anything can throw or render
+    const view = openTestLink(params);
+    ({ game, tab, sheet } = view);
+  } else game = params.get('seed') ? null : load();
+  if (game) seenLog = game.s.log.length;
+  render();
+}
+async function start() {
+  const style = params.get('style');
+  if (STYLES[style] && style !== document.documentElement.dataset.style) {
+    await new Promise((done) => {
+      const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `art/${style}/theme.css`, onload: done, onerror: done });
+      document.head.append(link);
+    });
+  }
+  setStyle(style);
+  try { boot(); } catch (e) {
+    if (!testing) throw e;
+    app.innerHTML = `<main class="screen"><div class="box"><div class="step">BAD TEST LINK</div><p>${esc(e.message)}</p></div></main>`;
+  }
+}
+start();

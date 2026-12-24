@@ -1,0 +1,79 @@
+name: Phone screenshots
+
+# Takes phone-sized screenshots of the main screens and the gallery on every pull request and posts them as one
+# comment, so they can be checked from a phone. The images live on the pr-screenshots branch, never on master.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: screenshots-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  shoot: # runs the pull request's code, so it only gets read access
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Take screenshots (fails on console errors)
+        run: node tests/screenshots.js shots
+      - name: Play full runs on an emulated iPhone 13
+        run: node tests/playthrough.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: shots
+
+  publish: # never runs the pull request's code
+    needs: shoot
+    if: always() && needs.shoot.result != 'cancelled' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: shots
+          path: shots
+      - name: Push the images to the pr-screenshots branch
+        run: |
+          url="https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git"
+          git clone --quiet --depth 1 --branch pr-screenshots "$url" store || { git init --quiet -b pr-screenshots store; git -C store remote add origin "$url"; }
+          rm -rf "store/pr-$PR" && mkdir "store/pr-$PR" && cp shots/*.png "store/pr-$PR/"
+          cd store
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit --quiet -m "Screenshots for #$PR" || true
+          git push --quiet origin pr-screenshots
+          echo "SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+      - name: Post or update the comment
+        run: |
+          {
+            echo "<!-- phone-screenshots -->"
+            echo "### Phone screenshots"
+            echo "Emulated iPhone 13, latest push. Tap one to zoom."
+            echo
+            for f in shots/*.png; do
+              n=$(basename "$f" .png)
+              echo "<details><summary>$n</summary><img width=\"390\" src=\"https://raw.githubusercontent.com/$REPO/$SHA/pr-$PR/$n.png\"></details>"
+            done
+          } > body.md
+          id=$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" --jq '[.[] | select(.body | startswith("<!-- phone-screenshots -->"))][0].id // empty')
+          if [ -n "$id" ]; then gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@body.md > /dev/null
+          else gh api "repos/$REPO/issues/$PR/comments" -F body=@body.md > /dev/null; fi

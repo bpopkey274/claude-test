@@ -1,10 +1,12 @@
-// Core game engine. No DOM access here so it can be run headless (see tools/sim.js).
+// Core game engine. No DOM access here so it can be run headless (see tests/evals.js).
 import { CEOS } from './ceos.js';
 import { ACTIONS, EVENTS, PERKS, SCANDAL_EVENT, PENDING, companyName } from './content.js';
 import { BOARD_APPROACHES } from './board.js';
 import * as Staff from './staff.js';
 
 export const MAX_QUARTERS = 12;
+/** Bump when old saves can't load into the new rules. */
+export const SAVE_VERSION = 3;
 const BASE_TARGET = 1.5;     // $M profit expected in Q1
 const TARGET_GROWTH = 1.17;  // Wall Street wants 17% more profit every quarter
 const COST_CREEP = 0.02;     // bloat: recurring costs creep up every quarter
@@ -32,12 +34,13 @@ function hashSeed(str) {
 export class Game {
   constructor(state) {
     this.s = state;
+    this.src = null; // catalog id of whatever is happening right now, so log entries know their picture
   }
 
   static newRun(classId, seed = randomSeed()) {
     const cls = CEOS[classId];
     const s = {
-      version: 2,
+      version: SAVE_VERSION,
       seed,
       rngState: hashSeed(seed + ':' + classId),
       classId,
@@ -97,7 +100,7 @@ export class Game {
     s.company = companyName(g);
     cls.init(g);
     Staff.startingStaff(g);
-    g.log(`${cls.emoji} You are now CEO of ${s.company}. Wall Street expects more profit every single quarter. Good luck.`, 'system');
+    g.log(`You are now CEO of ${s.company}. Wall Street expects more profit every single quarter. Good luck.`, 'system', g.ceoId);
     g.startQuarter();
     return g;
   }
@@ -127,7 +130,15 @@ export class Game {
   }
 
   // ---------- helpers used by content ----------
-  log(msg, kind = 'info') { this.s.log.push({ q: this.s.quarter, msg, kind }); }
+  /** `id` is the catalog id of what caused this (e.g. 'move:launch'); by default, whatever is running right now. */
+  log(msg, kind = 'info', id = this.src) { this.s.log.push({ q: this.s.quarter, msg, kind, id }); }
+  /** Runs `fn` with log entries attributed to a catalog id. */
+  from(id, fn) {
+    const prev = this.src;
+    this.src = id;
+    try { return fn(); } finally { this.src = prev; }
+  }
+  get ceoId() { return `ceo:${this.s.classId}`; }
   has(perkId) { return this.s.perks.includes(perkId); }
   /** Profit target: the base curve, raised part of the way toward last quarter's profit if you blew past it. */
   target(q = this.s.quarter) {
@@ -176,7 +187,7 @@ export class Game {
   rep(d) {
     if (d < 0 && this.has('prfirm')) d *= 0.7;
     if (d < 0 && this.cls.shrugOffChance && this.chance(this.cls.shrugOffChance)) {
-      this.log('🗯️ Cult of Personality: your followers dismiss it as "mainstream media cope." No reputation damage.', 'good');
+      this.log('Cult of Personality: your followers dismiss it as "mainstream media cope." No reputation damage.', 'good', this.ceoId);
       return 0;
     }
     const cap = this.cls.repCap || 100;
@@ -184,7 +195,7 @@ export class Game {
     let next = before + d;
     if (d > 0 && next > cap) {
       next = Math.max(before, cap);
-      this.log(`🧛 The Weirdo Ceiling: the public will never like you more than ${cap}. No consultant can fix it.`, 'bad');
+      this.log(`The Weirdo Ceiling: the public will never like you more than ${cap}. No consultant can fix it.`, 'bad', this.ceoId);
     }
     this.s.rep = clamp(next, 0, 100);
     const delta = this.s.rep - before;
@@ -203,7 +214,7 @@ export class Game {
   consumeOverride() {
     if (this.s.c.overrideArmed) {
       this.s.c.overrideArmed = false;
-      this.log('🏛️ Founder Override: you personally overrule reality. It works.', 'class');
+      this.log('Founder Override: you personally overrule reality. It works.', 'class', 'power:override');
       return true;
     }
     return false;
@@ -228,16 +239,16 @@ export class Game {
 
     if (s.deferredRevHit) {
       this.tempRev(-s.deferredRevHit, 'Accounting Magic reversal');
-      this.log('📊 Last quarter\'s "Accounting Magic" comes due.', 'bad');
+      this.log('Last quarter\'s "Accounting Magic" comes due.', 'bad', 'move:accounting');
       s.deferredRevHit = 0;
     }
 
     // delayed effects from earlier cards (moonshots, partnerships...)
     const due = (s.pending || []).filter((p) => p.q === s.quarter);
     s.pending = (s.pending || []).filter((p) => p.q !== s.quarter);
-    due.forEach((p) => PENDING[p.id] && PENDING[p.id](this, p));
+    due.forEach((p) => PENDING[p.id] && this.from(`move:${p.id}`, () => PENDING[p.id](this, p)));
 
-    this.cls.onQuarterStart?.(this);
+    this.from(this.ceoId, () => this.cls.onQuarterStart?.(this));
     if (s.over) return;
     if (s.lockedOut) s.ap = 0;
 
@@ -253,7 +264,7 @@ export class Game {
       const ev = this.currentEvent();
       const choices = ev.choices.filter((c) => !c.cond || c.cond(this));
       const idx = Math.floor(this.rand() * choices.length);
-      this.log(`🪑 With no CEO, an interim committee handles "${ev.title}" and picks: ${choices[idx].label}.`, 'bad');
+      this.log(`With no CEO, an interim committee handles "${ev.title}" and picks: ${choices[idx].label}.`, 'bad', this.ceoId);
       this.applyChoice(choices[idx]);
     }
   }
@@ -333,7 +344,7 @@ export class Game {
     if (!this.has('mulligan') || s.mulliganUsed || s.phase !== 'actions') return;
     s.mulliganUsed = true;
     this.drawHand();
-    this.log('🔁 Mulligan: you threw out the strategy deck and asked for a new one.', 'info');
+    this.log('Mulligan: you threw out the strategy deck and asked for a new one.', 'info', 'perk:mulligan');
   }
 
   pickEvent() {
@@ -349,7 +360,7 @@ export class Game {
     );
     let ev = this.weightedPick(all, (e) => e.weight || 1);
     if (ev.tags && ev.tags.some((t) => immune.includes(t))) {
-      this.log(`🧠 Institutional Memory: "${ev.title}"? You tried that in 1994. Disaster averted before it started.`, 'class');
+      this.log(`Institutional Memory: "${ev.title}"? You tried that in 1994. Disaster averted before it started.`, 'class', this.ceoId);
       const safe = all.filter((e) => !(e.tags || []).some((t) => immune.includes(t)));
       ev = this.weightedPick(safe, (e) => e.weight || 1);
     }
@@ -380,14 +391,14 @@ export class Game {
 
   applyChoice(choice) {
     const ev = this.currentEvent();
-    this.log(`${ev.emoji || '⚡'} ${ev.title} → ${choice.label}`, 'event');
-    choice.effect(this);
+    this.log(`${ev.title} → ${choice.label}`, 'event', `curveball:${ev.id}`);
+    this.from(`curveball:${ev.id}`, () => choice.effect(this));
     this.afterEvent();
   }
 
   dismissEvent(reason) {
     const ev = this.currentEvent();
-    this.log(`${ev.emoji || '⚡'} ${ev.title} → ${reason}`, 'class');
+    this.log(`${ev.title} → ${reason}`, 'class');
     this.afterEvent();
   }
 
@@ -414,9 +425,9 @@ export class Game {
     const a = ACTIONS[id];
     s.ap -= 1;
     s.hand.splice(handIdx, 1);
-    a.play(this);
+    this.from(`move:${id}`, () => a.play(this));
     if (this.has('synergy')) this.tempRev(0.4, 'Synergy');
-    this.cls.onCard?.(this, id);
+    this.from(this.ceoId, () => this.cls.onCard?.(this, id));
   }
 
   abilityState(ab) {
@@ -441,7 +452,7 @@ export class Game {
     const ab = (this.cls.abilities || []).find((a) => a.id === id);
     if (!ab || !this.abilityState(ab).ok) return;
     this.s.abilityLast[id] = this.s.quarter;
-    ab.use(this);
+    this.from(`power:${id}`, () => ab.use(this));
   }
 
   endQuarter() {
@@ -449,13 +460,13 @@ export class Game {
     if (s.phase !== 'actions') return;
 
     const staffGrowth = Staff.applyStaff(this);
-    this.cls.onEndQuarter?.(this);
+    this.from(this.ceoId, () => this.cls.onEndQuarter?.(this));
     if (this.has('think_tank')) this.meter(5);
 
     // Low morale = attrition
     if (s.morale < 15) {
       this.growth(-0.01);
-      this.log('🚪 Morale is in the basement. People are quietly leaving; growth slips.', 'bad');
+      this.log('Morale is in the basement. People are quietly leaving; growth slips.', 'bad', 'ui:quit');
     }
 
     let effGrowth = s.growth + staffGrowth + (s.morale - 50) / 1000 + (s.rep - 50) / 1000 + (this.cls.growthBonus ? this.cls.growthBonus(this) : 0);
@@ -478,20 +489,20 @@ export class Game {
     s.comp = r2(s.comp * 1.25 + 0.5);
 
     if (hit) {
-      this.log(`✅ Q${s.quarter}: profit ${fmt(profit)} beat the ${fmt(target)} target.`, 'good');
+      this.log(`Q${s.quarter}: profit ${fmt(profit)} beat the ${fmt(target)} target.`, 'good', 'ui:hit');
       this.morale(4);
     } else {
       s.strikes += 1;
-      this.log(`❌ Q${s.quarter}: profit ${fmt(profit)} missed the ${fmt(target)} target. Board strike ${s.strikes}/${s.maxStrikes}.`, 'bad');
+      this.log(`Q${s.quarter}: profit ${fmt(profit)} missed the ${fmt(target)} target. Board strike ${s.strikes}/${s.maxStrikes}.`, 'bad', 'ui:miss');
       if (!this.cls.noMissPanic) {
         this.morale(-8);
         this.rep(-5);
       } else {
-        this.log('🧛 Long Game Strategist: "Quarterly earnings are a mental illness." No panic.', 'class');
+        this.log('Long Game Strategist: "Quarterly earnings are a mental illness." No panic.', 'class', this.ceoId);
       }
     }
-    this.cls.onAfterResults?.(this, hit);
-    this.log(`🪂 Golden Parachute: regardless of all that, your personal compensation rose from ${fmt(oldComp)} to ${fmt(s.comp)}.`, 'system');
+    this.from(this.ceoId, () => this.cls.onAfterResults?.(this, hit));
+    this.log(`Golden Parachute: regardless of all that, your personal compensation rose from ${fmt(oldComp)} to ${fmt(s.comp)}.`, 'system', 'ui:pay');
 
     // Bankruptcy ends the run immediately; strikes go to the board meeting first.
     if (!s.over && s.cash < 0) {
@@ -526,7 +537,7 @@ export class Game {
     const s = this.s;
     if (!s.board || s.board.done) return [];
     return BOARD_APPROACHES.filter((a) => (!a.cls || a.cls === s.classId) && (!a.cond || a.cond(this)))
-      .map((a) => ({ id: a.id, name: a.name, emoji: a.emoji, desc: a.desc(this), odds: a.odds(this) }));
+      .map((a) => ({ id: a.id, name: a.name, scene: a.scene, desc: a.desc(this), odds: a.odds(this) }));
   }
 
   boardChoose(id) {
@@ -535,22 +546,23 @@ export class Game {
     if (id === 'skip') {
       s.board.done = true;
       s.board.result = 'skipped';
-      this.log('🪑 You skip the board meeting. The strikes stay on the record.', 'info');
+      this.log('You skip the board meeting. The strikes stay on the record.', 'info', 'ui:board');
       return this.finishQuarter();
     }
     const a = BOARD_APPROACHES.find((x) => x.id === id && (!x.cls || x.cls === s.classId) && (!x.cond || x.cond(this)));
     if (!a) return;
     const ok = this.chance(a.odds(this));
-    a.apply(this, ok);
+    this.from(`board:${id}`, () => a.apply(this, ok));
     s.board.done = true;
     s.board.result = ok ? 'won' : 'lost';
     s.board.approach = a.name;
+    s.board.approachId = a.id;
     if (ok) {
       s.strikes = Math.max(0, s.strikes - 1);
-      this.log(`🏛️ BOARD MEETING (${a.name}): it works. One strike removed (${s.strikes}/${s.maxStrikes}).`, 'good');
+      this.log(`BOARD MEETING (${a.name}): it works. One strike removed (${s.strikes}/${s.maxStrikes}).`, 'good', 'ui:board');
     } else {
       this.morale(-4);
-      this.log(`🏛️ BOARD MEETING (${a.name}): it doesn't land. The board's faces say everything.`, 'bad');
+      this.log(`BOARD MEETING (${a.name}): it doesn't land. The board's faces say everything.`, 'bad', 'ui:board');
     }
     this.finishQuarter();
   }
@@ -572,8 +584,8 @@ export class Game {
     const s = this.s;
     if (!s.perkChoices || !s.perkChoices.includes(id)) return;
     s.perks.push(id);
-    PERKS[id].apply?.(this);
-    this.log(`🎁 Perk acquired: ${PERKS[id].emoji} ${PERKS[id].name}`, 'good');
+    this.from(`perk:${id}`, () => PERKS[id].apply?.(this));
+    this.log(`Perk acquired: ${PERKS[id].name}`, 'good', `perk:${id}`);
     s.perkChoices = null;
   }
 

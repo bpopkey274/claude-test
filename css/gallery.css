@@ -1,0 +1,29 @@
+/* gallery.html only. Same rule as style.css: no colors, fonts or border sizes in here. */
+.gallery #gallery { max-width: 1100px; margin: 0 auto; }
+.g-bar { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 10px 12px; background: var(--pin-bg); border-bottom: var(--bw-thin) solid var(--edge); }
+.g-bar label { font-size: var(--t2); color: var(--muted); }
+.g-bar select { font: var(--t3) var(--body); min-height: 36px; background: var(--panel); color: var(--ink); border: var(--bw-thin) solid var(--edge); }
+.g-links { padding: 10px 12px; }
+.g-links a { color: var(--accent); display: inline-block; padding: 8px 10px 8px 0; font-size: var(--t4); }
+.g-cols.split { display: grid; grid-template-columns: 1fr 1fr; }
+.g-col { background: var(--bg); color: var(--ink); font-family: var(--body); padding: 0 12px 40px; min-width: 0; }
+.g-cols.split .g-col { overflow-x: auto; }
+.g-style { font: var(--t8) var(--head); color: var(--gold); padding: 16px 0 4px; }
+.g-col section { margin-bottom: 28px; }
+.g-col h2 { border-bottom: var(--bw-thin) var(--dash) var(--rule); padding-top: 12px; }
+.g-col h2 small { display: inline; }
+.g-grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); padding: 4px; }
+.g-grid.two { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.g-item { min-width: 0; }
+.g-item.todo { border-left: var(--bw) solid var(--bad); padding-left: 10px; }
+.g-meta { font-size: var(--t1); color: var(--muted); overflow-wrap: anywhere; }
+.g-colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.g-colors div { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.g-colors i { width: 34px; height: 34px; flex: none; border: var(--bw-thin) solid var(--edge); }
+.g-colors code { font-size: var(--t1); overflow-wrap: anywhere; }
+.g-glyph { font-size: var(--t7); width: 34px; text-align: center; }
+.g-faces { display: flex; flex-wrap: wrap; gap: 14px; margin: 8px 4px; }
+.g-faces .portrait, .g-faces .emp-av { display: block; }
+.g-cols.split .card.row { flex-direction: column; }
+.g-cols.split .card.row .pic { width: 100%; text-align: left; }
+.g-cols.split .g-grid.two { grid-template-columns: 1fr; }

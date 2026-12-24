@@ -1,6 +1,6 @@
-// Employees, business units, personal curveballs ("staff news") and quarterly intel.
-// Before each quarter you staff your units. Each unit turns its people's stats into results,
-// intel cards tell you which units need to be strong, and staff news throws personal curveballs.
+// Employees, departments ("units" in code), Staff Drama ("staff news" in code), Quirks ("traits" in code) and Intel.
+// Before each quarter you staff your departments. Each one turns its people's stats into results,
+// Intel tells you which departments need to be strong, and Staff Drama throws personal curveballs.
 import { fmt } from './engine.js';
 
 export const STATS = ['cre', 'gri', 'cha', 'int'];
@@ -8,10 +8,10 @@ export const STAT_NAMES = { cre: 'Creativity', gri: 'Grind', cha: 'Charm', int: 
 export const STAT_SHORT = { cre: 'CRE', gri: 'GRI', cha: 'CHA', int: 'INT' };
 
 export const UNITS = {
-  product: { name: 'Product', short: 'PRD', emoji: '🧪', primary: 'cre', secondary: 'gri', does: 'Adds growth' },
-  sales: { name: 'Sales', short: 'SAL', emoji: '📞', primary: 'cha', secondary: 'gri', does: 'Adds revenue' },
-  ops: { name: 'Ops', short: 'OPS', emoji: '⚙️', primary: 'gri', secondary: 'int', does: 'Cuts costs' },
-  legal: { name: 'Legal', short: 'LGL', emoji: '⚖️', primary: 'int', secondary: 'cha', does: 'Buries skeletons' },
+  product: { name: 'Product', short: 'PRD', scene: 'A workbench with a bubbling flask and a half-built gadget', primary: 'cre', secondary: 'gri', does: 'Adds growth' },
+  sales: { name: 'Sales', short: 'SAL', scene: 'A telephone with a very big smile', primary: 'cha', secondary: 'gri', does: 'Adds revenue' },
+  ops: { name: 'Ops', short: 'OPS', scene: 'Three gears, one of them wearing a hard hat', primary: 'gri', secondary: 'int', does: 'Cuts costs' },
+  legal: { name: 'Legal', short: 'LGL', scene: 'A set of scales weighing a coin against a bigger coin', primary: 'int', secondary: 'cha', does: 'Buries skeletons' },
 };
 export const UNIT_IDS = Object.keys(UNITS);
 export const MAX_SLOTS = 5;
@@ -26,43 +26,48 @@ const DIMINISH_AT = 40; // points above this count half (big departments have di
 
 // ---------------------------------------------------------------- traits
 export const TRAITS = {
-  workaholic: { name: 'Workaholic', desc: '+3 Grind. Drags team morale down 1 per quarter.' },
-  visionary: { name: 'Visionary', desc: '×1.6 in Product, but 25% of quarters they\'re "ideating" and produce nothing.' },
-  closer: { name: 'Closer', desc: '×1.6 in Sales.' },
-  snake: { name: 'Snake', desc: '×1.4 output anywhere. Adds 4% Skeleton risk every quarter.' },
-  mentor: { name: 'Mentor', desc: 'Everyone else in their unit gets +2 to every stat.' },
-  diva: { name: 'Diva', desc: '×1.4 output. Salary ×1.5. Sulks (−4 morale) if benched.' },
-  flight_risk: { name: 'Flight Risk', desc: '×1.3 output. Recruiters DM them constantly: high poach risk.' },
-  bargain: { name: 'Bargain', desc: 'Half salary. Nobody knows why.' },
-  vibes: { name: 'Vibes', desc: '+4 morale per quarter, even from the bench.' },
-  lucky: { name: 'Lucky', desc: '12% chance each quarter to stumble into a $3M windfall.' },
-  auditor: { name: 'Auditor', desc: 'Doubles Legal\'s skeleton burying.' },
-  loyal: { name: 'Lifer', desc: 'Never poached, never laid off, never leaves.' },
-  rising: { name: 'Rising Star', desc: 'Gains +1 to their best stat every quarter they work.' },
-  founder: { name: 'The Founder', desc: 'You. Permanently in Product. Paid $1. If you\'re ousted, Product loses you.' },
+  workaholic: { name: 'Workaholic', scene: 'An employee whose desk lamp has grown a beard of cobwebs', desc: '+3 Grind. Drags team morale down 1 per quarter.' },
+  visionary: { name: 'Visionary', scene: 'An employee pointing at something nobody else can see', desc: '×1.6 in Product, but 25% of quarters they\'re "ideating" and produce nothing.' },
+  closer: { name: 'Closer', scene: 'A handshake that has already picked your pocket', desc: '×1.6 in Sales.' },
+  snake: { name: 'Snake', scene: "A snake wearing a tie and a visitor's pass", desc: '×1.4 output anywhere. Adds 4% Skeleton risk every quarter.' },
+  mentor: { name: 'Mentor', scene: 'An owl with a whiteboard marker', desc: 'Everyone else in their department gets +2 to every stat.' },
+  diva: { name: 'Diva', scene: 'A swivel chair with a star on the back and its own spotlight', desc: '×1.4 output. Salary ×1.5. Sulks (−4 morale) if benched.' },
+  flight_risk: { name: 'Flight Risk', scene: 'An employee with a packed suitcase and small wings', desc: '×1.3 output. Recruiters DM them constantly: high poach risk.' },
+  bargain: { name: 'Bargain', scene: 'An employee with a clearance sticker on their forehead', desc: 'Half salary. Nobody knows why.' },
+  vibes: { name: 'Vibes', scene: 'A lava lamp with a lanyard', desc: '+4 morale per quarter, even from the bench.' },
+  lucky: { name: 'Lucky', scene: 'A four-leaf clover in a coffee mug', desc: '12% chance each quarter to stumble into a $3M windfall.' },
+  auditor: { name: 'Auditor', scene: 'A magnifying glass with a stern eyebrow', desc: 'Doubles Legal\'s skeleton burying.' },
+  loyal: { name: 'Lifer', scene: 'An employee with roots growing into the carpet', desc: 'Never poached, never laid off, never leaves.' },
+  rising: { name: 'Rising Star', scene: 'A star going up in a glass elevator', desc: 'Gains +1 to their best stat every quarter they work.' },
+  founder: { name: 'The Founder', scene: 'A bronze statue of you, sitting at your own desk', desc: 'You. Permanently in Product. Paid $1. If you\'re ousted, Product loses you.' },
 };
 
 // ---------------------------------------------------------------- legendary hires
 export const LEGENDS = [
-  { key: 'chad', name: 'Chad Ventura', title: 'The Closer', stats: { cre: 3, gri: 7, cha: 10, int: 2 }, trait: 'closer', look: { skin: 1, hair: 'Y', style: 1, shirt: '#2b56c9' } },
-  { key: 'priya', name: 'Priya Raman', title: 'Wunderkind', stats: { cre: 10, gri: 6, cha: 4, int: 6 }, trait: 'visionary', look: { skin: 3, hair: 'K', style: 2, shirt: '#7b34b8' } },
-  { key: 'gus', name: 'Gus', title: 'Knows Where The Servers Are', stats: { cre: 3, gri: 10, cha: 1, int: 7 }, trait: 'workaholic', look: { skin: 0, hair: 'G', style: 0, shirt: '#555555' } },
-  { key: 'margot', name: 'Dr. Margot Vale', title: 'Former Regulator', stats: { cre: 2, gri: 5, cha: 7, int: 10 }, trait: 'auditor', look: { skin: 2, hair: 'R', style: 2, shirt: '#1f4f3a' } },
-  { key: 'dolores', name: 'Dolores', title: 'Head of Vibes', stats: { cre: 5, gri: 4, cha: 8, int: 6 }, trait: 'vibes', look: { skin: 4, hair: 'P', style: 2, shirt: '#ff6fb5' } },
-  { key: 'tyler', name: 'Tyler Kim', title: 'Growth Hacker', stats: { cre: 8, gri: 6, cha: 8, int: 1 }, trait: 'snake', look: { skin: 2, hair: 'K', style: 1, shirt: '#111111' } },
-  { key: 'kevin', name: 'Kevin', title: 'The Intern', stats: { cre: 3, gri: 3, cha: 3, int: 3 }, trait: 'lucky', look: { skin: 1, hair: 'B', style: 0, shirt: '#e0a030' } },
-  { key: 'yuki', name: 'Yuki Tanaka', title: 'Ex-Consultant', stats: { cre: 4, gri: 8, cha: 6, int: 8 }, trait: 'mentor', look: { skin: 1, hair: 'K', style: 0, shirt: '#2a2a40' } },
-  { key: 'marcus', name: 'Marcus Bell', title: 'Poached From Big Tech', stats: { cre: 9, gri: 8, cha: 5, int: 5 }, trait: 'flight_risk', look: { skin: 4, hair: 'K', style: 0, shirt: '#dddddd' } },
-  { key: 'bev', name: 'Bev', title: 'Here Since 1987', stats: { cre: 2, gri: 8, cha: 3, int: 9 }, trait: 'loyal', look: { skin: 0, hair: 'G', style: 2, shirt: '#8a4a2a' } },
-  { key: 'zara', name: 'Zara Quinn', title: 'Viral Marketer', stats: { cre: 9, gri: 3, cha: 9, int: 3 }, trait: 'diva', look: { skin: 3, hair: 'P', style: 1, shirt: '#ff4d6d' } },
-  { key: 'otto', name: 'Otto Brandt', title: 'Cost Assassin', stats: { cre: 2, gri: 10, cha: 4, int: 6 }, trait: 'bargain', look: { skin: 0, hair: 'B', style: 1, shirt: '#3a3a52' } },
+  { key: 'chad', name: 'Chad Ventura', title: 'The Closer', scene: 'A man with a blinding smile and a phone in each hand', stats: { cre: 3, gri: 7, cha: 10, int: 2 }, trait: 'closer', look: { skin: 'light', hair: 'blond', style: 'spiky', shirt: 'blue' } },
+  { key: 'priya', name: 'Priya Raman', title: 'Wunderkind', scene: 'A young engineer surrounded by floating sticky notes', stats: { cre: 10, gri: 6, cha: 4, int: 6 }, trait: 'visionary', look: { skin: 'brown', hair: 'black', style: 'long', shirt: 'purple' } },
+  { key: 'gus', name: 'Gus', title: 'Knows Where The Servers Are', scene: 'An old man with a flashlight and a very large ring of keys', stats: { cre: 3, gri: 10, cha: 1, int: 7 }, trait: 'workaholic', look: { skin: 'pale', hair: 'grey', style: 'short', shirt: 'grey' } },
+  { key: 'margot', name: 'Dr. Margot Vale', title: 'Former Regulator', scene: 'A stern woman with a clipboard that has its own clipboard', stats: { cre: 2, gri: 5, cha: 7, int: 10 }, trait: 'auditor', look: { skin: 'tan', hair: 'red', style: 'long', shirt: 'pine' } },
+  { key: 'dolores', name: 'Dolores', title: 'Head of Vibes', scene: 'A woman with pink hair watering a plant that is thriving', stats: { cre: 5, gri: 4, cha: 8, int: 6 }, trait: 'vibes', look: { skin: 'dark', hair: 'pink', style: 'long', shirt: 'pink' } },
+  { key: 'tyler', name: 'Tyler Kim', title: 'Growth Hacker', scene: 'A man in black pressing two graphs together until one goes up', stats: { cre: 8, gri: 6, cha: 8, int: 1 }, trait: 'snake', look: { skin: 'tan', hair: 'black', style: 'spiky', shirt: 'black' } },
+  { key: 'kevin', name: 'Kevin', title: 'The Intern', scene: 'An intern carrying one coffee with great concentration', stats: { cre: 3, gri: 3, cha: 3, int: 3 }, trait: 'lucky', look: { skin: 'light', hair: 'brown', style: 'short', shirt: 'amber' } },
+  { key: 'yuki', name: 'Yuki Tanaka', title: 'Ex-Consultant', scene: 'A woman drawing a perfect two-by-two grid in the air', stats: { cre: 4, gri: 8, cha: 6, int: 8 }, trait: 'mentor', look: { skin: 'light', hair: 'black', style: 'short', shirt: 'navy' } },
+  { key: 'marcus', name: 'Marcus Bell', title: 'Poached From Big Tech', scene: 'A man in a white shirt with five recruiters hanging off his sleeves', stats: { cre: 9, gri: 8, cha: 5, int: 5 }, trait: 'flight_risk', look: { skin: 'dark', hair: 'black', style: 'short', shirt: 'white' } },
+  { key: 'bev', name: 'Bev', title: 'Here Since 1987', scene: 'A woman with grey hair at a computer older than the building', stats: { cre: 2, gri: 8, cha: 3, int: 9 }, trait: 'loyal', look: { skin: 'pale', hair: 'grey', style: 'long', shirt: 'brown' } },
+  { key: 'zara', name: 'Zara Quinn', title: 'Viral Marketer', scene: 'A woman with a ring light instead of a halo', stats: { cre: 9, gri: 3, cha: 9, int: 3 }, trait: 'diva', look: { skin: 'brown', hair: 'pink', style: 'spiky', shirt: 'coral' } },
+  { key: 'otto', name: 'Otto Brandt', title: 'Cost Assassin', scene: 'A man crossing out the letters in the office sign to save on bulbs', stats: { cre: 2, gri: 10, cha: 4, int: 6 }, trait: 'bargain', look: { skin: 'pale', hair: 'brown', style: 'spiky', shirt: 'slate' } },
 ];
 
 const FIRST = ['Alex', 'Sam', 'Jordan', 'Taylor', 'Morgan', 'Riley', 'Casey', 'Jamie', 'Avery', 'Quinn', 'Drew', 'Reese', 'Skyler', 'Devon', 'Parker', 'Rowan', 'Kai', 'Noor', 'Mateo', 'Ines', 'Femi', 'Lena', 'Omar', 'Hana', 'Theo', 'Ravi', 'Mia', 'Luca', 'Ada', 'Bo'];
 const LAST = ['Smith', 'Nguyen', 'Garcia', 'Patel', 'Kowalski', 'Okafor', 'Silva', 'Chen', 'Murphy', 'Haddad', 'Larsen', 'Ito', 'Moreau', 'Diaz', 'Novak', 'Adeyemi', 'Rossi', 'Kaur', 'Berg', 'Walsh'];
 const RARE_TRAITS = ['workaholic', 'visionary', 'closer', 'snake', 'mentor', 'diva', 'flight_risk', 'bargain', 'vibes', 'rising'];
-const HAIRS = ['K', 'B', 'Y', 'R', 'G'];
-const SHIRTS = ['#3a6ea5', '#4a7a3a', '#8a3a3a', '#5a4a8a', '#7a6a3a', '#3a7a7a', '#555570'];
+// Looks are saved as words; each art style decides what they look like.
+const SKINS = ['pale', 'light', 'tan', 'brown', 'dark'];
+const HAIRS = ['black', 'brown', 'blond', 'red', 'grey'];
+const HAIR_STYLES = ['short', 'spiky', 'long'];
+const SHIRTS = ['steel', 'green', 'maroon', 'violet', 'olive', 'teal', 'dusk'];
+/** Every word a random look can use (the gallery shows them all). */
+export const LOOKS = { skin: SKINS, hair: HAIRS, style: HAIR_STYLES, shirt: SHIRTS };
 
 const r2 = (v) => Math.round(v * 100) / 100;
 const total = (e) => STATS.reduce((a, k) => a + e.stats[k], 0);
@@ -98,7 +103,7 @@ export function makeEmployee(g, rarity) {
     stats[order[2]] = randStat(g, 1, 4);
     stats[order[3]] = randStat(g, 1, 3);
   }
-  const look = { skin: Math.floor(g.rand() * 5), hair: g.pick(HAIRS), style: Math.floor(g.rand() * 3), shirt: g.pick(SHIRTS) };
+  const look = { skin: g.pick(SKINS), hair: g.pick(HAIRS), style: g.pick(HAIR_STYLES), shirt: g.pick(SHIRTS) };
   return finish({ ...base, name: `${g.pick(FIRST)} ${g.pick(LAST)}`, rarity, stats, trait: rarity === 'rare' ? g.pick(RARE_TRAITS) : null, look });
 }
 
@@ -113,7 +118,7 @@ function finish(e) {
 }
 
 export function makeFounder() {
-  return { id: 'founder', name: 'You', title: 'The Founder', rarity: 'legend', founder: true, stats: { cre: 10, gri: 8, cha: 5, int: 4 }, trait: 'founder', salary: 0.01, tenure: 0, unitTenure: 0, outUntil: 0, tags: [], unit: 'product', look: { skin: 1, hair: 'G', style: 0, shirt: '#7b34b8' } };
+  return { id: 'founder', name: 'You', title: 'The Founder', rarity: 'legend', founder: true, stats: { cre: 10, gri: 8, cha: 5, int: 4 }, trait: 'founder', salary: 0.01, tenure: 0, unitTenure: 0, outUntil: 0, tags: [], unit: 'product', look: { skin: 'light', hair: 'grey', style: 'short', shirt: 'purple' } };
 }
 
 export function signingCost(e) {
@@ -245,7 +250,7 @@ export function buySlot(g, unitId) {
   if (!g.canAfford(price)) return false;
   g.spend(price, `New ${UNITS[unitId].name} seat`);
   s.slots[unitId] += 1;
-  g.log(`🪑 ${UNITS[unitId].name} grows to ${s.slots[unitId]} seats.`, 'info');
+  g.log(`${UNITS[unitId].name} grows to ${s.slots[unitId]} seats.`, 'info', 'ui:seat');
   return true;
 }
 
@@ -287,7 +292,7 @@ export function hire(g, idx) {
   g.spend(cost, `Signing bonus: ${c.name}`);
   s.candidates.splice(idx, 1);
   addStaff(g, c);
-  g.log(`🤝 Hired ${c.name}${c.title ? `, "${c.title}"` : ''}.`, c.rarity === 'legend' ? 'good' : 'info');
+  g.log(`Hired ${c.name}${c.title ? `, "${c.title}"` : ''}.`, c.rarity === 'legend' ? 'good' : 'info', c.legend ? `hire:${c.legend}` : 'ui:hire');
   return true;
 }
 
@@ -306,7 +311,7 @@ export function fire(g, empId) {
   removeStaff(g, e);
   g.overhead(e.salary, `Severance: ${e.name}`);
   g.morale(-3);
-  g.log(`📦 You let ${e.name} go. Their plant is still on the desk.`, 'info');
+  g.log(`You let ${e.name} go. Their plant is still on the desk.`, 'info', 'ui:fired');
   return e;
 }
 
@@ -327,11 +332,11 @@ export const canLeave = (g, e) => !e.founder && e.trait !== 'loyal' && !((g.s.ha
 /** The person leaves (quit/poached). Returns true if they actually left. */
 function leaves(g, e, msg) {
   if (!canLeave(g, e)) {
-    g.log(`🔗 ${e.name} wanted to leave, but ${e.trait === 'loyal' ? 'they never leave' : 'the golden handcuffs held'}.`, 'info');
+    g.log(`${e.name} wanted to leave, but ${e.trait === 'loyal' ? 'they never leave' : 'the golden handcuffs held'}.`, 'info', 'move:handcuffs');
     return false;
   }
   removeStaff(g, e);
-  g.log(msg, 'bad');
+  g.log(msg, 'bad', g.src || 'ui:quit');
   return true;
 }
 
@@ -344,14 +349,14 @@ const pickEmp = (g, pred = () => true) => {
 
 export const STAFF_NEWS = {
   baby: {
-    emoji: '👶', text: (e) => `${e.name} is having a baby!`,
+    name: 'A New Arrival', scene: 'A baby in a tiny blazer behind a full-size desk', text: (e) => `${e.name} is having a baby!`,
     choices: [
       { label: 'Full parental leave', desc: 'Out this quarter (still paid). Team +6 morale. Comes back with +1 Charm.', effect: (g, e) => { e.outUntil = g.s.quarter; g.morale(6); e.stats.cha = Math.min(10, e.stats.cha + 1); } },
-      { label: '"Can you dial in from the hospital?"', desc: 'They keep working. −10 morale, 40% it leaks: −6 rep.', effect: (g) => { g.morale(-10); if (g.chance(0.4)) { g.rep(-6); g.log('📰 The hospital-dial-in email leaked.', 'bad'); } } },
+      { label: '"Can you dial in from the hospital?"', desc: 'They keep working. −10 morale, 40% it leaks: −6 rep.', effect: (g) => { g.morale(-10); if (g.chance(0.4)) { g.rep(-6); g.log('The hospital-dial-in email leaked.', 'bad'); } } },
     ],
   },
   breakup: {
-    emoji: '💔', text: (e) => `${e.name}'s partner left them. They're taking it hard.`,
+    name: 'A Breakup', scene: 'An employee hugging an office chair in the rain', text: (e) => `${e.name}'s partner left them. They're taking it hard.`,
     choices: [
       { label: 'Give them time off', desc: 'Out this quarter (still paid). +3 morale.', effect: (g, e) => { e.outUntil = g.s.quarter; g.morale(3); } },
       { label: 'Let them throw themselves into work', desc: '+2 Grind permanently, −2 Charm.', effect: (g, e) => { e.stats.gri = Math.min(10, e.stats.gri + 2); e.stats.cha = Math.max(1, e.stats.cha - 2); } },
@@ -359,79 +364,79 @@ export const STAFF_NEWS = {
     ],
   },
   inheritance: {
-    emoji: '💰', cond: (e) => e.rarity !== 'common', text: (e) => `${e.name} inherited $4M from a great-aunt and is "thinking about things."`,
+    name: 'An Inheritance', scene: "A great-aunt's portrait winking over a chest of money", cond: (e) => e.rarity !== 'common', text: (e) => `${e.name} inherited $4M from a great-aunt and is "thinking about things."`,
     choices: [
       { label: 'Equity counter-offer', desc: 'Salary +40%. They stay.', effect: (g, e) => { e.salary = r2(e.salary * 1.4); } },
-      { label: 'Let fate decide', desc: '60%: they leave to "find themselves."', effect: (g, e) => { if (g.chance(0.6)) leaves(g, e, `🏝️ ${e.name} quit to open a surf shop.`); else g.log(`🙂 ${e.name} decided to stay. Work is their surf shop.`, 'good'); } },
+      { label: 'Let fate decide', desc: '60%: they leave to "find themselves."', effect: (g, e) => { if (g.chance(0.6)) leaves(g, e, `${e.name} quit to open a surf shop.`); else g.log(`${e.name} decided to stay. Work is their surf shop.`, 'good'); } },
     ],
   },
   mba: {
-    emoji: '🎓', text: (e) => `${e.name} finished a night MBA and wants "a seat at the table."`,
+    name: 'A Night MBA', scene: 'A graduation cap balanced on a pile of buzzwords', text: (e) => `${e.name} finished a night MBA and wants "a seat at the table."`,
     choices: [
       { label: 'Promote them', desc: 'Salary +30%. +2 Charm, +1 Integrity.', effect: (g, e) => { e.salary = r2(e.salary * 1.3); e.stats.cha = Math.min(10, e.stats.cha + 2); e.stats.int = Math.min(10, e.stats.int + 1); } },
-      { label: 'Congratulate them warmly', desc: '40%: they leave for a company that will.', effect: (g, e) => { if (g.chance(0.4)) leaves(g, e, `👔 ${e.name} left for a "Chief of Staff" title elsewhere.`); } },
+      { label: 'Congratulate them warmly', desc: '40%: they leave for a company that will.', effect: (g, e) => { if (g.chance(0.4)) leaves(g, e, `${e.name} left for a "Chief of Staff" title elsewhere.`); } },
     ],
   },
   burnout: {
-    emoji: '🫠', cond: (e) => e.tenure >= 2 && !!e.unit, text: (e) => `${e.name} is burnt out. They've been staring at the same spreadsheet cell since Tuesday.`,
+    name: 'Burnout', scene: 'A melted employee poured over a keyboard', cond: (e) => e.tenure >= 2 && !!e.unit, text: (e) => `${e.name} is burnt out. They've been staring at the same spreadsheet cell since Tuesday.`,
     choices: [
       { label: 'Sabbatical', desc: 'Out this quarter (still paid). Comes back +1 to every stat.', effect: (g, e) => { e.outUntil = g.s.quarter; STATS.forEach((k) => { e.stats[k] = Math.min(10, e.stats[k] + 1); }); } },
-      { label: 'Push through', desc: 'They keep working. −1 Grind permanently, 30% they quit.', effect: (g, e) => { e.stats.gri = Math.max(1, e.stats.gri - 1); if (g.chance(0.3)) leaves(g, e, `🚪 ${e.name} quit via a very long Slack message.`); } },
+      { label: 'Push through', desc: 'They keep working. −1 Grind permanently, 30% they quit.', effect: (g, e) => { e.stats.gri = Math.max(1, e.stats.gri - 1); if (g.chance(0.3)) leaves(g, e, `${e.name} quit via a very long Slack message.`); } },
     ],
   },
   hustle: {
-    emoji: '📦', text: (e) => `${e.name}'s side hustle (artisanal hot sauce) just went viral.`,
+    name: 'A Side Hustle', scene: 'A bottle of hot sauce with its own parking space', text: (e) => `${e.name}'s side hustle (artisanal hot sauce) just went viral.`,
     choices: [
       { label: 'Acquire it', desc: '$2M. Revenue +4% permanently. They stay, thrilled.', cost: 2, effect: (g) => { g.spend(2, 'Hot sauce acquisition'); g.revPct(0.04); } },
-      { label: 'Support them going full-time', desc: 'They leave. +4 rep for being a good boss.', effect: (g, e) => { if (leaves(g, e, `🌶️ ${e.name} left to run the hot sauce empire.`)) g.rep(4); } },
-      { label: 'Pretend you didn\'t see it', desc: '30%: they leave anyway.', effect: (g, e) => { if (g.chance(0.3)) leaves(g, e, `🌶️ ${e.name} left to run the hot sauce empire.`); } },
+      { label: 'Support them going full-time', desc: 'They leave. +4 rep for being a good boss.', effect: (g, e) => { if (leaves(g, e, `${e.name} left to run the hot sauce empire.`)) g.rep(4); } },
+      { label: 'Pretend you didn\'t see it', desc: '30%: they leave anyway.', effect: (g, e) => { if (g.chance(0.3)) leaves(g, e, `${e.name} left to run the hot sauce empire.`); } },
     ],
   },
   jetski: {
-    emoji: '🛥️', text: (e) => `${e.name} expensed a jet ski. As "client entertainment."`,
+    name: 'The Jet Ski', scene: 'A jet ski in a parking garage with an expense form taped to it', text: (e) => `${e.name} expensed a jet ski. As "client entertainment."`,
     choices: [
-      { label: 'Fire them', desc: 'They leave. −3 Skeleton risk, −3 morale.', effect: (g, e) => { removeStaff(g, e); g.skeletons(-3); g.morale(-3); g.log(`🛥️ ${e.name} and the jet ski are escorted out.`, 'info'); } },
+      { label: 'Fire them', desc: 'They leave. −3 Skeleton risk, −3 morale.', effect: (g, e) => { removeStaff(g, e); g.skeletons(-3); g.morale(-3); g.log(`${e.name} and the jet ski are escorted out.`, 'info'); } },
       { label: 'Quietly approve it', desc: '+6 Skeleton risk.', effect: (g) => g.skeletons(6) },
       { label: 'Make it a team perk', desc: '$0.5M. +8 morale.', cost: 0.5, effect: (g) => { g.spend(0.5, 'Company jet skis'); g.morale(8); } },
     ],
   },
   linkedin: {
-    emoji: '💼', text: (e) => `${e.name}'s LinkedIn post "What B2B sales taught me about grief" went viral.`,
+    name: 'A LinkedIn Post', scene: 'A person crying at a laptop while a ring light looks on', text: (e) => `${e.name}'s LinkedIn post "What B2B sales taught me about grief" went viral.`,
     choices: [
       { label: 'Boost it', desc: '+1 Charm, +3 rep.', effect: (g, e) => { e.stats.cha = Math.min(10, e.stats.cha + 1); g.rep(3); } },
       { label: 'Ask them to take it down', desc: '−4 morale.', effect: (g) => g.morale(-4) },
     ],
   },
   marathon: {
-    emoji: '🏃', text: (e) => `${e.name} ran a marathon and will not stop talking about it.`,
+    name: 'A Marathon', scene: 'An employee in a foil blanket and a medal, in a budget meeting', text: (e) => `${e.name} ran a marathon and will not stop talking about it.`,
     choices: [
       { label: 'Celebrate at all-hands', desc: '+1 Grind, +2 morale.', effect: (g, e) => { e.stats.gri = Math.min(10, e.stats.gri + 1); g.morale(2); } },
       { label: 'Mute them on Slack', desc: '+1 Integrity for you, spiritually. Nothing else.', effect: () => {} },
     ],
   },
   mentor_rival: {
-    emoji: '🧭', cond: (e) => e.rarity !== 'common', text: (e) => `${e.name} found a mentor... who works at your biggest competitor.`,
+    name: 'A Mentor', scene: "A wise old owl wearing the competitor's lanyard", cond: (e) => e.rarity !== 'common', text: (e) => `${e.name} found a mentor... who works at your biggest competitor.`,
     choices: [
-      { label: 'Encourage it', desc: '+2 to their best stat. 25% they get poached.', effect: (g, e) => { const k = STATS.reduce((a, b) => (e.stats[a] >= e.stats[b] ? a : b)); e.stats[k] = Math.min(10, e.stats[k] + 2); if (g.chance(0.25)) leaves(g, e, `🎣 ${e.name}'s "mentor" hired them.`); } },
+      { label: 'Encourage it', desc: '+2 to their best stat. 25% they get poached.', effect: (g, e) => { const k = STATS.reduce((a, b) => (e.stats[a] >= e.stats[b] ? a : b)); e.stats[k] = Math.min(10, e.stats[k] + 2); if (g.chance(0.25)) leaves(g, e, `${e.name}'s "mentor" hired them.`); } },
       { label: 'Forbid it', desc: '−5 morale.', effect: (g) => g.morale(-5) },
     ],
   },
   wedding: {
-    emoji: '💒', text: (e) => `${e.name} is getting married and invited the whole team.`,
+    name: 'A Wedding', scene: 'A wedding cake shaped like the office', text: (e) => `${e.name} is getting married and invited the whole team.`,
     choices: [
       { label: 'Go, and bring a big gift', desc: '$0.2M. +6 morale.', cost: 0.2, effect: (g) => { g.spend(0.2, 'Wedding gift'); g.morale(6); } },
       { label: 'Send a card', desc: 'Nothing happens. It\'s a nice card.', effect: () => {} },
     ],
   },
   fraud: {
-    emoji: '🎭', cond: (e) => e.rarity !== 'common' && !e.legend, text: (e) => `${e.name} admits their résumé was "aspirational." They never went to Stanford.`,
+    name: 'An Aspirational Résumé', scene: 'A diploma written in crayon', cond: (e) => e.rarity !== 'common' && !e.legend, text: (e) => `${e.name} admits their résumé was "aspirational." They never went to Stanford.`,
     choices: [
       { label: 'Keep them, they\'re great', desc: '+6 Skeleton risk.', effect: (g) => g.skeletons(6) },
-      { label: 'Fire them', desc: 'They leave. +2 rep for integrity.', effect: (g, e) => { removeStaff(g, e); g.rep(2); g.log(`🎭 ${e.name} is gone. Their Stanford mug stays.`, 'info'); } },
+      { label: 'Fire them', desc: 'They leave. +2 rep for integrity.', effect: (g, e) => { removeStaff(g, e); g.rep(2); g.log(`${e.name} is gone. Their Stanford mug stays.`, 'info'); } },
     ],
   },
   lottery: {
-    emoji: '🎟️', text: (e) => `${e.name} won $50k on a scratch-off and is buying everyone lunch.`,
+    name: 'A Scratch-Off', scene: 'A scratch card the size of a door, and a line for sandwiches', text: (e) => `${e.name} won $50k on a scratch-off and is buying everyone lunch.`,
     choices: [
       { label: 'Go to lunch', desc: '+6 morale.', effect: (g) => g.morale(6) },
       { label: 'Work through lunch', desc: '+1 Grind for them, −2 morale for everyone.', effect: (g, e) => { e.stats.gri = Math.min(10, e.stats.gri + 1); g.morale(-2); } },
@@ -465,23 +470,23 @@ export function resolveStaffNews(g, idx, choiceIdx) {
   if (!ch || (ch.cost && !g.canAfford(ch.cost))) return false;
   n.done = choiceIdx;
   if (!e) return true;
-  g.log(`${def.emoji} ${def.text(e)} → ${ch.label}`, 'event');
-  ch.effect(g, e);
+  g.log(`${def.text(e)} → ${ch.label}`, 'event', `drama:${n.id}`);
+  g.from(`drama:${n.id}`, () => ch.effect(g, e));
   return true;
 }
 
 // ---------------------------------------------------------------- intel (forecasts)
 export const INTEL = [
-  { id: 'window', unit: 'product', kind: 'opp', title: 'Market window opening', win: '+2% growth, permanently', apply: (g, ok) => ok && g.growth(0.02) },
-  { id: 'rival', unit: 'product', kind: 'threat', title: 'Rival launch rumored', lose: '−1.5% growth', apply: (g, ok) => !ok && g.growth(-0.015) },
-  { id: 'whale', unit: 'sales', kind: 'opp', title: 'Whale prospect in play', win: '+20% revenue this quarter', apply: (g, ok) => ok && g.tempRevPct(0.2, 'Whale landed (intel)') },
-  { id: 'churn', unit: 'sales', kind: 'threat', title: 'Key account wobbling', lose: 'Revenue −5%', apply: (g, ok) => !ok && g.revPct(-0.05) },
-  { id: 'servers', unit: 'ops', kind: 'threat', title: 'Servers are on fire (literally)', lose: 'Revenue −5%, −6 morale', apply: (g, ok) => { if (!ok) { g.revPct(-0.05); g.morale(-6); } } },
-  { id: 'supplier', unit: 'ops', kind: 'opp', title: 'Supplier contract up for renewal', win: 'Recurring costs −5%', apply: (g, ok) => ok && g.costsPct(-0.05) },
-  { id: 'probe', unit: 'legal', kind: 'threat', title: 'Regulator sniffing around', lose: '$2.5M fine, −6 rep', apply: (g, ok) => { if (!ok) { g.overhead(2.5, 'Regulator fine (intel)'); g.rep(-6); } } },
-  { id: 'troll', unit: 'legal', kind: 'threat', title: 'Patent troll circling', lose: '$2M settlement', apply: (g, ok) => !ok && g.overhead(2, 'Patent troll (intel)') },
-  { id: 'keynote', unit: 'sales', kind: 'opp', title: 'Keynote slot at a big conference', win: '+8 rep, +10% revenue this quarter', apply: (g, ok) => { if (ok) { g.rep(8); g.tempRevPct(0.1, 'Keynote buzz (intel)'); } } },
-  { id: 'audit', unit: 'legal', kind: 'opp', title: 'Clean-audit tax credit available', win: '+$2.5M', apply: (g, ok) => ok && g.tempRev(2.5, 'Tax credit (intel)') },
+  { id: 'window', unit: 'product', kind: 'opp', title: 'Market window opening', scene: 'An office window with a sale sign on the other side', win: '+2% growth, permanently', apply: (g, ok) => ok && g.growth(0.02) },
+  { id: 'rival', unit: 'product', kind: 'threat', title: 'Rival launch rumored', scene: "A rocket under a tarp in a neighbour's yard", lose: '−1.5% growth', apply: (g, ok) => !ok && g.growth(-0.015) },
+  { id: 'whale', unit: 'sales', kind: 'opp', title: 'Whale prospect in play', scene: 'A tail fin passing the conference room window', win: '+20% revenue this quarter', apply: (g, ok) => ok && g.tempRevPct(0.2, 'Whale landed (intel)') },
+  { id: 'churn', unit: 'sales', kind: 'threat', title: 'Key account wobbling', scene: 'A customer with one foot already out of the revolving door', lose: 'Revenue −5%', apply: (g, ok) => !ok && g.revPct(-0.05) },
+  { id: 'servers', unit: 'ops', kind: 'threat', title: 'Servers are on fire (literally)', scene: 'A server rack toasting marshmallows on itself', lose: 'Revenue −5%, −6 morale', apply: (g, ok) => { if (!ok) { g.revPct(-0.05); g.morale(-6); } } },
+  { id: 'supplier', unit: 'ops', kind: 'opp', title: 'Supplier contract up for renewal', scene: 'A fountain pen resting on a very long contract', win: 'Recurring costs −5%', apply: (g, ok) => ok && g.costsPct(-0.05) },
+  { id: 'probe', unit: 'legal', kind: 'threat', title: 'Regulator sniffing around', scene: 'A periscope coming up through the boardroom table', lose: '$2.5M fine, −6 rep', apply: (g, ok) => { if (!ok) { g.overhead(2.5, 'Regulator fine (intel)'); g.rep(-6); } } },
+  { id: 'troll', unit: 'legal', kind: 'threat', title: 'Patent troll circling', scene: 'A troll under a bridge made of patents', lose: '$2M settlement', apply: (g, ok) => !ok && g.overhead(2, 'Patent troll (intel)') },
+  { id: 'keynote', unit: 'sales', kind: 'opp', title: 'Keynote slot at a big conference', scene: 'An empty stage with one very expensive microphone', win: '+8 rep, +10% revenue this quarter', apply: (g, ok) => { if (ok) { g.rep(8); g.tempRevPct(0.1, 'Keynote buzz (intel)'); } } },
+  { id: 'audit', unit: 'legal', kind: 'opp', title: 'Clean-audit tax credit available', scene: 'A spotless ledger with a gold star on it', win: '+$2.5M', apply: (g, ok) => ok && g.tempRev(2.5, 'Tax credit (intel)') },
 ];
 
 export function intelNeed(q) {
@@ -514,7 +519,7 @@ export function applyStaff(g) {
   if (pay) g.overhead(pay, `Payroll (${s.staff.length} staff)`);
 
   const ideating = s.staff.filter((e) => e.trait === 'visionary' && e.unit === 'product' && !isOut(g, e) && g.chance(0.25)).map((e) => e.id);
-  ideating.forEach((id) => g.log(`💭 ${s.staff.find((e) => e.id === id).name} spent the quarter "ideating." Nothing shipped.`, 'bad'));
+  ideating.forEach((id) => g.log(`${s.staff.find((e) => e.id === id).name} spent the quarter "ideating." Nothing shipped.`, 'bad', 'quirk:visionary'));
 
   const scores = {};
   UNIT_IDS.forEach((u) => { scores[u] = unitScore(g, u, { ideating }); });
@@ -523,31 +528,31 @@ export function applyStaff(g) {
   (s.forecasts || []).forEach((f) => {
     const def = intelDef(f.id);
     const ok = scores[f.unit] >= f.need;
-    def.apply(g, ok);
-    if (def.kind === 'opp') g.log(ok ? `📡 INTEL PAID OFF: ${def.title}. ${def.win}.` : `📡 Missed: ${def.title} (${UNITS[f.unit].name} ${scores[f.unit]}/${f.need}).`, ok ? 'good' : 'info');
-    else g.log(ok ? `🛡️ Threat handled: ${def.title}.` : `💥 ${def.title}: ${UNITS[f.unit].name} wasn't ready (${scores[f.unit]}/${f.need}). ${def.lose}.`, ok ? 'good' : 'bad');
+    g.from(`intel:${def.id}`, () => def.apply(g, ok));
+    if (def.kind === 'opp') g.log(ok ? `INTEL PAID OFF: ${def.title}. ${def.win}.` : `Missed: ${def.title} (${UNITS[f.unit].name} ${scores[f.unit]}/${f.need}).`, ok ? 'good' : 'info', `intel:${def.id}`);
+    else g.log(ok ? `Threat handled: ${def.title}.` : `${def.title}: ${UNITS[f.unit].name} wasn't ready (${scores[f.unit]}/${f.need}). ${def.lose}.`, ok ? 'good' : 'bad', `intel:${def.id}`);
   });
 
   if (scores.sales) g.tempRev(r2(s.revenue * diminish(scores.sales) * SALES_REV), 'Sales team');
   if (scores.ops) g.overhead(-r2(opsBase(g) * diminish(scores.ops) * OPS_SAVE), 'Ops efficiencies');
   if (scores.legal) g.skeletons(-diminish(scores.legal) * LEGAL_SKEL * (hasInUnit(g, 'legal', 'auditor') ? 2 : 1));
 
-  g.cls.onStaffQuarter?.(g, scores);
+  g.from(g.ceoId, () => g.cls.onStaffQuarter?.(g, scores));
 
   // traits + growth
   [...s.staff].forEach((e) => {
     if (e.trait === 'snake') g.skeletons(4);
     if (e.trait === 'vibes') g.morale(4);
     if (e.trait === 'workaholic' && e.unit) g.morale(-1);
-    if (e.trait === 'diva' && !e.unit) { g.morale(-4); g.log(`💅 ${e.name} is sulking on the bench.`, 'bad'); }
-    if (e.trait === 'lucky' && g.chance(0.12)) { g.tempRev(3, `${e.name}'s dumb luck`); g.log(`🍀 ${e.name} accidentally closed a $3M deal while looking for the bathroom.`, 'good'); }
+    if (e.trait === 'diva' && !e.unit) { g.morale(-4); g.log(`${e.name} is sulking on the bench.`, 'bad', 'quirk:diva'); }
+    if (e.trait === 'lucky' && g.chance(0.12)) { g.tempRev(3, `${e.name}'s dumb luck`); g.log(`${e.name} accidentally closed a $3M deal while looking for the bathroom.`, 'good', 'quirk:lucky'); }
     growEmployee(g, e);
   });
 
   // poaching
   if (!g.cls.noPoaching) {
     [...s.staff].forEach((e) => {
-      if (g.chance(poachRisk(g, e))) leaves(g, e, `🎣 ${e.name} was poached by a competitor. They left a farewell GIF.`);
+      if (g.chance(poachRisk(g, e))) leaves(g, e, `${e.name} was poached by a competitor. They left a farewell GIF.`);
     });
   }
 
@@ -565,7 +570,7 @@ function growEmployee(g, e) {
     const every = fast ? 1 : 2;
     if (e.unitTenure % every === 0) {
       const k = UNITS[e.unit].primary;
-      if (e.stats[k] < 10) { e.stats[k] += 1; g.log(`📈 ${e.name} is getting good at ${UNITS[e.unit].name}: +1 ${STAT_NAMES[k]}.`, 'good'); }
+      if (e.stats[k] < 10) { e.stats[k] += 1; g.log(`${e.name} is getting good at ${UNITS[e.unit].name}: +1 ${STAT_NAMES[k]}.`, 'good', 'ui:growth'); }
     }
     if (e.trait === 'rising') {
       const k = STATS.reduce((a, b) => (e.stats[a] >= e.stats[b] ? a : b));
