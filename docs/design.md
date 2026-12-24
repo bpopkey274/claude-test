@@ -50,13 +50,10 @@ Judge a change with `--runs 50`. Ten runs is only good for spotting crashes. Sav
 | You pick a Perk before Q1 | The run has a plan from the first tap, instead of from the first good quarter. |
 | Burned out is its own state | The Candle needs to tell burnout from a sabbatical. Both miss the quarter. |
 | The Axe pays for 3 firings a quarter | Hiring and firing everyone in sight earns under $1M a quarter. The evals check it. |
-| Emperor Targets are 30% higher, Patriarch 10% | They won too often on autopilot. It's in their Weaknesses, so you know before you pick. |
+| Emperor Targets are 50% higher, Patriarch 40% | They won too often on autopilot. It's in their Weaknesses, so you know before you pick. |
 | Results are a list of steps that add up to the profit | The animation, the evals and the player all see the same sum. |
 | Content and art are separate | Text, rules and pictures change at different speeds, and by different hands. |
 
 ## Known issues
 
-At 50 runs, with a Perk after every quarter:
-
-- Random tapping wins too often with the Patriarch (28%) and the Emperor (22%). The band is 15%.
-- Doing nothing wins 12% of runs with the Emperor. The band is 10%.
+- Random tapping wins 14% of runs with the Patriarch, just inside the 15% band.

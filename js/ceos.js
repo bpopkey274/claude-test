@@ -214,7 +214,7 @@ export const CEOS = {
       'The Return Arc: if you\'re forced out and the company struggles without you, you come back to a hero\'s welcome. Once.',
     ],
     cons: [
-      'Great Expectations: Targets are 30% higher. You did it before, so you can do it again.',
+      'Great Expectations: Targets are 50% higher. You did it before, so you can do it again.',
       'Every Override drains hidden Institutional Trust. At zero, the board removes you.',
       'Board Accumulation: hostile directors quietly join. At 5 of 9, you\'re out.',
       'Succession Void: while you\'re gone, nobody can make decisions and the company seizes up.',
@@ -234,7 +234,7 @@ export const CEOS = {
     init(g) {
       Object.assign(g.s.c, { meter: 15, trust: 8, hostile: 2, ousted: 0, returned: false, struggledWhileOut: false, zombies: [], overrideArmed: false, overrides: 0 });
       g.s.growth = 0.02; // slow start
-      g.s.targetMult = 1.3;
+      g.s.targetMult = 1.5;
     },
     growthBonus: (g) => (g.s.c.ousted ? 0 : g.s.c.meter / 2200),
     onQuarterStart(g) {
@@ -546,7 +546,7 @@ export const CEOS = {
       'After 3 quarters 80% of staff become Devoted (+2 Integrity, +1 Grind).',
     ],
     cons: [
-      'Unsettling Confidence: Targets are 10% higher. Analysts feel you are holding something back.',
+      'Unsettling Confidence: Targets are 40% higher. Analysts feel you are holding something back.',
       'Weirdo Ceiling: reputation can never go above 60.',
       'Vampire Optics: marketing backfires when your face is in it.',
       'Youth Potion Spending: 4% of revenue goes to blood, bunkers and cryo pods.',
@@ -582,7 +582,7 @@ export const CEOS = {
     init(g) {
       Object.assign(g.s.c, { meter: 30, share: 10, tellTimer: 4 });
       g.s.rep = 40;
-      g.s.targetMult = 1.1;
+      g.s.targetMult = 1.4;
     },
     growthBonus: (g) => (g.s.c.share - 10) / 600,
     onEndQuarter(g) {
