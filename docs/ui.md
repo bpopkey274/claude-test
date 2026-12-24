@@ -25,6 +25,8 @@ Phone only: 390 px wide, one hand, one thumb. Bigger screens just show a phone i
 - Show the number and the consequence before the tap, not after.
 - If something is locked, say why on the card itself.
 - The most important thing is visible without scrolling.
+- Money in, money out and profit stay pinned under the top bar (not on a Curveball, which needs the room). A change slides the bars and shows the difference. It's a forecast, so it says so.
+- A department leads with what it's worth in dollars.
 - While staffing up, the news sits above the step. A Curveball and the results come before the news.
 - Your Perks are always on the Play screen. A gold edge means there's a button to press.
 - Every step says where you are: "STEP 2/4 · CURVEBALL".

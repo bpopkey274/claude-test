@@ -282,8 +282,6 @@ input { width: 100%; background: var(--well); color: var(--ink); border: 0; font
 .toast { position: fixed; bottom: calc(var(--tabs-h) + 20px); left: 50%; transform: translateX(-50%); background: var(--good); color: var(--on-good); padding: 10px 14px; font: var(--t4) var(--head); z-index: 200; box-shadow: 0 0 0 var(--bw) var(--outline); }
 
 /* ---------- staffing (plan phase) ---------- */
-.hud-row.four { grid-template-columns: 1.1fr 1fr 1fr .9fr; }
-.hud-row.four b { font-size: var(--t4); }
 .tight { margin: 0 0 4px; line-height: 1.3; }
 .intel { display: grid; gap: 10px; }
 .intel-card { background: var(--well); padding: 8px 10px; border-left: var(--bw) solid var(--good); }
@@ -332,11 +330,23 @@ input { width: 100%; background: var(--well); color: var(--ink); border: 0; font
 .mini-emp small { font-size: var(--t1); margin-top: 3px; }
 
 /* ---------- planning v2: pinned intel, org chart seats, bottom sheets ---------- */
-.plan-pin {
-  position: sticky; top: calc(58px + env(safe-area-inset-top)); z-index: 15;
-  display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; margin-top: 10px;
-  background: var(--pin-bg); border-bottom: var(--bw-thin) solid var(--panel-2);
-}
+.money { margin: 10px 0 0; padding: 8px 12px; background: var(--panel); border-bottom: var(--bw-thin) solid var(--panel-2); }
+.money.pinned { position: sticky; top: calc(58px + env(safe-area-inset-top)); z-index: 15; }
+.money-row { display: grid; grid-template-columns: 34px 1fr 64px; gap: 8px; align-items: center; margin-bottom: 4px; }
+.money-row span { font: var(--t2) var(--head); color: var(--muted); }
+.money-row b { font: bold var(--t3) var(--body); text-align: right; }
+.money-track { height: 14px; background: var(--well); padding: 2px; }
+.money-fill { height: 100%; transition: width .5s ease-out; }
+.money-fill.in { background: var(--good); }
+.money-fill.out { background: var(--bad); }
+.money-result { position: relative; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: var(--t2); }
+.money-result b { font: bold var(--t6) var(--body); }
+.money-delta { position: absolute; right: 0; top: 100%; font: bold var(--t5) var(--body); font-style: normal; background: var(--well); padding: 0 6px; animation: rise 1.6s forwards; }
+@keyframes rise { 0% { transform: translateY(6px); opacity: 0; } 15% { opacity: 1; } 75% { opacity: 1; } 100% { transform: translateY(-12px); opacity: 0; } }
+.money-note { font-size: var(--t1); color: var(--muted); }
+.pins { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.org-worth { font-size: var(--t3); font-weight: bold; color: var(--good); margin-top: 2px; }
+.org-worth.none { color: var(--muted); font-weight: normal; }
 .pin { font: var(--t2) var(--head); padding: 3px 6px; background: var(--panel-2); }
 .pin.ok { color: var(--good); }
 .pin.no { color: var(--bad); }

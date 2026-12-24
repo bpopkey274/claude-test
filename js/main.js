@@ -89,9 +89,11 @@ function render() {
   const s = game.s;
   if (s.phase === 'over') recordScore(game);
   const unread = Math.max(0, s.log.length - seenLog);
+  money = anim ? null : game.forecast();
   app.innerHTML = `
     ${topbar()}
     ${anim ? '' : hud()}
+    ${money && tab === 'play' ? moneyPanel() : ''}
     <main class="screen">${tab === 'play' ? playTab() : tab === 'stats' ? statsTab() : feedTab()}</main>
     <nav class="tabs">
       ${tabBtn('play', 'ui:play', 'PLAY')}
@@ -100,6 +102,7 @@ function render() {
     </nav>
     ${sheet && tab === 'play' && !anim ? sheetHtml() : ''}`;
   if (tab === 'feed') seenLog = s.log.length;
+  reactToMoney();
   save();
 }
 
@@ -125,16 +128,14 @@ function meterBar(label, value, color) {
 function hud() {
   const s = game.s;
   const cls = game.cls;
-  const proj = game.projectProfit();
   return `<section class="hud">
     <div class="hud-top">
       <div class="portrait">${portrait(s.classId)}</div>
       <div class="hud-main">
         <div class="hud-name">${esc(s.company)}</div>
-        <div class="hud-row ${proj === null ? '' : 'four'}">
+        <div class="hud-row">
           <div><small>CASH</small><b class="${s.cash < 3 ? 'bad' : ''}">${fmt(s.cash)}</b></div>
           <div><small>TARGET</small><b>${fmt(game.target())}</b></div>
-          ${proj === null ? '' : `<div><small>PROJ.</small><b class="${proj >= game.target() ? 'good' : 'bad'}">${fmt(proj)}</b></div>`}
           <div><small>STRIKES</small><b class="strikes">${'■'.repeat(s.strikes)}<span>${'□'.repeat(Math.max(0, s.maxStrikes - s.strikes))}</span></b></div>
         </div>
       </div>
@@ -227,9 +228,76 @@ function empHeader(e) {
 }
 
 /** Pinned strip while staffing: intel targets and payroll, always visible. */
+// ---------------------------------------------------------------- money in and out
+let money = null;      // this render's forecast (engine.forecast)
+let shownMoney = null; // what was last on screen, so a change can be seen happening
+let moneyChange = null; // { from, to } while the current render differs from the last one
+
+/** The pinned bars: money in, money out, and what's left against the Target. While staffing it carries the Intel too. */
+function moneyPanel() {
+  const s = game.s;
+  const key = `${s.seed}|${s.classId}|${s.quarter}`;
+  const prev = shownMoney?.key === key ? shownMoney : null;
+  // the bar scale holds still for the quarter, so that a longer bar means more money
+  const top = Math.max(money.in, money.out);
+  const scale = prev && top <= prev.scale ? prev.scale : top * 1.25 || 1;
+  shownMoney = { key, scale, in: money.in, out: money.out, profit: money.profit };
+  moneyChange = prev && (prev.in !== money.in || prev.out !== money.out) ? { from: prev, to: shownMoney } : null;
+  const from = moneyChange ? prev : shownMoney;
+  const bar = (label, cls, was, now) => `<div class="money-row"><span>${label}</span><div class="money-track"><div class="money-fill ${cls}" style="width:${Math.max(0, was / scale) * 100}%" data-width="${Math.max(0, now / scale) * 100}"></div></div><b>${fmt(now)}</b></div>`;
+  const gap = money.profit - game.target();
+  return `<section class="money ${s.phase === 'event' ? '' : 'pinned'}" aria-label="This quarter's forecast">
+    ${bar('IN', 'in', from.in, money.in)}
+    ${bar('OUT', 'out', from.out, money.out)}
+    <div class="money-result">
+      <span>PROFIT <b class="money-profit ${gap >= 0 ? 'good' : 'bad'}">${fmt(money.profit)}</b></span>
+      <span class="${gap >= 0 ? 'good' : 'bad'}">${fmt(Math.abs(gap))} ${gap >= 0 ? 'over' : 'short of'} Target</span>
+    </div>
+    <div class="money-note">Forecast, before surprises</div>
+    ${s.phase === 'plan' ? planPin() : ''}
+  </section>`;
+}
+
+/** After a render that changed the forecast: slide the bars, count the profit and float the difference. */
+function reactToMoney() {
+  const change = moneyChange;
+  moneyChange = null;
+  const panel = app.querySelector('.money');
+  if (!panel) return;
+  const fills = panel.querySelectorAll('.money-fill');
+  const settle = () => fills.forEach((f) => { f.style.width = `${f.dataset.width}%`; });
+  if (!change) return settle();
+  const diff = change.to.profit - change.from.profit;
+  if (Math.abs(diff) >= 0.05) {
+    panel.querySelector('.money-result').insertAdjacentHTML('beforeend', `<i class="money-delta ${diff > 0 ? 'good' : 'bad'}">${diff > 0 ? '▲ +' : '▼ −'}${fmt(Math.abs(diff))}</i>`);
+    sfx('step', diff > 0 ? 8 : 0);
+  }
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return settle();
+  void panel.offsetWidth; // the old widths have to be on screen before the new ones can slide
+  settle();
+  const out = panel.querySelector('.money-profit');
+  const t0 = performance.now();
+  const tick = (t) => {
+    const k = Math.min(1, Math.max(0, (t - t0) / 500));
+    out.textContent = fmt(change.from.profit + diff * k);
+    if (k < 1 && out.isConnected) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+/** A department's headline: what its people are worth this quarter. */
+function deptWorth(u, score) {
+  const $ = fmt(money.depts[u] || 0);
+  if (u === 'legal') return score ? `${unitEffectText(game, u, score).replace('skeletons', 'Skeleton risk')} each quarter` : 'Removes no Skeleton risk';
+  if (!money.depts[u]) return 'Adds no money yet';
+  if (u === 'sales') return `Brings in +${$}`;
+  if (u === 'ops') return `Saves ${$} in costs`;
+  return `Adds +${$} now, ${unitEffectText(game, u, score)} that compounds`;
+}
+
 function planPin() {
   const s = game.s;
-  return `<div class="plan-pin">${s.forecasts.map((f) => {
+  return `<div class="pins">${s.forecasts.map((f) => {
     const d = intelDef(f.id);
     const sc = unitScore(game, f.unit);
     const ok = sc >= f.need;
@@ -294,7 +362,8 @@ function orgPanel() {
         <b>${icon(`dept:${u}`)} ${esc(unit.name.toUpperCase())}</b>
         <span><span class="unit-score">${sc}</span>${need ? `<span class="${sc >= need.need ? 'good' : 'bad'}">/${need.need}</span>` : ''}</span>
       </div>
-      <div class="org-sub">${esc(unitEffectText(game, u))} · needs ${STAT_SHORT[unit.primary]}×2 + ${STAT_SHORT[unit.secondary]} · ${s.slots[u]}/${cap} seats</div>
+      <div class="org-worth ${money.depts[u] || (u === 'legal' && sc) ? '' : 'none'}">${esc(deptWorth(u, sc))}</div>
+      <div class="org-sub">needs ${STAT_SHORT[unit.primary]}×2 + ${STAT_SHORT[unit.secondary]} · ${s.slots[u]}/${cap} seats</div>
       <div class="seats">${seats.join('')}</div>
     </div>`;
   }).join('');
@@ -333,7 +402,7 @@ function planPanel() {
   const open = game.unresolvedNews();
   const empty = UNIT_ORDER.reduce((a, u) => a + s.slots[u] - unitMembers(game, u).length, 0);
   const bench = s.staff.filter((e) => !e.unit && !e.founder).length;
-  return `${planPin()}
+  return `
     ${dramaPanel()}
     <div class="box">
       <div class="step">STEP 1/4 · STAFF UP</div>
