@@ -92,7 +92,7 @@ export function makeEmployee(g, rarity, extra = {}) {
     rarity = 'rare';
   }
   const stats = {};
-  const order = [...STATS].sort(() => g.rand() - 0.5);
+  const order = g.shuffle(STATS);
   if (rarity === 'rare') {
     stats[order[0]] = randStat(g, 7, 9);
     stats[order[1]] = randStat(g, 5, 7);
@@ -386,7 +386,7 @@ export function cull(g, share, { best = false, filter = null } = {}) {
   const pool = s.staff.filter((e) => e.trait !== 'loyal' && !e.founder && (!filter || filter(e)));
   if (!pool.length) return [];
   const n = Math.max(1, Math.round(pool.length * share));
-  const sorted = best ? [...pool].sort((a, b) => total(b) - total(a)) : [...pool].sort(() => g.rand() - 0.5);
+  const sorted = best ? [...pool].sort((a, b) => total(b) - total(a)) : g.shuffle(pool);
   const gone = sorted.slice(0, n);
   s.staff = s.staff.filter((e) => !gone.includes(e));
   return gone;

@@ -18,7 +18,7 @@ Open any screen directly: `index.html?test=perk&ceo=technoking&q=5`. The list is
 
 - **Phone only.** Check changes at iPhone 13 size (390 px wide), by eye.
 - **Content never knows about art.** Every item has an id and a `scene`. Colors, fonts, emoji, border sizes and pictures live in `art/<style>/`, looked up by id. The evals fail otherwise.
-- **Same seed, same game.** All randomness in the rules goes through `g.rand()`, `g.chance()`, `g.pick()`. Never `Math.random()`. Adding a roll changes every seed, so rerun the evals.
+- **Same seed, same game.** All randomness in the rules goes through `g.rand()`, `g.chance()`, `g.pick()`. Never `Math.random()`. Shuffle with `g.shuffle()`, never with `sort()`: browsers sort differently. Adding a roll changes every seed, so rerun the evals.
 - **No DOM in the rules.** `engine.js`, `content.js`, `staff.js`, `ceos.js`, `board.js` run in Node.
 - **State is JSON.** Everything in `g.s` must survive `JSON.stringify`. If old saves can't load, bump `SAVE_VERSION` in `js/engine.js`.
 - **Test links never touch a saved run or the scores.**
