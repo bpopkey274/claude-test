@@ -232,6 +232,7 @@ function checkState(g, where) {
 
 /** The results screen has to add up: the steps sum to the profit, whatever Perks are involved. */
 function checkResults(g, where) {
+  if (g.s.phase === 'report' && !g.s.perkChoices) throw new Error(`${where}: a quarter ended without offering a Perk`);
   const r = g.s.results;
   if (!r) return;
   const last = g.s.history[g.s.history.length - 1];

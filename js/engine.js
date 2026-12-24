@@ -542,7 +542,7 @@ export class Game {
     if (!s.over && s.cash < 0) {
       s.over = { win: false, reason: 'Bankrupt. The company ran out of cash. Your parachute deploys flawlessly.' };
     }
-    if (!s.over && hit) s.perkChoices = this.rollPerks();
+    if (!s.over) s.perkChoices = this.rollPerks(); // hit or miss
     // The board meets when you have strikes and either beat the target (a chance to clear one)
     // or are about to be fired (one last pitch to survive).
     if (!s.over && s.strikes > 0 && (hit || s.strikes >= s.maxStrikes)) {
