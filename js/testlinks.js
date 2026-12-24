@@ -9,7 +9,8 @@
 // No DOM in here, so the evals can open every link.
 import { Game, MAX_QUARTERS } from './engine.js';
 import { CEOS } from './ceos.js';
-import { ACTIONS, PERKS } from './content.js';
+import { ACTIONS } from './content.js';
+import { PERKS } from './perks.js';
 
 /** Clicks through quarters with dull choices, propping the company up so it can't die on the way. */
 function advance(g, quarter) {
@@ -31,7 +32,8 @@ function settle(g) {
 }
 function toPhase(g, phase) {
   for (let i = 0; i < 12 && g.s.phase !== phase && !g.s.over; i++) {
-    if (g.s.phase === 'plan') {
+    if (g.s.phase === 'draft') g.choosePerk(g.s.perkChoices[0]);
+    else if (g.s.phase === 'plan') {
       prop(g);
       while (g.s.staff.length < 9 && g.hireCandidate(0)) { /* keep the seats warm */ }
       g.s.staffNews.forEach((n, k) => { for (let c = 0; c < 4 && n.done === undefined; c++) g.resolveNews(k, c); });
@@ -56,6 +58,7 @@ function results(g, hit, strikes = 0) {
 /** Each screen: put the game in the right state and return { tab, sheet } for the UI (all optional). */
 export const SCREENS = {
   start: () => ({ start: true }),
+  draft: () => ({}),
   staff: () => ({}),
   seat: () => ({ sheet: { kind: 'seat', unit: 'sales' } }),
   employee: (g, id) => ({ sheet: { kind: 'emp', id: (g.s.staff.find((e) => e.id === id) || g.s.staff.find((e) => e.trait && !e.founder) || g.s.staff[0]).id } }),
@@ -79,6 +82,19 @@ export const SCREENS = {
   missed: (g) => { results(g, false); return {}; },
   board: (g) => { results(g, true, 1); return {}; },
   lastchance: (g) => { results(g, false, g.s.maxStrikes - 1); return {}; },
+  owned: (g, id) => { // the sheet for a Perk you have
+    if (id && !PERKS[id]) throw new Error(`no Perk "${id}"`);
+    if (id && !g.has(id)) g.s.perks.push(id);
+    toPhase(g, 'actions');
+    return { sheet: { kind: 'perk', id: id || g.s.perks[0] } };
+  },
+  results_play: (g) => { // Results with the animation, from the End Quarter button
+    ['scapegoat', 'hats', 'skeletoncrew', 'hamster', 'synergy'].forEach((p) => { if (!g.has(p)) g.s.perks.push(p); });
+    g.s.perkData.goats = 12;
+    toPhase(g, 'actions');
+    g.s.skeletons = 30;
+    return {};
+  },
   perk: (g, id) => {
     results(g, true);
     if (id) {
@@ -106,7 +122,8 @@ export function openTestLink(params) {
   if (!Number.isInteger(q) || q < 1 || q > MAX_QUARTERS) throw new Error(`q must be 1 to ${MAX_QUARTERS}`);
   const last = ENDS_ON_REPORT.includes(name) ? MAX_QUARTERS - 1 : MAX_QUARTERS; // Q12 results go straight to the final screen
   const game = Game.newRun(ceo, params.get('seed') || 'test');
-  advance(game, name === 'won' ? MAX_QUARTERS : Math.min(q, last));
+  if (name !== 'draft' && name !== 'start') game.choosePerk(game.s.perkChoices[0]);
+  advance(game, name === 'won' ? MAX_QUARTERS : name === 'draft' ? 1 : Math.min(q, last));
   const view = SCREENS[name](game, params.get('id'));
   return { tab: 'play', sheet: null, ...view, game: view.start ? null : game };
 }

@@ -10,7 +10,7 @@
 //   events: class-only curveballs (same shape as content.js EVENTS)
 import { fmt } from './engine.js';
 import { companyName, vertical } from './content.js';
-import { cull, isOut, removeStaff, UNITS } from './staff.js';
+import { cull, isOut, removeStaff, burnOut, dismissed, UNITS } from './staff.js';
 
 const LIFESTYLE = [
   'Private jet "for recruiting"', 'Wellness retreat in Bali', 'Glass office with no doors',
@@ -177,18 +177,18 @@ export const CEOS = {
     events: [
       {
         id: 'pk_demo', scene: 'A cardboard box on stage with a screen drawn on in marker', title: 'Investor Wants a Live Demo',
-        text: 'A big fund wants to see the product actually work. On stage. Tomorrow.',
+        text: 'A fund would like to see the product working, on a stage, tomorrow. The product is a cardboard box. Someone has drawn a screen on it.',
         choices: [
-          { label: 'Fake it', desc: '+15 Hype. The whistleblower odds jump.', effect: (g) => { g.meter(15); g.s.c.whistle *= 1.8; } },
-          { label: 'Show the real thing', desc: '−20 Hype, +6 rep.', effect: (g) => { g.meter(-20); g.rep(6); } },
+          { label: 'Draw a better screen', desc: '+15 Hype. Whistleblower odds ×1.8.', effect: (g) => { g.meter(15); g.s.c.whistle *= 1.8; } },
+          { label: 'Open the box', desc: '−20 Hype, +6 rep.', effect: (g) => { g.meter(-20); g.rep(6); } },
         ],
       },
       {
         id: 'pk_mag', scene: 'A magazine cover of a turtleneck with a halo above it', title: 'Magazine Cover Offer',
-        text: '"The Next Steve Jobs?" They want you in a black turtleneck.',
+        text: 'They want you in a turtleneck, looking at something slightly above the reader. The halo is included.',
         choices: [
-          { label: 'Do the cover', desc: '+20 Hype, +4% whistleblower odds.', effect: (g) => { g.meter(20); g.s.c.whistle += 4; } },
-          { label: 'Decline humbly', desc: '+5 rep, −5 Hype.', effect: (g) => { g.rep(5); g.meter(-5); } },
+          { label: 'Look slightly above the reader', desc: '+20 Hype, +4% whistleblower odds.', effect: (g) => { g.meter(20); g.s.c.whistle += 4; } },
+          { label: 'Say it was a team effort', desc: '+5 rep, −5 Hype.', effect: (g) => { g.rep(5); g.meter(-5); } },
         ],
       },
     ],
@@ -214,6 +214,7 @@ export const CEOS = {
       'The Return Arc: if you\'re forced out and the company struggles without you, you come back to a hero\'s welcome. Once.',
     ],
     cons: [
+      'Great Expectations: Targets are 30% higher. You did it before, so you can do it again.',
       'Every Override drains hidden Institutional Trust. At zero, the board removes you.',
       'Board Accumulation: hostile directors quietly join. At 5 of 9, you\'re out.',
       'Succession Void: while you\'re gone, nobody can make decisions and the company seizes up.',
@@ -233,6 +234,7 @@ export const CEOS = {
     init(g) {
       Object.assign(g.s.c, { meter: 15, trust: 8, hostile: 2, ousted: 0, returned: false, struggledWhileOut: false, zombies: [], overrideArmed: false, overrides: 0 });
       g.s.growth = 0.02; // slow start
+      g.s.targetMult = 1.3;
     },
     growthBonus: (g) => (g.s.c.ousted ? 0 : g.s.c.meter / 2200),
     onQuarterStart(g) {
@@ -334,26 +336,26 @@ export const CEOS = {
     events: [
       {
         id: 'em_vp', scene: 'A small executive on a leash, looking at an open door', title: 'A VP Asks for Autonomy',
-        text: 'Your most promising VP wants to own their roadmap without your sign-off.',
+        text: 'A VP would like to own their roadmap. They have found the end of the leash and are looking at an open door.',
         choices: [
-          { label: 'Grant it', desc: '+2% growth, −8 Brand Loyalty (the vision gets diluted).', effect: (g) => { g.growth(0.02); g.meter(-8); } },
-          { label: 'Override them', desc: '+5 Brand Loyalty, −12 morale, costs Institutional Trust.', effect: (g) => { g.meter(5); g.morale(-12); g.s.c.trust -= 1; } },
+          { label: 'Unclip them', desc: '+2% growth, −8 Brand Loyalty.', effect: (g) => { g.growth(0.02); g.meter(-8); } },
+          { label: 'Shorten the leash', desc: '+5 Brand Loyalty, −12 morale, costs Institutional Trust.', effect: (g) => { g.meter(5); g.morale(-12); g.s.c.trust -= 1; } },
         ],
       },
       {
-        id: 'em_pet', scene: 'A very old dragon asleep on a pile of unsold gadgets', title: 'Your Pet Project Is Failing',
-        text: 'The product you personally designed in 2003 is losing money. Everyone knows. Nobody says it.',
+        id: 'em_pet', scene: 'A very old dragon asleep on a pile of unsold gadgets', title: 'Your Pet Project Is Asleep',
+        text: 'The dragon you designed in 2003 is asleep on a pile of unsold gadgets. It eats two million a year. Everyone tiptoes.',
         choices: [
-          { label: 'Double down', desc: 'Spend $2M. 30%: +4% growth. 70%: you were wrong.', cost: 2, effect: (g) => { g.spend(2, 'Pet project'); if (g.consumeOverride() || g.chance(0.3)) { g.growth(0.04); g.log('It works. You were right. You will mention this forever.', 'good'); } else g.log('It was a bad idea in 2003 too.', 'bad'); } },
-          { label: 'Kill it', desc: '−10 Brand Loyalty, but +1 Institutional Trust.', effect: (g) => { g.meter(-10); g.s.c.trust = Math.min(10, g.s.c.trust + 1); } },
+          { label: 'Feed the dragon', desc: 'Spend $2M. 30%: +4% growth. 70%: nothing.', cost: 2, effect: (g) => { g.spend(2, 'Pet project'); if (g.consumeOverride() || g.chance(0.3)) { g.growth(0.04); g.log('It works. You were right. You will mention this forever.', 'good'); } else g.log('It was a bad idea in 2003 too.', 'bad'); } },
+          { label: 'Let the dragon retire', desc: '−10 Brand Loyalty, but +1 Institutional Trust.', effect: (g) => { g.meter(-10); g.s.c.trust = Math.min(10, g.s.c.trust + 1); } },
         ],
       },
       {
         id: 'em_board', scene: 'A boardroom chair on a campaign poster, wearing a rosette', title: 'Board Election',
-        text: 'Two board seats are up. The governance committee has "suggestions."',
+        text: 'Two board seats are up. One of the chairs is running a campaign. The chair is polling well.',
         choices: [
-          { label: 'Personally campaign', desc: 'Spend $1.5M. Remove a hostile director.', cost: 1.5, effect: (g) => { g.spend(1.5, 'Proxy fight'); g.s.c.hostile = Math.max(0, g.s.c.hostile - 1); } },
-          { label: 'Treat it as furniture', desc: '50%: another hostile director joins.', effect: (g) => { if (g.chance(0.5)) { g.s.c.hostile += 1; g.log('Another hostile director is elected. You weren\'t paying attention.', 'bad'); } } },
+          { label: 'Campaign against the chair', desc: 'Spend $1.5M. Remove a hostile director.', cost: 1.5, effect: (g) => { g.spend(1.5, 'Proxy fight'); g.s.c.hostile = Math.max(0, g.s.c.hostile - 1); } },
+          { label: 'Sit on it', desc: '50%: another hostile director joins.', effect: (g) => { if (g.chance(0.5)) { g.s.c.hostile += 1; g.log('Another hostile director is elected. You weren\'t paying attention.', 'bad'); } } },
         ],
       },
     ],
@@ -395,8 +397,7 @@ export const CEOS = {
     onStaffQuarter(g) {
       g.s.staff.forEach((e) => {
         if (e.unit && !isOut(g, e) && g.chance(0.06)) {
-          e.outUntil = g.s.quarter + 1;
-          g.log(`${e.name} collapsed after a 120-hour week. Out next quarter.`, 'bad');
+          burnOut(g, e, `${e.name} collapsed after a 120-hour week. Burned out for next quarter.`);
         }
       });
     },
@@ -442,7 +443,7 @@ export const CEOS = {
         c.layoffTimer = 6;
         const gone = cull(g, 0.25);
         g.costsPct(-0.08);
-        g.morale(-25);
+        dismissed(g, gone, 25, { layoff: true });
         g.overhead(2, 'Layoff lawsuits');
         g.meter(10);
         g.log(`MASS LAYOFF ADDICTION: you fire a quarter of staff "for efficiency" (${gone.map((e) => e.name).join(', ')}). Morale obliterated, lawyers thrilled.`, 'bad');
@@ -497,28 +498,28 @@ export const CEOS = {
     ],
     events: [
       {
-        id: 'tk_grudge', scene: 'A toddler riding a rocket and shaking a fist at a newspaper', title: 'Grudge Mode: A Journalist Criticizes You',
-        text: 'A columnist calls you "a toddler with a rocket." You are REQUIRED to respond. There is no "ignore" option.',
+        id: 'tk_grudge', scene: 'A toddler riding a rocket and shaking a fist at a newspaper', title: 'Grudge Mode',
+        text: 'A columnist has called you "a toddler with a rocket." You have read it eleven times. Ignoring it is not on the list.',
         choices: [
-          { label: 'Reply with a meme', desc: '−8 rep, +5 Heat.', effect: (g) => { g.rep(-8); g.meter(5); } },
-          { label: 'Threaten to sue', desc: 'Spend $1M, +10 Heat.', effect: (g) => { g.overhead(1, 'Defamation lawyers'); g.meter(10); } },
-          { label: 'Challenge them to a cage match', desc: '+6 rep (lol), −10 morale, +8 Heat.', effect: (g) => { g.rep(6); g.morale(-10); g.meter(8); } },
+          { label: 'Respond with a drawing', desc: '−8 rep, +5 Heat.', effect: (g) => { g.rep(-8); g.meter(5); } },
+          { label: "Have the rocket's lawyer call", desc: 'Spend $1M, +10 Heat.', effect: (g) => { g.overhead(1, 'Defamation lawyers'); g.meter(10); } },
+          { label: 'Propose a duel', desc: '+6 rep, −10 morale, +8 Heat.', effect: (g) => { g.rep(6); g.morale(-10); g.meter(8); } },
         ],
       },
       {
-        id: 'tk_buy', scene: 'A blue bird in a shopping cart under the moon', title: 'Acquisition Frenzy: It\'s After Midnight',
-        text: 'You could buy a social network right now. No board approval needed after midnight.',
+        id: 'tk_buy', scene: 'A blue bird in a shopping cart under the moon', title: 'It Is After Midnight',
+        text: 'There is a social network in your shopping cart. You do not remember adding it. Board approval is not required after midnight.',
         choices: [
-          { label: 'Buy it', desc: 'Pay $12M cash. Revenue +10%, recurring costs +12%, +15 Heat.', cond: (g) => g.s.cash >= 12, effect: (g) => { g.cash(-12); g.revPct(0.1); g.costsPct(0.12); g.meter(15); g.s.announced = true; } },
-          { label: 'Go to sleep', desc: 'You do not go to sleep. −5 morale (you text the team instead).', effect: (g) => g.morale(-5) },
+          { label: 'Check out', desc: 'Pay $12M cash. Revenue +10%, recurring costs +12%, +15 Heat.', cond: (g) => g.s.cash >= 12, effect: (g) => { g.cash(-12); g.revPct(0.1); g.costsPct(0.12); g.meter(15); g.s.announced = true; } },
+          { label: 'Put the phone down', desc: '−5 morale. You text the team instead.', effect: (g) => g.morale(-5) },
         ],
       },
       {
-        id: 'tk_bio', scene: 'A book with its mouth open, talking', title: 'Unauthorized Biography Drops',
-        text: 'It has a chapter called "The Thanksgiving Incident."',
+        id: 'tk_bio', scene: 'A book with its mouth open, talking', title: 'Unauthorized Biography',
+        text: 'The book about you has started talking. Chapter nine is called "The Thanksgiving Incident." It is in its third printing.',
         choices: [
-          { label: 'Lean into it', desc: '+8% revenue this quarter, −10 rep.', effect: (g) => { g.tempRevPct(0.08, 'Biography buzz'); g.rep(-10); g.s.announced = true; } },
-          { label: 'Sue the author', desc: 'Spend $1.5M, +8 Heat. Streisand effect: −5 rep.', effect: (g) => { g.overhead(1.5, 'Suing your biographer'); g.meter(8); g.rep(-5); } },
+          { label: 'Offer to sign copies', desc: '+8% revenue this quarter, −10 rep.', effect: (g) => { g.tempRevPct(0.08, 'Biography buzz'); g.rep(-10); g.s.announced = true; } },
+          { label: 'Sue the book', desc: 'Spend $1.5M, +8 Heat, −5 rep.', effect: (g) => { g.overhead(1.5, 'Suing your biographer'); g.meter(8); g.rep(-5); } },
         ],
       },
     ],
@@ -545,6 +546,7 @@ export const CEOS = {
       'After 3 quarters 80% of staff become Devoted (+2 Integrity, +1 Grind).',
     ],
     cons: [
+      'Unsettling Confidence: Targets are 10% higher. Analysts feel you are holding something back.',
       'Weirdo Ceiling: reputation can never go above 60.',
       'Vampire Optics: marketing backfires when your face is in it.',
       'Youth Potion Spending: 4% of revenue goes to blood, bunkers and cryo pods.',
@@ -580,6 +582,7 @@ export const CEOS = {
     init(g) {
       Object.assign(g.s.c, { meter: 30, share: 10, tellTimer: 4 });
       g.s.rep = 40;
+      g.s.targetMult = 1.1;
     },
     growthBonus: (g) => (g.s.c.share - 10) / 600,
     onEndQuarter(g) {
@@ -644,19 +647,19 @@ export const CEOS = {
     ],
     events: [
       {
-        id: 'pa_tour', scene: "A pale man in a cape holding a hot dog at arm's length", title: 'Your PR Team Wants a "Relatable" Press Tour',
-        text: 'They want you to eat a hot dog at a baseball game. On camera.',
+        id: 'pa_tour', scene: "A pale man in a cape holding a hot dog at arm's length", title: 'A Relatable Press Tour',
+        text: 'PR would like you to be photographed eating a hot dog at a baseball game. You have asked which end is the front.',
         choices: [
-          { label: 'Do the tour', desc: '−12 rep. It goes so badly.', effect: (g) => { g.rep(-12); g.log('You hold the hot dog like it is a foreign object. It becomes a meme.', 'bad'); } },
-          { label: 'Stay in the shadows', desc: '+10 Influence.', effect: (g) => g.meter(10) },
+          { label: 'Hold the hot dog', desc: '−12 rep.', effect: (g) => { g.rep(-12); g.log('You hold the hot dog like it is a foreign object. It becomes a meme.', 'bad'); } },
+          { label: 'Decline from the shadows', desc: '+10 Influence.', effect: (g) => g.meter(10) },
         ],
       },
       {
         id: 'pa_rand', scene: 'A marble statue holding up a very heavy paperback', title: 'Ideology Creep',
-        text: 'Every article about your product now mentions Ayn Rand in the second paragraph.',
+        text: 'Every article about the company now mentions a very long novel. A statue in the lobby has started holding it up. We did not order the statue.',
         choices: [
-          { label: 'Embrace it', desc: '+15 Influence, −1% growth (normal customers get weirded out).', effect: (g) => { g.meter(15); g.growth(-0.01); } },
-          { label: 'Fund a distraction', desc: 'Spend $1.5M.', effect: (g) => g.overhead(1.5, 'Narrative management') },
+          { label: 'Order more statues', desc: '+15 Influence, −1% growth.', effect: (g) => { g.meter(15); g.growth(-0.01); } },
+          { label: 'Give the statue a different book', desc: 'Spend $1.5M.', effect: (g) => g.overhead(1.5, 'Narrative management') },
         ],
       },
     ],
@@ -694,6 +697,7 @@ function unhingedPost(g, forced) {
     if (victim && victim.length) {
       const e = g.pick(victim);
       removeStaff(g, e);
+      dismissed(g, [e]);
       g.log(`In the same thread you fire ${e.name} for "disloyalty." They found out from the replies.`, 'bad');
     }
   }

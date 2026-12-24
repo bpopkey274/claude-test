@@ -2,9 +2,28 @@
 // Every policy is deterministic: randomness comes from a hash of (seed, quarter, step), never Math.random,
 // so the same seed + policy always produces the same game.
 import { Game } from '../js/engine.js';
-import { UNIT_IDS, slotCap, slotPrice, salaryOf, signingCost, payroll, isOut, staffTotal } from '../js/staff.js';
+import { PERKS } from '../js/perks.js';
+import { UNIT_IDS, assign, contribution, unitMembers, slotCap, slotPrice, salaryOf, signingCost, payroll, isOut, staffTotal } from '../js/staff.js';
 
-const PERK_PRIORITY = ['extra_ap', 'analyst', 'consultant', 'bigger_hand', 'offshore', 'synergy', 'cayman', 'think_tank', 'hypeman', 'loyal_cfo', 'burner', 'fixer', 'kombucha', 'brand', 'prfirm', 'mulligan'];
+// How much a Perk is worth to this run. A person leans into the playstyle they already have, and skips what doesn't fit.
+const PERK_BASE = {
+  extra_ap: 7, synergy: 5, bigger_hand: 4.5, think_tank: 5, hypeman: 5, loyal_cfo: 4, burner: 4, kombucha: 3, prfirm: 2.5, mulligan: 2.5, fixer: 3,
+  scapegoat: 5, severance: 4.5, openfloor: 4, skeletoncrew: 4.5, badpress: 3.5, shredder: 4.5, hats: 5, lonewolf: 4, tenx: 5, burning: 3, hamster: 5, nappods: 2.5,
+};
+function perkValue(g, id) {
+  const s = g.s;
+  const p = PERKS[id];
+  let v = PERK_BASE[id] ?? 3;
+  if (p.style) v += 2.5 * s.perks.filter((x) => PERKS[x].style === p.style).length;
+  if (id === 'fixer') v += s.skeletons / 12 - 6 * s.perks.filter((x) => PERKS[x].style === 'closet').length;
+  if (id === 'badpress' || id === 'skeletoncrew') v += s.skeletons / 12 - (g.has('fixer') ? 5 : 0);
+  if (id === 'kombucha') v += s.morale < 40 ? 3 : 0;
+  if (id === 'prfirm') v += s.rep < 35 ? 1.5 : 0;
+  if (id === 'burning' || id === 'nappods') v += s.classId === 'technoking' ? 2 : 0; // people burn out there anyway
+  if (id === 'lonewolf' || id === 'hats') v -= Math.max(0, s.staff.length - 10) * 0.3; // too late to be a tiny team
+  return v;
+}
+const pickPerk = (g) => [...g.s.perkChoices].sort((a, b) => perkValue(g, b) - perkValue(g, a))[0];
 
 // ---------------------------------------------------------------- tiny deterministic RNG for policies
 function hash(str) {
@@ -28,7 +47,7 @@ function finishQuarter(h) {
     const s = h.s;
     if (s.phase === 'plan') {
       (s.staffNews || []).forEach((n, i) => { if (n.done === undefined) firstAffordableNews(h, i); });
-      h.fillEmpty();
+      if (!h.s.perks.some((id) => PERKS[id].style === 'tiny')) h.fillEmpty();
       h.confirmPlan();
     } else if (s.phase === 'event') {
       const ch = h.visibleChoices();
@@ -54,6 +73,7 @@ function value(g) {
   return Math.min(margin, 1) * 6 + margin * 0.5
     + s.revenue * s.growth * 6 - s.costs * 0.2 - payroll(h) * 0.4
     + s.morale * 0.03 + s.rep * 0.03 + Math.min(s.cash, 15) * 0.2 - Math.max(0, 4 - s.cash) * 2
+    - (s.classId === 'emperor' ? Math.max(0, s.c.hostile - 2) * 2 + Math.max(0, 6 - s.c.trust) : 0) // the board is on the Stats tab, and it's what ends these runs
     - s.skeletons * 0.05 - s.strikes * strikePain + (s.bonusScore || 0) * 0.3;
 }
 /** Average value over a few RNG offsets so one lucky roll doesn't decide. */
@@ -77,7 +97,7 @@ function bestOf(g, options, samples) {
 }
 
 // ---------------------------------------------------------------- phases shared by policies
-function reportPhase(g, pickBoard) {
+function reportPhase(g, pickBoard, pickOne) {
   const s = g.s;
   if (s.board && !s.board.done) {
     const opts = g.boardOptions();
@@ -85,19 +105,53 @@ function reportPhase(g, pickBoard) {
     return;
   }
   if (s.perkChoices) {
-    const ranked = [...s.perkChoices].sort((a, b) => rank(a) - rank(b));
-    g.choosePerk(ranked[0]);
+    g.choosePerk(pickOne(g));
   }
   g.nextQuarter();
 }
-const rank = (id) => { const i = PERK_PRIORITY.indexOf(id); return i < 0 ? 99 : i; };
+
+/** With an Axe Perk, look for people worth more gone than here: hire-and-fire, or trading out the weakest. */
+function theAxe(g, bump) {
+  for (let n = 0; n < 3; n++) {
+    const s = g.s;
+    const now = score(g, (h) => { h.autoStaff(); }, 2);
+    const weakest = s.staff.filter((e) => !e.founder && e.trait !== 'loyal').sort((a, b) => staffTotal(a) - staffTotal(b))[0];
+    const opts = s.candidates.map((c, i) => ({ act: (h) => { if (!h.hireCandidate(i)) return false; h.fireStaff(c.id); h.autoStaff(); }, run: () => { g.hireCandidate(i); g.fireStaff(c.id); } }));
+    if (weakest) opts.push({ act: (h) => { h.fireStaff(weakest.id); h.autoStaff(); }, run: () => g.fireStaff(weakest.id) });
+    const { best, value: v } = bestOf(g, opts, 2);
+    // the lookahead only sees this quarter, so count what a goat is worth for the rest of the run
+    const goat = g.has('scapegoat') && (s.perkData.goats || 0) < 30 ? 0.6 : 0;
+    if (!best || v + goat <= now + 0.2) break;
+    best.run();
+    bump('fires');
+  }
+  g.autoStaff();
+}
+
+/** Fill every seat, or, with a Tiny Team Perk, check whether leaving someone alone in a department scores better. */
+function staffing(g) {
+  g.autoStaff();
+  if (!g.s.perks.some((id) => PERKS[id].style === 'tiny')) return;
+  for (const u of UNIT_IDS) {
+    const alone = (h) => {
+      const people = unitMembers(h, u).sort((a, b) => contribution(h, b, u) - contribution(h, a, u));
+      const keep = people.find((e) => e.founder) || people[0];
+      people.forEach((e) => { if (e !== keep) assign(h, e.id, null); });
+    };
+    if (unitMembers(g, u).length > 1 && score(g, alone, 2) > score(g, () => {}, 2) + 0.1) alone(g);
+  }
+}
 
 // ---------------------------------------------------------------- the "reasonable player"
 // One-step lookahead: tries each option on a copy of the game and keeps whatever leaves the best position.
 // It does not plan multiple quarters ahead, so it's a decent-but-not-perfect human stand-in.
+/** A person reads the Feed: once the board starts hiring consultants, stop overruling it. */
+const boardIsRestless = (g) => g.s.classId === 'emperor' && (g.s.c.trust <= 4 || g.s.c.hostile >= 4);
+
 export function greedyPolicy(g, stats = {}) {
   const s = g.s;
   const bump = (k, n = 1) => { stats[k] = (stats[k] || 0) + n; };
+  if (s.phase === 'draft') { g.choosePerk(pickPerk(g)); return; }
   if (s.phase === 'plan') {
     // 1. personal curveballs
     (s.staffNews || []).forEach((n, i) => {
@@ -128,12 +182,6 @@ export function greedyPolicy(g, stats = {}) {
       const u = UNIT_IDS.filter((x) => s.slots[x] < slotCap(g, x)).sort((a, b) => s.slots[a] - s.slots[b])[0];
       if (u && g.buySlot(u)) { bump('seats'); g.fillEmpty(); }
     }
-    if (false) {
-      const seats = UNIT_IDS.filter((u) => s.slots[u] < slotCap(g, u)).map((u) => ({ u, act: (h) => { if (!h.buySlot(u)) return false; h.fillEmpty(); } }));
-      const seat = bestOf(g, seats, 2);
-      const now = score(g, (h) => { h.fillEmpty(); }, 2);
-      if (seat.best && seat.value > now + 0.3) { g.buySlot(seat.best.u); bump('seats'); }
-    }
     // 5. fire dead weight sitting on the bench
     g.autoStaff();
     for (const e of s.staff.filter((x) => !x.unit && !x.founder)) {
@@ -141,12 +189,13 @@ export function greedyPolicy(g, stats = {}) {
       const cut = score(g, (h) => { h.fireStaff(e.id); }, 2);
       if (cut > keep + 0.2) { g.fireStaff(e.id); bump('fires'); }
     }
-    g.autoStaff();
+    if (s.perks.some((id) => PERKS[id].style === 'axe')) theAxe(g, bump);
+    staffing(g);
     g.confirmPlan();
   } else if (s.phase === 'event') {
     const opts = g.visibleChoices().map((c, i) => ({ act: (h) => h.chooseEvent(i), run: () => g.chooseEvent(i), ok: !c.cost || g.canAfford(c.cost) })).filter((o) => o.ok);
     for (const ab of g.cls.abilities || []) {
-      if (ab.phases.includes('event') && g.abilityState(ab).ok) opts.push({ act: (h) => h.useAbility(ab.id), run: () => { g.useAbility(ab.id); bump(`ability:${ab.id}`); } });
+      if (ab.phases.includes('event') && g.abilityState(ab).ok && !(ab.id === 'override' && boardIsRestless(g))) opts.push({ act: (h) => h.useAbility(ab.id), run: () => { g.useAbility(ab.id); bump(`ability:${ab.id}`); } });
     }
     const { best } = bestOf(g, opts, 3);
     (best || opts[0]).run();
@@ -155,15 +204,17 @@ export function greedyPolicy(g, stats = {}) {
       const opts = [{ id: 'end', act: () => {} }];
       s.hand.forEach((id, i) => { if (g.canPlay(id)) opts.push({ id, act: (h) => h.playCard(i), run: () => { g.playCard(i); bump(`card:${id}`); } }); });
       for (const ab of g.cls.abilities || []) {
-        if (ab.phases.includes('actions') && g.abilityState(ab).ok) opts.push({ id: ab.id, act: (h) => h.useAbility(ab.id), run: () => { g.useAbility(ab.id); bump(`ability:${ab.id}`); } });
+        if (ab.phases.includes('actions') && g.abilityState(ab).ok && !(ab.id === 'override' && boardIsRestless(g))) opts.push({ id: ab.id, act: (h) => h.useAbility(ab.id), run: () => { g.useAbility(ab.id); bump(`ability:${ab.id}`); } });
       }
+      if (g.perkState('shredder').ok) opts.push({ id: 'shredder', act: (h) => { h.usePerk('shredder'); }, run: () => g.usePerk('shredder') });
       const { best } = bestOf(g, opts, 3);
+      if (best?.id === 'end' && s.ap > 0 && g.usePerk('mulligan')) continue;
       if (!best || best.id === 'end') break;
       best.run();
     }
     if (s.phase === 'actions') g.endQuarter();
   } else if (s.phase === 'report') {
-    reportPhase(g, (opts) => opts.reduce((a, b) => (b.odds > a.odds ? b : a)).id);
+    reportPhase(g, (opts) => opts.reduce((a, b) => (b.odds > a.odds ? b : a)).id, pickPerk);
   }
 }
 
@@ -173,6 +224,8 @@ export function randomPolicy(g, stats = {}) {
   const s = g.s;
   const rnd = policyRng(g, `r${s.history.length}${s.ap}`);
   const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
+  if (s.phase === 'draft') { g.choosePerk(pick(s.perkChoices)); return; }
+  for (const id of s.perks) if (g.perkState(id).ok && rnd() < 0.3) g.usePerk(id);
   if (s.phase === 'plan') {
     (s.staffNews || []).forEach((n, i) => { if (n.done === undefined && !g.resolveNews(i, Math.floor(rnd() * 3))) firstAffordableNews(g, i); });
     if (s.candidates.length && rnd() < 0.4) g.hireCandidate(Math.floor(rnd() * s.candidates.length));
@@ -198,7 +251,7 @@ export function randomPolicy(g, stats = {}) {
     }
     if (s.phase === 'actions') g.endQuarter();
   } else if (s.phase === 'report') {
-    reportPhase(g, (opts) => pick(opts).id);
+    reportPhase(g, (opts) => pick(opts).id, (x) => pick(x.s.perkChoices));
   }
 }
 
@@ -206,6 +259,7 @@ export function randomPolicy(g, stats = {}) {
 // Auto-staffs, takes the first option everywhere, never plays a card. Shows what the game does "on its own".
 export function idlePolicy(g) {
   const s = g.s;
+  if (s.phase === 'draft') { g.choosePerk(s.perkChoices[0]); return; }
   if (s.phase === 'plan') {
     (s.staffNews || []).forEach((n, i) => { if (n.done === undefined) firstAffordableNews(g, i); });
     g.autoStaff();
@@ -214,14 +268,20 @@ export function idlePolicy(g) {
     const ch = g.visibleChoices();
     g.chooseEvent(Math.max(0, ch.findIndex((c) => !c.cost || g.canAfford(c.cost))));
   } else if (s.phase === 'actions') g.endQuarter();
-  else if (s.phase === 'report') reportPhase(g, () => 'skip');
+  else if (s.phase === 'report') reportPhase(g, () => 'skip', (x) => x.s.perkChoices[0]);
 }
 
 export const POLICIES = { greedy: greedyPolicy, random: randomPolicy, idle: idlePolicy };
 
 /** Plays one full run. `onStep(g)` is called after every decision (used by invariant checks). */
-export function playRun(classId, seed, policy, { onStep, stats = {}, stopAtQuarter } = {}) {
+/** `perks` forces the opening Perks, to test a combination. */
+export function playRun(classId, seed, policy, { onStep, stats = {}, stopAtQuarter, perks } = {}) {
   const g = Game.newRun(classId, seed);
+  if (perks) {
+    g.s.perkChoices = [perks[0]];
+    g.choosePerk(perks[0]);
+    perks.slice(1).forEach((id) => { g.s.perks.push(id); PERKS[id].apply?.(g); });
+  }
   return continueRun(g, policy, { onStep, stats, stopAtQuarter });
 }
 export function continueRun(g, policy, { onStep, stats = {}, stopAtQuarter } = {}) {

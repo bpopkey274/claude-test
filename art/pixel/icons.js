@@ -16,10 +16,13 @@ export const icons = {
   'move:em_memo': '📜', 'move:tk_rocket': '🚀', 'move:tk_factory': '🛏️', 'move:tk_coin': '🐕', 'move:pa_fellowship': '🎓',
   'move:pa_dinner': '🍷', 'move:pa_bunker': '🏚️',
   // Perks
-  'perk:consultant': '📈', 'perk:extra_ap': '🗂️', 'perk:bigger_hand': '🃏', 'perk:offshore': '🏝️', 'perk:prfirm': '🗞️',
-  'perk:cayman': '💰', 'perk:fixer': '🧹', 'perk:mulligan': '🔁', 'perk:kombucha': '🍵', 'perk:analyst': '🤝',
-  'perk:synergy': '🔗', 'perk:brand': '🎨', 'perk:hypeman': '🎤', 'perk:loyal_cfo': '🧾', 'perk:burner': '📵',
+  'perk:extra_ap': '🗂️', 'perk:bigger_hand': '🃏', 'perk:prfirm': '🗞️',
+  'perk:fixer': '🧹', 'perk:mulligan': '🔁', 'perk:kombucha': '🍵',
+  'perk:synergy': '🔗', 'perk:hypeman': '🎤', 'perk:loyal_cfo': '🧾', 'perk:burner': '📵',
   'perk:think_tank': '📚',
+  'perk:scapegoat': '🐐', 'perk:severance': '📦', 'perk:openfloor': '🕳️', 'perk:skeletoncrew': '🦴', 'perk:badpress': '👍', 'perk:shredder': '🗑️',
+  'perk:hats': '🎩', 'perk:lonewolf': '🐺', 'perk:tenx': '🧑‍💻', 'perk:burning': '🕯️', 'perk:hamster': '🐹', 'perk:nappods': '⚰️',
+  'curveball:rat': '🐀', 'curveball:elephant': '🐘', 'curveball:cow': '🐄', 'curveball:ducks': '🦆',
   // Curveballs
   'curveball:downturn': '📉', 'curveball:clone': '🐑', 'curveball:viral': '🔥', 'curveball:poach': '🎣', 'curveball:talent_show': '🎤',
   'curveball:glassdoor': '⭐', 'curveball:regulator': '🕵️', 'curveball:union': '✊', 'curveball:whale': '🐋', 'curveball:breach': '🔓',

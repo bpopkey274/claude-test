@@ -28,7 +28,8 @@ import { availableParallelism } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Game, MAX_QUARTERS } from '../js/engine.js';
 import { CEOS } from '../js/ceos.js';
-import { ACTIONS, EVENTS, PERKS, SCANDAL_EVENT, PENDING } from '../js/content.js';
+import { ACTIONS, EVENTS, SCANDAL_EVENT, PENDING } from '../js/content.js';
+import { PERKS, STYLES } from '../js/perks.js';
 import { STAFF_NEWS, INTEL, UNIT_IDS, payroll } from '../js/staff.js';
 import { BOARD_APPROACHES } from '../js/board.js';
 import { artChecks } from './art-checks.js';
@@ -55,6 +56,10 @@ const BANDS = {
   idleWinMax: 10, // doing nothing shouldn't win
   medianRatioMax: 3.5, // final-quarter profit / target: above this the economy is running away
   finalGrowthMax: 0.15, // revenue growth in the final quarter
+  perkLeadMax: 25, // a run that opens with one Perk shouldn't win this many points more than the average opening
+  styleWinMin: 15, // opening with two Perks of the same playstyle should win at least this often...
+  styleWinMax: 80, // ...but not nearly always (this covers Lone Wolf + The 10x Engineer too)
+  loopMax: 1.6, // $M a quarter that hiring and firing people, and nothing else, may earn with every Axe Perk
   cardShareMax: 0.12, // no single card should be more than 12% of all cards the smart bot plays
 };
 
@@ -64,12 +69,32 @@ const fail = (msg) => { failures++; console.log(`  ✗ ${msg}`); };
 const ok = (msg) => console.log(`  ✓ ${msg}`);
 
 // ---------------------------------------------------------------- 1. content
+/** docs/voice.md, the parts a computer can check: deadpan text, and a joke on everything you pick. */
+function voiceChecks() {
+  const lines = [];
+  const add = (where, v) => {
+    if (typeof v === 'function') { try { v = v({ name: 'Greg', trait: null, stats: {}, salary: 1 }); } catch { return; } } // needs a real game: skip
+    if (typeof v === 'string') lines.push([where, v]);
+  };
+  for (const [id, p] of [...Object.entries(PERKS), ...Object.entries(ACTIONS)]) {
+    if (!p.joke) fail(`${id} has no joke`);
+    add(id, p.joke); add(id, p.desc);
+  }
+  for (const e of [...EVENTS, SCANDAL_EVENT, ...CLASSES.flatMap((c) => CEOS[c].events), ...Object.entries(STAFF_NEWS).map(([id, n]) => ({ id, ...n }))]) {
+    add(e.id, e.text);
+    e.choices.forEach((c) => { add(e.id, c.label); add(e.id, c.desc); });
+  }
+  for (const [where, line] of lines) if (line.includes('!')) fail(`${where} has an exclamation mark: "${line}"`);
+}
+
 function contentChecks() {
   console.log('\nCONTENT');
+  voiceChecks();
   let n = 0;
   for (const cls of CLASSES) {
     // A fresh game in the actions phase, staffed and with cash, is the sandbox for each card.
     const base = Game.newRun(cls, `content-${cls}`);
+    base.choosePerk(base.s.perkChoices[0]);
     base.s.staffNews.forEach((x, i) => base.resolveNews(i, 0) || base.resolveNews(i, 1));
     base.autoStaff();
     base.confirmPlan();
@@ -100,6 +125,7 @@ function contentChecks() {
         const g = fresh();
         if (ab.phases.includes('event')) {
           const h = Game.newRun(cls, `ab-${ab.id}`);
+          h.choosePerk(h.s.perkChoices[0]);
           h.s.c.meter = 80; h.s.cash = 60;
           h.s.staffNews.forEach((x, i) => h.resolveNews(i, 0) || h.resolveNews(i, 1));
           h.confirmPlan();
@@ -160,7 +186,18 @@ function contentChecks() {
     }
     for (const [id, p] of Object.entries(PERKS)) {
       if (p.cls && p.cls !== cls) continue;
-      try { const g = fresh(); p.apply?.(g); checkState(g, `perk ${id}`); n++; } catch (e) { fail(`${cls}: perk ${id} threw: ${e.message}`); }
+      try {
+        const g = fresh();
+        if (!g.has(id)) g.s.perks.push(id);
+        p.apply?.(g);
+        if (typeof p.desc !== 'string' || !p.joke) throw new Error('missing desc/joke');
+        g.s.skeletons = 40;
+        p.status?.(g);
+        if (p.use) { g.s.perkUsed = {}; if (!g.usePerk(id)) throw new Error(`button refused: ${g.perkState(id).why}`); if (g.usePerk(id)) throw new Error('button worked twice in a quarter'); }
+        g.endQuarter();
+        checkState(g, `perk ${id}`);
+        n++;
+      } catch (e) { fail(`${cls}: perk ${id} threw: ${e.message}`); }
     }
     for (const id of Object.keys(PENDING)) {
       try { const g = fresh(); PENDING[id](g, { id }); checkState(g, `pending ${id}`); n++; } catch (e) { fail(`${cls}: pending effect ${id} threw: ${e.message}`); }
@@ -193,6 +230,30 @@ function checkState(g, where) {
   if (new Set(s.staff.map((e) => e.id)).size !== s.staff.length) throw new Error(`${where}: duplicate employee ids`);
 }
 
+/** The results screen has to add up: the steps sum to the profit, whatever Perks are involved. */
+function checkResults(g, where) {
+  const r = g.s.results;
+  if (!r) return;
+  const last = g.s.history[g.s.history.length - 1];
+  if (last.q !== g.s.quarter) return;
+  const sum = r.steps.reduce((a, x) => a + x.amount, 0);
+  if (Math.abs(sum - r.profit) > 0.1 || Math.abs(r.profit - last.profit) > 0.01) throw new Error(`${where}: results steps add up to ${sum.toFixed(2)}, profit is ${r.profit.toFixed(2)}`);
+}
+
+/** Hire-and-fire: with all three Axe Perks, how much does churning every candidate earn in a quarter? */
+function moneyLoop() {
+  let worst = 0;
+  for (const cls of CLASSES) for (let i = 0; i < 20; i++) {
+    const g = Game.newRun(cls, `loop-${i}`);
+    g.s.perks = ['scapegoat', 'severance', 'openfloor'];
+    g.s.phase = 'plan';
+    g.s.cash = 1000;
+    while (g.s.candidates.length) { const id = g.s.candidates[0].id; if (!g.hireCandidate(0)) break; g.fireStaff(id); }
+    worst = Math.max(worst, g.s.cash - 1000);
+  }
+  return worst;
+}
+
 function invariantChecks() {
   console.log('\nINVARIANTS');
   const before = failures;
@@ -201,7 +262,7 @@ function invariantChecks() {
       for (let i = 0; i < Math.min(RUNS, 3); i++) {
         const seed = `inv-${i}`;
         try {
-          const { g } = playRun(cls, seed, policy, { onStep: (x) => checkState(x, `${cls}/${pname}/${seed} Q${x.s.quarter}`) });
+          const { g } = playRun(cls, seed, policy, { onStep: (x) => { checkState(x, `${cls}/${pname}/${seed} Q${x.s.quarter}`); checkResults(x, `${cls}/${pname}/${seed} Q${x.s.quarter}`); } });
           const s = g.s;
           if (s.quarter > MAX_QUARTERS) fail(`${cls}/${pname}: reached Q${s.quarter}`);
           if (s.over.win && s.quarter !== MAX_QUARTERS) fail(`${cls}/${pname}: won at Q${s.quarter}`);
@@ -224,7 +285,9 @@ function invariantChecks() {
       }
     } catch (e) { fail(`${cls}: save/load run threw: ${e.message}`); }
   }
-  if (failures === before) ok(`${CLASSES.length * 3} policy×CEO combos: no crashes, no NaN, deterministic, save/load safe, always ends by Q${MAX_QUARTERS}`);
+  const loop = moneyLoop();
+  if (loop > BANDS.loopMax) fail(`The Axe is a money machine: hiring and firing alone earns $${loop.toFixed(2)}M a quarter (want ≤$${BANDS.loopMax}M)`);
+  if (failures === before) ok(`${CLASSES.length * 3} policy×CEO combos: no crashes, no NaN, deterministic, save/load safe, always ends by Q${MAX_QUARTERS}, results add up, best hire-and-fire loop $${loop.toFixed(2)}M/q`);
 }
 
 // ---------------------------------------------------------------- 3. balance
@@ -232,14 +295,14 @@ const median = (xs) => { const a = [...xs].sort((x, y) => x - y); return a.lengt
 const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 const pct = (x) => Math.round(x * 100);
 
-function play(cls, pname, from, to) {
+function play(cls, pname, from, to, perks) {
   const policy = POLICIES[pname];
   const runs = [];
   const stats = {};
   for (let i = from; i < to; i++) {
     let boardMeetings = 0; let strikesRemoved = 0; let seenBoard = -1;
     const { g } = playRun(cls, `bal-${i}`, policy, {
-      stats,
+      stats, perks,
       onStep: (x) => {
         const b = x.s.board;
         if (b && b.done && seenBoard !== x.s.quarter) { seenBoard = x.s.quarter; boardMeetings++; if (b.result === 'won') strikesRemoved++; }
@@ -260,6 +323,7 @@ function play(cls, pname, from, to) {
       seats: UNIT_IDS.reduce((a, u) => a + s.slots[u], 0),
       boardMeetings,
       strikesRemoved,
+      perks: s.perks,
     });
   }
   return { runs, stats };
@@ -294,13 +358,19 @@ function summarize(runs, stats) {
 /** Every CEO x policy, spread over worker threads. Each combination is self-contained, so results don't depend on --jobs. */
 function measureAll() {
   const tasks = CLASSES.flatMap((cls) => Object.keys(POLICIES).map((p) => ({ cls, p })));
+  // forced openings: every pair inside a playstyle, a fifth of the runs each
+  const combos = [];
+  if (RUNS >= 10) for (const style of Object.keys(STYLES)) {
+    const ids = Object.keys(PERKS).filter((id) => PERKS[id].style === style);
+    for (let a = 0; a < ids.length; a++) for (let b = a + 1; b < ids.length; b++) combos.push([ids[a], ids[b]]);
+  }
   // the smart bot is by far the slowest, so cut its runs into chunks that can be spread out
   const queue = tasks.flatMap(({ cls, p }) => {
     const size = p === 'greedy' ? 5 : RUNS;
     const out = [];
     for (let from = 0; from < RUNS; from += size) out.push({ cls, p, from, to: Math.min(RUNS, from + size) });
     return out;
-  }).sort((a, b) => (a.p === 'greedy' ? 0 : 1) - (b.p === 'greedy' ? 0 : 1));
+  }).concat(combos.flatMap((perks) => CLASSES.map((cls) => ({ cls, p: 'greedy', perks, from: 0, to: Math.ceil(RUNS / 5) })))).sort((a, b) => (a.p === 'greedy' ? 0 : 1) - (b.p === 'greedy' ? 0 : 1));
   const parts = [];
   const jobs = Math.min(queue.length, Number(opt('--jobs', availableParallelism())));
   const worker = () => new Promise((resolve, reject) => {
@@ -313,18 +383,53 @@ function measureAll() {
   return Promise.all(Array.from({ length: jobs }, worker)).then(() => {
     const out = {};
     for (const { cls, p } of tasks) {
-      const mine = parts.filter((x) => x.cls === cls && x.p === p).sort((a, b) => a.from - b.from);
+      const mine = parts.filter((x) => !x.perks && x.cls === cls && x.p === p).sort((a, b) => a.from - b.from);
       const stats = {};
       mine.forEach((x) => Object.entries(x.stats).forEach(([k, v]) => { stats[k] = (stats[k] || 0) + v; }));
       (out[cls] ||= {})[p] = summarize(mine.flatMap((x) => x.runs), stats);
     }
-    return out;
+    const openings = combos.map((perks) => ({ perks, runs: parts.filter((x) => x.perks && x.perks.join() === perks.join()).flatMap((x) => x.runs) }));
+    return { out, runs: parts.filter((x) => !x.perks && x.p === 'greedy').flatMap((x) => x.runs), openings };
   });
+}
+
+/** Win rate per Perk and per playstyle. Owning many Perks goes with winning, so Perks are compared with each other, not with 0. */
+function perkReport(runs, openings, warn) {
+  const rate = (rs) => (rs.length ? pct(mean(rs.map((r) => (r.win ? 1 : 0)))) : null);
+  const pad = (v, n) => String(v).padEnd(n);
+  const all = rate(runs);
+  const res = {};
+  console.log(`\n  Perks (smart bot, all CEOs; ${all}% of all runs win)`);
+  console.log(`  ${pad('', 14)} ${pad('owned', 14)} ${pad('first pick', 14)}`);
+  const rows = Object.keys(PERKS).map((id) => {
+    const owned = runs.filter((r) => r.perks.includes(id));
+    const first = runs.filter((r) => r.perks[0] === id);
+    res[id] = { owned: owned.length, win: rate(owned), first: first.length, firstWin: rate(first) };
+    return [id, res[id]];
+  });
+  const avgOwned = mean(rows.filter(([, r]) => r.owned >= 8).map(([, r]) => r.win));
+  for (const [id, r] of rows.sort((a, b) => (b[1].win ?? -1) - (a[1].win ?? -1))) {
+    console.log(`  ${pad(id, 14)} ${pad(r.win === null ? '-' : `${r.win}% of ${r.owned}`, 14)} ${pad(r.firstWin === null ? '-' : `${r.firstWin}% of ${r.first}`, 14)} ${PERKS[id].style ? STYLES[PERKS[id].style].name : ''}`);
+    if (r.owned >= 20 && r.win > avgOwned + BANDS.perkLeadMax) warn(`Perk "${id}" is far above the rest: ${r.win}% wins when owned (average Perk ${Math.round(avgOwned)}%)`);
+    if (r.first >= 20 && r.firstWin > all + BANDS.perkLeadMax) warn(`Perk "${id}" is too good an opening: ${r.firstWin}% wins (all runs ${all}%)`);
+  }
+  console.log('\n  Playstyles (runs that ended with 2+ of its Perks, and runs forced to open with a pair)');
+  res.styles = {};
+  for (const [style, { name }] of Object.entries(STYLES)) {
+    const own = runs.filter((r) => r.perks.filter((id) => PERKS[id].style === style).length >= 2);
+    const pairs = openings.filter((o) => PERKS[o.perks[0]].style === style).map((o) => ({ ...o, win: rate(o.runs) }));
+    const forced = rate(pairs.flatMap((o) => o.runs));
+    res.styles[style] = { runs: own.length, win: rate(own), forced };
+    console.log(`  ${pad(name, 14)} ${pad(own.length ? `${rate(own)}% of ${own.length}` : '-', 14)} opening ${pad(`${forced}%`, 5)} ${pairs.map((o) => `${o.perks.join('+')} ${o.win}%`).join(' · ')}`);
+    if (forced < BANDS.styleWinMin) warn(`${name} almost never wins: ${forced}% when forced to open with it (want ≥${BANDS.styleWinMin}%)`);
+    for (const o of pairs) if (o.win > BANDS.styleWinMax) warn(`${o.perks.join(' + ')} wins ${o.win}% as an opening (want ≤${BANDS.styleWinMax}%)`);
+  }
+  return res;
 }
 
 async function balance() {
   console.log(`\nBALANCE (${RUNS} runs per CEO per policy; seeds are fixed so results are comparable between changes)`);
-  const out = await measureAll();
+  const { out, runs: smartRuns, openings } = await measureAll();
   const base = existsSync(BASELINE) && !flag('--save-baseline') ? JSON.parse(readFileSync(BASELINE, 'utf8')) : null;
   const delta = (cls, p, k) => {
     const b = base?.results?.[cls]?.[p]?.[k];
@@ -350,6 +455,7 @@ async function balance() {
 
   // bands
   const warn = (m) => warnings.push(m);
+  if (RUNS >= 10) out.perks = perkReport(smartRuns, openings, warn);
   const wins = CLASSES.map((c) => out[c].greedy.win);
   for (const cls of CLASSES) {
     const g = out[cls].greedy; const r = out[cls].random; const i = out[cls].idle;
@@ -401,4 +507,4 @@ async function main() {
 }
 
 if (isMainThread) await main();
-else parentPort.on('message', ({ cls, p, from, to }) => parentPort.postMessage({ cls, p, from, ...play(cls, p, from, to) }));
+else parentPort.on('message', ({ cls, p, from, to, perks }) => parentPort.postMessage({ cls, p, from, perks, ...play(cls, p, from, to, perks) }));

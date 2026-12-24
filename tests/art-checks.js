@@ -51,7 +51,7 @@ export function artChecks({ fail: report, ok, listPictures }) {
       if (emoji) fail(`${at} has an emoji outside art/: ${emoji[0]}`);
       if (/\d+px (?:solid|dashed|dotted)/.test(line)) fail(`${at} has a border size outside art/: ${line.trim()}`);
       if (/@font-face|font-family: ?['"]|font(?:-size)?:[^;]*\d+px/.test(line)) fail(`${at} sets a font outside art/: ${line.trim()}`);
-      if (/^js\/(?!main|ui|gallery)/.test(f) && /from '\.\.\/art/.test(line)) fail(`${at} imports art; only the UI may`);
+      if (/^js\/(?!main|ui|gallery|results)/.test(f) && /from '\.\.\/art/.test(line)) fail(`${at} imports art; only the UI may`);
     });
   }
 
@@ -66,7 +66,7 @@ export function artChecks({ fail: report, ok, listPictures }) {
   }
 
   // 5. every test link opens on the right screen
-  const PHASE = { staff: 'plan', seat: 'plan', employee: 'plan', curveball: 'event', moves: 'actions', results: 'report', missed: 'report', board: 'report', lastchance: 'report', perk: 'report', won: 'over', lost: 'over' };
+  const PHASE = { draft: 'draft', owned: 'actions', results_play: 'actions', staff: 'plan', seat: 'plan', employee: 'plan', curveball: 'event', moves: 'actions', results: 'report', missed: 'report', board: 'report', lastchance: 'report', perk: 'report', won: 'over', lost: 'over' };
   let links = 0;
   const open = (query) => { links++; try { return openTestLink(new URLSearchParams(query)); } catch (e) { fail(`test link ?${query} broke: ${e.message}`); return null; } };
   for (const ceo of Object.keys(CEOS)) {
@@ -75,7 +75,7 @@ export function artChecks({ fail: report, ok, listPictures }) {
       if (!v || test === 'start') continue;
       if (PHASE[test] && v.game.s.phase !== PHASE[test]) fail(`test link ?test=${test}&ceo=${ceo}&q=${q} lands on "${v.game.s.phase}"`);
       const want = ['results', 'missed', 'perk'].includes(test) ? Math.min(q, 11) : q;
-      if (test !== 'won' && v.game.s.quarter !== want) fail(`test link ?test=${test}&ceo=${ceo}&q=${q} lands on Q${v.game.s.quarter}`);
+      if (!['won', 'draft'].includes(test) && v.game.s.quarter !== want) fail(`test link ?test=${test}&ceo=${ceo}&q=${q} lands on Q${v.game.s.quarter}`);
       if (test === 'perk' && !v.game.s.perkChoices) fail(`test link ?test=perk&ceo=${ceo}&q=${q} offers no Perks`);
       if (['board', 'lastchance'].includes(test) && !v.game.s.board) fail(`test link ?test=${test}&ceo=${ceo}&q=${q} has no Board Meeting`);
     }

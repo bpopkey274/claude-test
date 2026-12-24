@@ -21,6 +21,10 @@ A run should lean toward one of these by the middle:
 | The Tiny Team | Fewer people, bigger titles. |
 | The Candle | Rest is a competitor's strategy. |
 
+Each has three Perks, marked with a `style` in `js/perks.js`. You pick one of three before Q1, always from three different playstyles. After that, Perks from a playstyle you already have are offered 1.8 times as often. The other 11 Perks belong to no playstyle.
+
+The evals print a win rate per Perk and per playstyle, and force every pair inside a playstyle as an opening. They warn if one Perk is far above the rest, a playstyle almost never wins, or a pair nearly always does. Win rates for "owned" are flattered (long runs collect more Perks), so compare Perks with each other, not with the overall rate.
+
 ## Balance targets
 
 The bands are in `BANDS` in `tests/evals.js`, and that's the only place they're written down. In words:
@@ -42,8 +46,14 @@ Judge a change with `--runs 50`. Ten runs is only good for spotting crashes. Sav
 | Departments count half above 40 points | Makes spreading people out a real choice. |
 | Strikes go to a Board Meeting before you're fired | Losing should come with one last bad idea. |
 | Codes stay, words change | Renaming ids breaks saves and seeds and helps nobody playing. |
+| You pick a Perk before Q1 | The run has a plan from the first tap, instead of from the first good quarter. |
+| Burned out is its own state | The Candle needs to tell burnout from a sabbatical. Both miss the quarter. |
+| The Axe pays for 3 firings a quarter | Hiring and firing everyone in sight earns under $1M a quarter. The evals check it. |
+| Emperor Targets are 30% higher, Patriarch 10% | They won too often on autopilot. It's in their Weaknesses, so you know before you pick. |
+| Results are a list of steps that add up to the profit | The animation, the evals and the player all see the same sum. |
 | Content and art are separate | Text, rules and pictures change at different speeds, and by different hands. |
 
 ## Known issues
 
-- The Legacy Emperor wins too often on autopilot: 18% for random tapping and 12% for doing nothing, at 50 runs.
+- Random tapping wins 14% of runs with the Emperor and the Patriarch, just inside the 15% band.
+- Scapegoat Program with Severance Package is the weakest opening pair (about 30% wins). The bot may simply be bad at it.

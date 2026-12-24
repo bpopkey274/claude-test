@@ -34,7 +34,7 @@ function itemCard(item) {
   const missing = NEEDS_PICTURE.includes(item.type) && !pictureSvg(item.key);
   return `<div class="g-item ${missing ? 'todo' : ''}">
     ${card({
-      id: item.key, name: item.name, text: textOf(item), tag: item.def.tag,
+      id: item.key, name: item.name, joke: item.def.joke, text: textOf(item), tag: item.def.tag,
       layout: item.type === 'curveball' ? 'hero' : item.type === 'move' ? 'tile' : 'row',
       body: item.type === 'curveball' ? `<div class="choices">${item.def.choices.map((c) => choiceButton({ label: c.label, desc: c.desc, data: {} })).join('')}</div>` : '',
     })}

@@ -1,7 +1,8 @@
 // One flat list of everything in the game that has a name and a picture, keyed "type:id" ("perk:fixer").
 // The art folder, the gallery and the evals all look things up here.
 import { CEOS } from './ceos.js';
-import { ACTIONS, EVENTS, PERKS, SCANDAL_EVENT } from './content.js';
+import { ACTIONS, EVENTS, SCANDAL_EVENT } from './content.js';
+import { PERKS } from './perks.js';
 import { STAFF_NEWS, TRAITS, LEGENDS, UNITS, INTEL } from './staff.js';
 import { BOARD_APPROACHES } from './board.js';
 
