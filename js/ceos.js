@@ -1,6 +1,7 @@
 // CEO classes. Each class hooks into the engine:
 //   init(g), onQuarterStart(g), onEndQuarter(g), onAfterResults(g, hit), onLaunch(g, ok), onCard(g, id)
 //   growthBonus(g) -> extra growth per quarter
+//   targetClimb: how much higher Targets get each quarter, on top of the usual rise (0.05 = 5 points)
 //   staffing: org: { slots, caps } (starting seats per unit and the most each unit can grow to),
 //             recruitOdds(g) -> { legend, rare }, unitMult(g, unit), statMult(g, stat), onHire(g, e),
 //             onStaffQuarter(g, scores), fastGrowth(g, e), noRaises, noPoaching, founderInProduct
@@ -10,7 +11,7 @@
 //   events: class-only curveballs (same shape as content.js EVENTS)
 import { fmt } from './engine.js';
 import { companyName, vertical } from './content.js';
-import { cull, isOut, removeStaff, burnOut, dismissed, UNITS } from './staff.js';
+import { cull, isOut, removeStaff, burnOut, dismissed, unitScore, UNITS } from './staff.js';
 
 const LIFESTYLE = [
   'Private jet "for recruiting"', 'Wellness retreat in Bali', 'Glass office with no doors',
@@ -43,7 +44,7 @@ export const CEOS = {
       'Due Diligence Clock: after each raise, you must raise again before a journalist sees your metrics. The clock gets shorter.',
       'Lifestyle Overhead: 4% of revenue goes to jets and glass offices. Can\'t be turned off.',
       'Hidden Whistleblower odds compound while Hype is high.',
-      'Tiny back office: Ops starts with 1 seat, Legal can never grow past 3.',
+      'Tiny back office: Legal starts with 1 seat and can never grow past 3.',
       'Hype under 30 for 2 quarters: most of your True Believers quit together. They had a group chat.',
       'Each Pivot shrinks your investor pool. After 3, the press applies a Credibility Discount.',
     ],
@@ -52,7 +53,7 @@ export const CEOS = {
       g.s.cash = 14; // starts leaner, relies on raising
     },
     growthBonus: (g) => (g.s.c.meter - 50) / 800,
-    org: { slots: { product: 2, sales: 3, ops: 1, legal: 1 }, caps: { legal: 3 } },
+    org: { slots: { product: 2, sales: 3, ops: 2, legal: 1 }, caps: { legal: 3 } },
     unitMult: (g, u) => (u === 'sales' ? 0.8 + Math.max(0, g.s.c.meter) / 150 : 1),
     onHire(g, e) {
       if (g.s.quarter <= 4 && !e.tags.includes('believer')) e.tags.push('believer');
@@ -373,17 +374,18 @@ export const CEOS = {
     meter: { label: 'Regulatory Heat' },
     pros: [
       'Post Something Unhinged: once a quarter, a shot at a huge revenue spike.',
-      'First Principles: tear down a department. Massive cost cut... or massive damage.',
+      'First Principles: tear down a department. A strong Product team makes a massive cost cut likelier than massive damage.',
       'Cult of Personality: 30% of all reputation hits are shrugged off.',
       'Chaos Immunity: reputation drifts back toward neutral every quarter.',
       'Government Contract Magnet: random government money, despite everything.',
       'Hardcore Culture: Grind counts ×1.5 for everyone, and everyone improves every quarter they survive.',
       'Factory brain: starts with 3 Product and 3 Ops seats.',
-      'Investors Adore You: Targets are 10% lower. Nobody can explain this.',
+      'All Press Is Press: Regulatory Heat boosts growth. The more trouble you\'re in, the faster you grow.',
     ],
     cons: [
       'Chronically Online: a 2am post can happen whether you like it or not.',
-      'Regulatory Heat builds every quarter. Legal fees scale with it. At 100: congressional hearing.',
+      'Priced for Mars: Targets are 30% higher. Investors have seen the rendering.',
+      'Regulatory Heat builds every quarter. Above 40, legal fees climb fast. At 100: congressional hearing.',
       'Attention Economy: a quarter without an announcement costs revenue and morale.',
       'Mass Layoff Addiction: every 6 quarters you fire a quarter of your staff. Automatically.',
       'Burnout: each staffed person has a 6% chance a quarter to collapse and miss the next quarter.',
@@ -405,8 +407,9 @@ export const CEOS = {
     init(g) {
       Object.assign(g.s.c, { meter: 35, layoffTimer: 6, moonshots: 0, postedThisQ: false });
       g.s.morale = 58;
-      g.s.targetMult = 0.9;
+      g.s.targetMult = 1.3;
     },
+    growthBonus: (g) => g.s.c.meter / 2000,
     onQuarterStart(g) {
       const c = g.s.c;
       c.postedThisQ = false;
@@ -426,7 +429,7 @@ export const CEOS = {
       const s = g.s;
       const c = s.c;
       g.meter(3);
-      g.overhead(Math.round((0.1 + c.meter * 0.015) * 100) / 100, 'Legal fees (permanent aggro)');
+      if (c.meter > 40) g.overhead(Math.round((c.meter - 40) * 3) / 100, 'Legal fees (permanent aggro)');
       if (c.moonshots) g.overhead(c.moonshots * 0.8, `Moonshots (${c.moonshots}): tunnels, rockets, etc.`);
 
       if (!s.announced) {
@@ -469,9 +472,12 @@ export const CEOS = {
       },
       {
         id: 'firstprinciples', name: 'First Principles', scene: 'An office building taken apart and laid out neatly on the lawn', phases: ['actions'], cooldown: 3,
-        desc: () => 'Dismantle a department and rebuild it. 50%: costs −22%, +2% growth. 50%: revenue −12%, −15 morale.',
+        desc: (g) => {
+          const p = Math.round(rebuildOdds(g) * 100);
+          return `Dismantle a department and rebuild it. ${p}%: costs −22%, +2% growth. ${100 - p}%: revenue −12%, −15 morale. A stronger Product team improves the odds.`;
+        },
         use(g) {
-          if (g.chance(0.5)) {
+          if (g.chance(rebuildOdds(g))) {
             g.costsPct(-0.22);
             g.growth(0.02);
             g.log('First Principles: you rebuilt billing from scratch in a weekend. It actually works better.', 'good');
@@ -548,7 +554,7 @@ export const CEOS = {
       'After 3 quarters 80% of staff become Devoted (+2 Integrity, +1 Grind).',
     ],
     cons: [
-      'Unsettling Confidence: Targets are 40% higher. Analysts feel you are holding something back.',
+      'Unsettling Confidence: Targets climb an extra 5 points every quarter. Analysts feel you are holding something back.',
       'Weirdo Ceiling: reputation can never go above 60.',
       'Vampire Optics: marketing backfires when your face is in it.',
       'Youth Potion Spending: 4% of revenue goes to blood, bunkers and cryo pods.',
@@ -584,8 +590,8 @@ export const CEOS = {
     init(g) {
       Object.assign(g.s.c, { meter: 30, share: 10, tellTimer: 4 });
       g.s.rep = 40;
-      g.s.targetMult = 1.4;
     },
+    targetClimb: 0.05,
     growthBonus: (g) => (g.s.c.share - 10) / 600,
     onEndQuarter(g) {
       const s = g.s;
@@ -675,6 +681,11 @@ function charismaAmount(g) {
   const s = g.s;
   const age = Math.max(0.3, 1 - (s.quarter - 1) * 0.07);
   return Math.round((6 + s.c.meter * 0.22) * s.c.investorPool * age * 10) / 10;
+}
+
+/** First Principles works if your Product team can actually rebuild what you tore down. */
+function rebuildOdds(g) {
+  return Math.max(0.1, Math.min(0.9, unitScore(g, 'product') / 60));
 }
 
 function unhingedPost(g, forced) {
