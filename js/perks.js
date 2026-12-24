@@ -1,4 +1,4 @@
-// Perks: permanent bonuses for the run. You pick one of three before Q1, and one more after every Target you beat.
+// Perks: permanent bonuses for the run. You pick one of three before Q1, and one more after every quarter, hit or miss.
 //   joke    the memo line, deadpan (docs/voice.md)
 //   desc    what it does, plain and exact
 //   style   which playstyle it belongs to (docs/design.md). Perks from a playstyle you already have are offered more often.

@@ -4,37 +4,37 @@
  "results": {
   "pivot": {
    "greedy": {
-    "win": 34,
-    "avgQ": 9.5,
-    "earlyDeath": 4,
-    "medScore": 30.4,
-    "hitRate": 47,
-    "medRatio": 0.41,
-    "finalGrowth": -0.011,
-    "staff": 9,
-    "seats": 15.9,
+    "win": 40,
+    "avgQ": 9.7,
+    "earlyDeath": 6,
+    "medScore": 36.8,
+    "hitRate": 51,
+    "medRatio": 0.69,
+    "finalGrowth": 0.022,
+    "staff": 7.7,
+    "seats": 16.2,
     "payroll": 2.4,
-    "board": "116/161",
+    "board": "106/149",
     "causes": {
-     "Fired": 33,
-     "won": 17
+     "won": 20,
+     "Fired": 30
     },
     "topCards": [
      [
-      "pk_stage",
+      "marketing",
       0.11
      ],
      [
       "pk_ted",
-      0.1
+      0.09
+     ],
+     [
+      "pk_stage",
+      0.09
      ],
      [
       "guidance",
-      0.08
-     ],
-     [
-      "marketing",
-      0.08
+      0.09
      ],
      [
       "partnership",
@@ -42,48 +42,49 @@
      ]
     ],
     "abilities": {
-     "hijack": 3.5,
+     "hijack": 3.7,
      "charisma": 3.7,
-     "pivot": 2.1
+     "pivot": 1.8
     },
-    "hires": 16.3,
-    "seatBuys": 8.6,
-    "fires": 7.6
+    "hires": 17.4,
+    "seatBuys": 8.9,
+    "fires": 10.1
    },
    "random": {
-    "win": 0,
-    "avgQ": 5.8,
-    "earlyDeath": 28,
-    "medScore": 2.8,
-    "hitRate": 22,
-    "medRatio": -0.12,
-    "finalGrowth": -0.007,
+    "win": 4,
+    "avgQ": 6.1,
+    "earlyDeath": 32,
+    "medScore": 4.2,
+    "hitRate": 23,
+    "medRatio": -0.17,
+    "finalGrowth": 0.025,
     "staff": 6.3,
-    "seats": 8.3,
-    "payroll": 1,
-    "board": "59/117",
+    "seats": 8.4,
+    "payroll": 1.1,
+    "board": "68/128",
     "causes": {
-     "Fired": 50
+     "Fired": 48,
+     "won": 2
     },
     "topCards": [
      [
-      "marketing",
-      0.05
-     ],
-     [
-      "crunch",
-      0.05
-     ],
-     [
       "pk_party",
-      0.05
+      0.06
      ],
      [
-      "promote",
-      0.05
+      "pk_ted",
+      0.04
      ],
      [
-      "consultants",
+      "lobby",
+      0.04
+     ],
+     [
+      "offsite",
+      0.04
+     ],
+     [
+      "review",
       0.04
      ]
     ],
@@ -94,16 +95,16 @@
    },
    "idle": {
     "win": 0,
-    "avgQ": 5.3,
-    "earlyDeath": 42,
-    "medScore": 8.5,
-    "hitRate": 39,
-    "medRatio": 0.27,
-    "finalGrowth": -0.005,
-    "staff": 4.7,
+    "avgQ": 5.5,
+    "earlyDeath": 30,
+    "medScore": 9.3,
+    "hitRate": 41,
+    "medRatio": 0.19,
+    "finalGrowth": 0.011,
+    "staff": 4.8,
     "seats": 7,
-    "payroll": 0.5,
-    "board": "0/119",
+    "payroll": 0.6,
+    "board": "0/126",
     "causes": {
      "Fired": 50
     },
@@ -116,88 +117,88 @@
   },
   "emperor": {
    "greedy": {
-    "win": 42,
-    "avgQ": 10.2,
-    "earlyDeath": 0,
-    "medScore": 69.7,
-    "hitRate": 59,
-    "medRatio": 1.13,
-    "finalGrowth": 0.072,
-    "staff": 8.7,
-    "seats": 16.8,
-    "payroll": 2.2,
-    "board": "136/155",
+    "win": 64,
+    "avgQ": 10.9,
+    "earlyDeath": 2,
+    "medScore": 124.7,
+    "hitRate": 64,
+    "medRatio": 1.47,
+    "finalGrowth": 0.116,
+    "staff": 7.6,
+    "seats": 17.8,
+    "payroll": 2.1,
+    "board": "141/152",
     "causes": {
-     "won": 21,
-     "The company did fine without you": 12,
-     "Fired": 14,
-     "Escorted from the building by security": 3
+     "won": 32,
+     "Fired": 10,
+     "The company did fine without you": 8
     },
     "topCards": [
-     [
-      "marketing",
-      0.11
-     ],
      [
       "em_keynote",
       0.09
      ],
      [
-      "partnership",
+      "marketing",
       0.09
+     ],
+     [
+      "partnership",
+      0.08
+     ],
+     [
+      "accounting",
+      0.08
      ],
      [
       "guidance",
       0.08
-     ],
-     [
-      "acquire",
-      0.07
      ]
     ],
     "abilities": {
-     "override": 1.5
+     "override": 1.7
     },
-    "hires": 16.3,
-    "seatBuys": 8.7,
-    "fires": 9.2
+    "hires": 18.9,
+    "seatBuys": 9.6,
+    "fires": 13.5
    },
    "random": {
-    "win": 14,
-    "avgQ": 7.3,
-    "earlyDeath": 18,
-    "medScore": 12,
-    "hitRate": 29,
-    "medRatio": 0.39,
-    "finalGrowth": 0.066,
-    "staff": 6.1,
-    "seats": 9.7,
-    "payroll": 1.4,
-    "board": "101/161",
+    "win": 22,
+    "avgQ": 7.9,
+    "earlyDeath": 14,
+    "medScore": 19.3,
+    "hitRate": 37,
+    "medRatio": 0.6,
+    "finalGrowth": 0.079,
+    "staff": 6.7,
+    "seats": 9.8,
+    "payroll": 1.7,
+    "board": "104/172",
     "causes": {
-     "Fired": 40,
-     "won": 7,
+     "won": 11,
+     "Fired": 34,
+     "Escorted from the building by security": 2,
      "The company did fine without you": 3
     },
     "topCards": [
      [
       "em_keynote",
-      0.06
+      0.05
+     ],
+     [
+      "em_memo",
+      0.05
      ],
      [
       "em_purge",
       0.05
      ],
      [
-      "em_memo",
+      "headhunter",
       0.04
      ],
      [
-      "launch",
-      0.04
-     ],
-     [
-      "ai",
+      "kickoff",
       0.04
      ]
     ],
@@ -207,20 +208,20 @@
     "fires": 0
    },
    "idle": {
-    "win": 6,
-    "avgQ": 5.6,
-    "earlyDeath": 46,
-    "medScore": 9,
-    "hitRate": 38,
-    "medRatio": 0.71,
-    "finalGrowth": 0.081,
+    "win": 12,
+    "avgQ": 6,
+    "earlyDeath": 36,
+    "medScore": 13.3,
+    "hitRate": 40,
+    "medRatio": 0.68,
+    "finalGrowth": 0.088,
     "staff": 5.8,
     "seats": 8,
     "payroll": 1.3,
-    "board": "0/137",
+    "board": "0/158",
     "causes": {
-     "Fired": 47,
-     "won": 3
+     "won": 6,
+     "Fired": 44
     },
     "topCards": [],
     "abilities": {},
@@ -231,89 +232,88 @@
   },
   "technoking": {
    "greedy": {
-    "win": 42,
-    "avgQ": 8.7,
-    "earlyDeath": 20,
-    "medScore": 19.6,
+    "win": 48,
+    "avgQ": 9.1,
+    "earlyDeath": 22,
+    "medScore": 33.2,
     "hitRate": 41,
-    "medRatio": 0.34,
-    "finalGrowth": 0.014,
-    "staff": 7.7,
-    "seats": 14.8,
-    "payroll": 2.6,
-    "board": "120/165",
+    "medRatio": 0.67,
+    "finalGrowth": 0.008,
+    "staff": 6.6,
+    "seats": 15.2,
+    "payroll": 2.2,
+    "board": "135/178",
     "causes": {
-     "Fired": 27,
-     "Bankrupt": 2,
-     "won": 21
+     "won": 24,
+     "Fired": 26
     },
     "topCards": [
      [
       "tk_coin",
-      0.11
+      0.1
+     ],
+     [
+      "guidance",
+      0.09
      ],
      [
       "tk_factory",
-      0.11
+      0.08
      ],
      [
       "marketing",
       0.08
      ],
      [
-      "guidance",
-      0.07
-     ],
-     [
-      "partnership",
-      0.07
+      "accounting",
+      0.08
      ]
     ],
     "abilities": {
      "post": 5.4,
-     "firstprinciples": 1.8,
-     "hardcore": 1.5
+     "firstprinciples": 2,
+     "hardcore": 1.4
     },
-    "hires": 17.6,
-    "seatBuys": 6.7,
-    "fires": 4
+    "hires": 18.9,
+    "seatBuys": 7.1,
+    "fires": 6.4
    },
    "random": {
-    "win": 4,
-    "avgQ": 5.5,
+    "win": 14,
+    "avgQ": 6,
     "earlyDeath": 48,
-    "medScore": -0.2,
-    "hitRate": 23,
-    "medRatio": -0.48,
-    "finalGrowth": 0,
-    "staff": 4.6,
-    "seats": 9.1,
-    "payroll": 1.3,
-    "board": "48/117",
+    "medScore": -0.5,
+    "hitRate": 26,
+    "medRatio": -0.56,
+    "finalGrowth": 0.031,
+    "staff": 4.7,
+    "seats": 9.5,
+    "payroll": 1.5,
+    "board": "58/114",
     "causes": {
-     "won": 2,
-     "Fired": 47,
-     "Bankrupt": 1
+     "won": 7,
+     "Fired": 41,
+     "Bankrupt": 2
     },
     "topCards": [
+     [
+      "tk_coin",
+      0.06
+     ],
+     [
+      "tk_rocket",
+      0.06
+     ],
      [
       "tk_factory",
       0.05
      ],
      [
-      "tk_rocket",
+      "hackathon",
       0.05
      ],
      [
-      "handcuffs",
-      0.04
-     ],
-     [
-      "partnership",
-      0.04
-     ],
-     [
-      "tk_coin",
+      "corners",
       0.04
      ]
     ],
@@ -324,16 +324,16 @@
    },
    "idle": {
     "win": 0,
-    "avgQ": 4.9,
-    "earlyDeath": 50,
-    "medScore": 6.3,
-    "hitRate": 32,
-    "medRatio": 0.24,
-    "finalGrowth": 0.013,
+    "avgQ": 4.7,
+    "earlyDeath": 54,
+    "medScore": 4.9,
+    "hitRate": 30,
+    "medRatio": 0.19,
+    "finalGrowth": 0.02,
     "staff": 4.4,
     "seats": 8,
     "payroll": 1.3,
-    "board": "0/110",
+    "board": "0/101",
     "causes": {
      "Fired": 50
     },
@@ -347,83 +347,82 @@
   "patriarch": {
    "greedy": {
     "win": 56,
-    "avgQ": 9.2,
-    "earlyDeath": 12,
-    "medScore": 116,
-    "hitRate": 41,
-    "medRatio": 1.23,
-    "finalGrowth": 0.08,
-    "staff": 9.8,
-    "seats": 15.9,
-    "payroll": 3.8,
-    "board": "129/163",
+    "avgQ": 9.1,
+    "earlyDeath": 20,
+    "medScore": 121,
+    "hitRate": 43,
+    "medRatio": 1.51,
+    "finalGrowth": 0.085,
+    "staff": 8.5,
+    "seats": 15.8,
+    "payroll": 3.5,
+    "board": "115/156",
     "causes": {
      "Fired": 22,
      "won": 28
     },
     "topCards": [
      [
-      "partnership",
-      0.1
-     ],
-     [
-      "accounting",
-      0.1
-     ],
-     [
       "guidance",
       0.09
      ],
      [
-      "pa_bunker",
-      0.09
+      "corners",
+      0.08
      ],
      [
-      "acquire",
-      0.07
+      "accounting",
+      0.08
+     ],
+     [
+      "pa_bunker",
+      0.08
+     ],
+     [
+      "partnership",
+      0.08
      ]
     ],
     "abilities": {
-     "shadow": 1.8,
-     "whisper": 1.1,
+     "shadow": 2.1,
+     "whisper": 1.2,
      "capture": 0.1
     },
-    "hires": 17.3,
+    "hires": 17.7,
     "seatBuys": 7.7,
-    "fires": 6.5
+    "fires": 9.3
    },
    "random": {
-    "win": 14,
-    "avgQ": 6.2,
-    "earlyDeath": 36,
-    "medScore": 0.1,
-    "hitRate": 15,
-    "medRatio": 0.12,
-    "finalGrowth": 0.069,
-    "staff": 6.4,
+    "win": 28,
+    "avgQ": 7.4,
+    "earlyDeath": 20,
+    "medScore": 4.1,
+    "hitRate": 23,
+    "medRatio": 0.05,
+    "finalGrowth": 0.076,
+    "staff": 6.5,
     "seats": 9.7,
-    "payroll": 2.1,
-    "board": "62/126",
+    "payroll": 2.2,
+    "board": "90/182",
     "causes": {
-     "Fired": 42,
-     "won": 7,
-     "Bankrupt": 1
+     "Fired": 36,
+     "won": 14
     },
     "topCards": [
      [
-      "offsite",
+      "pa_bunker",
       0.05
      ],
      [
-      "launch",
+      "pa_dinner",
       0.05
      ],
      [
       "pa_fellowship",
-      0.04
+      0.05
      ],
      [
-      "pa_dinner",
+      "marketing",
       0.04
      ],
      [
@@ -439,15 +438,15 @@
    "idle": {
     "win": 0,
     "avgQ": 5.6,
-    "earlyDeath": 22,
-    "medScore": 5.9,
-    "hitRate": 24,
-    "medRatio": 0.49,
-    "finalGrowth": 0.036,
-    "staff": 4,
+    "earlyDeath": 14,
+    "medScore": 7.7,
+    "hitRate": 26,
+    "medRatio": 0.39,
+    "finalGrowth": 0.044,
+    "staff": 3.9,
     "seats": 8,
-    "payroll": 1.2,
-    "board": "0/106",
+    "payroll": 1.3,
+    "board": "0/108",
     "causes": {
      "Fired": 50
     },
@@ -460,163 +459,163 @@
   },
   "perks": {
    "scapegoat": {
-    "owned": 122,
-    "win": 60,
+    "owned": 147,
+    "win": 61,
     "first": 53,
-    "firstWin": 49
+    "firstWin": 53
    },
    "severance": {
-    "owned": 90,
-    "win": 68,
+    "owned": 142,
+    "win": 66,
     "first": 20,
-    "firstWin": 40
+    "firstWin": 60
    },
    "openfloor": {
-    "owned": 78,
-    "win": 71,
+    "owned": 127,
+    "win": 70,
     "first": 3,
     "firstWin": 100
    },
    "skeletoncrew": {
-    "owned": 71,
-    "win": 63,
+    "owned": 128,
+    "win": 62,
     "first": 11,
-    "firstWin": 36
+    "firstWin": 64
    },
    "badpress": {
-    "owned": 47,
-    "win": 74,
+    "owned": 103,
+    "win": 68,
     "first": 0,
     "firstWin": null
    },
    "shredder": {
-    "owned": 65,
-    "win": 72,
+    "owned": 113,
+    "win": 63,
     "first": 5,
     "firstWin": 40
    },
    "hats": {
-    "owned": 104,
-    "win": 58,
+    "owned": 155,
+    "win": 59,
     "first": 33,
-    "firstWin": 48
+    "firstWin": 52
    },
    "lonewolf": {
-    "owned": 66,
-    "win": 80,
+    "owned": 138,
+    "win": 62,
     "first": 2,
     "firstWin": 50
    },
    "tenx": {
-    "owned": 114,
-    "win": 59,
+    "owned": 159,
+    "win": 60,
     "first": 45,
-    "firstWin": 40
+    "firstWin": 44
    },
    "burning": {
-    "owned": 47,
-    "win": 77,
+    "owned": 96,
+    "win": 68,
     "first": 4,
-    "firstWin": 25
+    "firstWin": 50
    },
    "hamster": {
-    "owned": 76,
-    "win": 63,
+    "owned": 129,
+    "win": 58,
     "first": 23,
-    "firstWin": 35
+    "firstWin": 52
    },
    "nappods": {
-    "owned": 38,
-    "win": 79,
+    "owned": 81,
+    "win": 68,
     "first": 1,
     "firstWin": 0
    },
    "extra_ap": {
-    "owned": 68,
-    "win": 72,
+    "owned": 116,
+    "win": 67,
     "first": 0,
     "firstWin": null
    },
    "bigger_hand": {
-    "owned": 32,
-    "win": 81,
+    "owned": 65,
+    "win": 77,
     "first": 0,
     "firstWin": null
    },
    "prfirm": {
-    "owned": 12,
-    "win": 92,
+    "owned": 16,
+    "win": 69,
     "first": 0,
     "firstWin": null
    },
    "fixer": {
-    "owned": 2,
-    "win": 50,
+    "owned": 5,
+    "win": 100,
     "first": 0,
     "firstWin": null
    },
    "mulligan": {
-    "owned": 0,
-    "win": null,
+    "owned": 2,
+    "win": 100,
     "first": 0,
     "firstWin": null
    },
    "kombucha": {
-    "owned": 15,
+    "owned": 45,
     "win": 53,
     "first": 0,
     "firstWin": null
    },
    "synergy": {
-    "owned": 60,
-    "win": 73,
+    "owned": 98,
+    "win": 72,
     "first": 0,
     "firstWin": null
    },
    "hypeman": {
-    "owned": 19,
-    "win": 53,
+    "owned": 25,
+    "win": 56,
     "first": 0,
     "firstWin": null
    },
    "loyal_cfo": {
-    "owned": 5,
-    "win": 40,
+    "owned": 12,
+    "win": 75,
     "first": 0,
     "firstWin": null
    },
    "burner": {
-    "owned": 3,
-    "win": 33,
+    "owned": 6,
+    "win": 67,
     "first": 0,
     "firstWin": null
    },
    "think_tank": {
-    "owned": 13,
-    "win": 100,
+    "owned": 27,
+    "win": 74,
     "first": 0,
     "firstWin": null
    },
    "styles": {
     "axe": {
-     "runs": 96,
+     "runs": 140,
      "win": 67,
-     "forced": 51
+     "forced": 57
     },
     "closet": {
-     "runs": 58,
-     "win": 71,
+     "runs": 116,
+     "win": 66,
      "forced": 51
     },
     "tiny": {
-     "runs": 91,
-     "win": 70,
-     "forced": 58
+     "runs": 157,
+     "win": 58,
+     "forced": 63
     },
     "candle": {
-     "runs": 49,
-     "win": 78,
-     "forced": 54
+     "runs": 104,
+     "win": 64,
+     "forced": 58
     }
    }
   }

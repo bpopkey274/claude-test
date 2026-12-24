@@ -627,7 +627,7 @@ function renderSelect() {
           : '<p class="muted">No runs yet. Score = total profit (x1.5 if you IPO).</p>'}
       </div>
       <details class="box"><summary class="step">▸ HOW TO PLAY</summary>
-        <p>Pick a Perk, then play up to ${MAX_QUARTERS} quarters. Each quarter: <b>1)</b> <b>Staff Up</b>: settle any Staff Drama, then fill your four departments (buy seats, hire, fire) using Intel about what's coming. <b>2)</b> a <b>Curveball</b> hits: pick a response, or use a CEO Power. <b>3)</b> play up to 2 <b>Moves</b>. <b>4)</b> <b>Results</b>. Beat the target to pick a Perk, which you keep for the run. Miss it and you get a strike. After a good quarter you can pitch the board to wipe a strike. On your last strike you get one final pitch to keep your job.</p>
+        <p>Pick a Perk, then play up to ${MAX_QUARTERS} quarters. Each quarter: <b>1)</b> <b>Staff Up</b>: settle any Staff Drama, then fill your four departments (buy seats, hire, fire) using Intel about what's coming. <b>2)</b> a <b>Curveball</b> hits: pick a response, or use a CEO Power. <b>3)</b> play up to 2 <b>Moves</b>. <b>4)</b> <b>Results</b>. Every quarter you finish, pick another Perk to keep for the run. Miss the target and you also get a strike. After a good quarter you can pitch the board to wipe a strike. On your last strike you get one final pitch to keep your job.</p>
         <p>Profit = revenue − cost of goods (35%) − recurring costs − one-off spending. Growth fades over time, so keep investing. Blow past a target and Wall Street raises the next one part of the way toward what you made.</p>
       </details>
     </main>`;

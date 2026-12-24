@@ -46,6 +46,7 @@ Judge a change with `--runs 50`. Ten runs is only good for spotting crashes. Sav
 | Departments count half above 40 points | Makes spreading people out a real choice. |
 | Strikes go to a Board Meeting before you're fired | Losing should come with one last bad idea. |
 | Codes stay, words change | Renaming ids breaks saves and seeds and helps nobody playing. |
+| You pick a Perk after every quarter, hit or miss | A run that starts badly still gets to build a playstyle, and doesn't fall further behind for it. |
 | You pick a Perk before Q1 | The run has a plan from the first tap, instead of from the first good quarter. |
 | Burned out is its own state | The Candle needs to tell burnout from a sabbatical. Both miss the quarter. |
 | The Axe pays for 3 firings a quarter | Hiring and firing everyone in sight earns under $1M a quarter. The evals check it. |
@@ -55,5 +56,7 @@ Judge a change with `--runs 50`. Ten runs is only good for spotting crashes. Sav
 
 ## Known issues
 
-- Random tapping wins 14% of runs with the Emperor and the Patriarch, just inside the 15% band.
-- Scapegoat Program with Severance Package is the weakest opening pair (about 30% wins). The bot may simply be bad at it.
+At 50 runs, with a Perk after every quarter:
+
+- Random tapping wins too often with the Patriarch (28%) and the Emperor (22%). The band is 15%.
+- Doing nothing wins 12% of runs with the Emperor. The band is 10%.
