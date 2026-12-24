@@ -1,0 +1,26 @@
+/* Pixel: the 8-bit arcade look the game ships with. Every colour, font and border size lives here. */
+[data-style='pixel'] {
+  color-scheme: dark;
+  /* surfaces */
+  --bg: #0b0b1a; --panel: #1a1a33; --panel-2: #26264a; --card: #33336a; --inset: #12122a; --well: #000000;
+  /* lines */
+  --outline: #000000; --frame: #44447a; --rule: #33335a; --px: 4px;
+  /* text */
+  --ink: #f4f4ff; --soft: #c9c9e8; --muted: #8888aa;
+  /* meaning */
+  --good: #4cff7a; --good-panel: #12301f; --good-deep: #3f6a3a; --on-good: #000022;
+  --bad: #ff4d6d; --on-bad: #ffffff;
+  --gold: #f5c542; --gold-panel: #3a3a1a; --gold-deep: #7a6a2a; --on-gold: #1a1000;
+  --accent: #5fd3ff;
+  --class: #c58bff; --class-panel: #2a1f44; --class-deep: #7a4ac2;
+  /* each CEO's own meter */
+  --meter-pivot: #ff4fd8; --meter-emperor: #f5c542; --meter-technoking: #ff6b3d; --meter-patriarch: #9b6bff;
+  /* atmosphere */
+  --shade: rgba(0, 0, 0, .5); --pin: rgba(0, 0, 0, .92); --glow: rgba(95, 211, 255, .15);
+  --backdrop: linear-gradient(rgba(255, 255, 255, .025) 50%, transparent 50%) 0 0 / 100% 4px, radial-gradient(#1c1c3a 1px, transparent 1px) 0 0 / 12px 12px;
+  --scanlines: repeating-linear-gradient(0deg, rgba(0, 0, 0, .18) 0 1px, transparent 1px 3px);
+  /* type */
+  --logo: 'PressStart', 'Courier New', monospace;  /* only the logo stays in hard 8-bit */
+  --pixel: 'Pixelify', 'Courier New', monospace;   /* headings, labels, numbers */
+  --body: 'Atkinson', 'Courier New', monospace;    /* everything you actually read */
+}

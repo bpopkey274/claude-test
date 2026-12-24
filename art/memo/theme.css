@@ -1,0 +1,16 @@
+/* Memo: a printed office memo. A sample second style, for comparing in the gallery. The game doesn't ship with it. */
+[data-style='memo'] {
+  color-scheme: light;
+  --bg: #efe9da; --panel: #fffdf6; --panel-2: #e6dfcc; --card: #fffdf6; --inset: #f7f2e4; --well: #f1ebda;
+  --outline: #2b2a27; --frame: #2b2a27; --rule: #cfc6ae; --px: 1px;
+  --ink: #23221f; --soft: #45433d; --muted: #68645a;
+  --good: #1c6b3a; --good-panel: #e0eedd; --good-deep: #1c6b3a; --on-good: #ffffff;
+  --bad: #b3261e; --on-bad: #ffffff;
+  --gold: #8a5a00; --gold-panel: #d8c48e; --gold-deep: #b99a4a; --on-gold: #ffffff;
+  --accent: #1f4e8c;
+  --class: #6a3596; --class-panel: #efe6f5; --class-deep: #6a3596;
+  --meter-pivot: #b0268f; --meter-emperor: #8a5a00; --meter-technoking: #b8431a; --meter-patriarch: #5a3aa8;
+  --shade: rgba(43, 42, 39, .28); --pin: rgba(255, 253, 246, .95); --glow: transparent;
+  --backdrop: linear-gradient(transparent, transparent); --scanlines: none;
+  --logo: Georgia, 'Times New Roman', serif; --pixel: Georgia, 'Times New Roman', serif; --body: 'Atkinson', 'Courier New', monospace;
+}

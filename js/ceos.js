@@ -6,7 +6,7 @@
 //             onStaffQuarter(g, scores), fastGrowth(g, e), noRaises, noPoaching, founderInProduct
 //   flags: spendMult, launchBonus, repCap, vampire, contrarian, noMissPanic, maxStrikes, immuneTags, shrugOffChance
 //   meter: { label, color, hidden? } shown in the sidebar, stored in g.s.c.meter
-//   abilities: [{ id, name, emoji, phases: ['event'|'actions'], cooldown, desc(g), canUse(g) -> true|string, use(g) }]
+//   abilities: [{ id, name, scene, phases: ['event'|'actions'], cooldown, desc(g), canUse(g) -> true|string, use(g) }]
 //   events: class-only curveballs (same shape as content.js EVENTS)
 import { fmt } from './engine.js';
 import { companyName, vertical } from './content.js';
@@ -26,12 +26,12 @@ export const CEOS = {
   pivot: {
     id: 'pivot',
     name: 'The Pivot King',
-    emoji: '💊',
+    scene: 'A long-haired founder in a black t-shirt with a headset microphone',
     inspired: 'The serial-founder archetype',
     quote: '"We\'re not a real estate company. We\'re an energy company. We\'re not an energy company. We\'re a consciousness platform."',
     summary: 'Explosive early game powered by Hype. Every advantage comes with an invoice that arrives later.',
     difficulty: 'Fast start · brutal late game',
-    meter: { label: 'Hype', color: '#ff4fd8' },
+    meter: { label: 'Hype' },
     pros: [
       'Hype boosts growth. Charisma Raise prints cash based on Hype, not revenue.',
       'Pivot! wipes this quarter\'s morale and rep losses and resets Hype to 60.',
@@ -61,7 +61,7 @@ export const CEOS = {
     onLaunch(g, ok) {
       if (!ok) {
         g.s.c.flopped = true;
-        g.log('💊 Flop detected. This is the perfect moment to Pivot!', 'class');
+        g.log('Flop detected. This is the perfect moment to Pivot!', 'class');
       } else g.meter(10);
     },
     onCard(g, id) {
@@ -80,9 +80,9 @@ export const CEOS = {
           g.rep(-22);
           g.meter(-30);
           g.revPct(-0.1);
-          g.log('📰 THE DUE DILIGENCE CLOCK RAN OUT. A journalist got your internal metrics. The headline uses the word "mirage."', 'bad');
+          g.log('THE DUE DILIGENCE CLOCK RAN OUT. A journalist got your internal metrics. The headline uses the word "mirage."', 'bad');
         } else if (c.ddClock === 1) {
-          g.log('⏳ Your investors\' associates are asking for "the real numbers." Raise again soon.', 'class');
+          g.log('Your investors\' associates are asking for "the real numbers." Raise again soon.', 'class');
         }
       }
 
@@ -95,7 +95,7 @@ export const CEOS = {
         g.revPct(-0.12);
         g.morale(-20);
         c.whistle = 2;
-        g.log('🎺 A WHISTLEBLOWER goes public. Internal Slack screenshots are trending. You never saw the odds; they were not small.', 'bad');
+        g.log('A WHISTLEBLOWER goes public. Internal Slack screenshots are trending. You never saw the odds; they were not small.', 'bad');
       }
 
       // Late-stage talent magnet
@@ -105,10 +105,10 @@ export const CEOS = {
           c.lowHype = 0;
           const gone = cull(g, 0.7, { filter: (e) => e.tags.includes('believer') });
           g.morale(-20);
-          if (gone.length) g.log(`🧳 Your True Believers leave together: ${gone.map((e) => e.name).join(', ')}. They had a group chat.`, 'bad');
-          else g.log('🧳 The group chat is silent. There is nobody left to leave.', 'class');
+          if (gone.length) g.log(`Your True Believers leave together: ${gone.map((e) => e.name).join(', ')}. They had a group chat.`, 'bad');
+          else g.log('The group chat is silent. There is nobody left to leave.', 'class');
         } else {
-          g.log('👀 Your early hires have noticed the Hype is gone. They are talking to each other.', 'class');
+          g.log('Your early hires have noticed the Hype is gone. They are talking to each other.', 'class');
         }
       } else c.lowHype = 0;
 
@@ -117,7 +117,7 @@ export const CEOS = {
     },
     abilities: [
       {
-        id: 'pivot', name: 'Pivot!', emoji: '🔄', phases: ['actions'], cooldown: 1,
+        id: 'pivot', name: 'Pivot!', scene: 'A CEO spinning on one heel, papers flying off in a circle', phases: ['actions'], cooldown: 1,
         desc: (g) => {
           const c = g.s.c;
           const disc = c.pivots >= 3;
@@ -137,15 +137,15 @@ export const CEOS = {
           if (c.pivots > 3) {
             c.meter = Math.max(c.meter, 40);
             g.rep(-8);
-            g.log(`🔄 PIVOT #${c.pivots}: ${old} is now ${s.company}, "a ${vertical(g)} company." Investors apply a Credibility Discount.`, 'class');
+            g.log(`PIVOT #${c.pivots}: ${old} is now ${s.company}, "a ${vertical(g)} company." Investors apply a Credibility Discount.`, 'class');
           } else {
             c.meter = Math.max(c.meter, 60);
-            g.log(`🔄 PIVOT #${c.pivots}: ${old} is now ${s.company}, "a ${vertical(g)} company." The failure never happened.`, 'class');
+            g.log(`PIVOT #${c.pivots}: ${old} is now ${s.company}, "a ${vertical(g)} company." The failure never happened.`, 'class');
           }
         },
       },
       {
-        id: 'charisma', name: 'Charisma Raise', emoji: '✨', phases: ['actions'], cooldown: 2,
+        id: 'charisma', name: 'Charisma Raise', scene: 'A CEO glowing slightly in front of hypnotized investors', phases: ['actions'], cooldown: 2,
         desc: (g) => `Skip the financials slide. ${Math.round(charismaOdds(g) * 100)}% chance to raise ~${fmt(charismaAmount(g))} (cash, scales with Hype, shrinks as the company ages and with each pivot). Resets the Due Diligence Clock${g.s.c.ddClock ? ` (currently ${g.s.c.ddClock} quarter${g.s.c.ddClock > 1 ? 's' : ''} left)` : ''}.`,
         use(g) {
           const c = g.s.c;
@@ -155,28 +155,28 @@ export const CEOS = {
             g.meter(10);
             c.ddClock = Math.max(1, 4 - Math.floor(g.s.quarter / 4));
             c.whistle *= 1.2;
-            g.log(`✨ You replaced the financials slide with a sunrise photo and raised ${fmt(amt)}. Due Diligence Clock: ${c.ddClock} quarter${c.ddClock > 1 ? 's' : ''}.`, 'class');
+            g.log(`You replaced the financials slide with a sunrise photo and raised ${fmt(amt)}. Due Diligence Clock: ${c.ddClock} quarter${c.ddClock > 1 ? 's' : ''}.`, 'class');
           } else {
             g.meter(-15);
-            g.log('✨ An associate asks "but what is the revenue?" The room goes cold. No round. −15 Hype.', 'bad');
+            g.log('An associate asks "but what is the revenue?" The room goes cold. No round. −15 Hype.', 'bad');
           }
         },
       },
       {
-        id: 'hijack', name: 'Press Cycle Hijack', emoji: '📡', phases: ['event'], cooldown: 1,
+        id: 'hijack', name: 'Press Cycle Hijack', scene: 'A CEO in a balaclava at the wheel of a news van', phases: ['event'], cooldown: 1,
         desc: (g) => `Flood the zone with an "industry-changing" announcement and bury this curveball. +10 Hype. Credibility left: ${g.s.c.credibility}.`,
         canUse: (g) => g.s.c.credibility > 0 || 'The press stopped showing up.',
         use(g) {
           g.s.c.credibility -= 1;
           g.meter(10);
           g.s.announced = true;
-          g.dismissEvent(`📡 You announce a "partnership with the Moon." Nobody notices the curveball. (Credibility ${g.s.c.credibility} left)`);
+          g.dismissEvent(`You announce a "partnership with the Moon." Nobody notices the curveball. (Credibility ${g.s.c.credibility} left)`);
         },
       },
     ],
     events: [
       {
-        id: 'pk_demo', emoji: '🎭', title: 'Investor Wants a Live Demo',
+        id: 'pk_demo', scene: 'An investor reaching to press a button that is clearly painted on', title: 'Investor Wants a Live Demo',
         text: 'A big fund wants to see the product actually work. On stage. Tomorrow.',
         choices: [
           { label: 'Fake it', desc: '+15 Hype. The whistleblower odds jump.', effect: (g) => { g.meter(15); g.s.c.whistle *= 1.8; } },
@@ -184,7 +184,7 @@ export const CEOS = {
         ],
       },
       {
-        id: 'pk_mag', emoji: '📸', title: 'Magazine Cover Offer',
+        id: 'pk_mag', scene: 'A CEO posing for a magazine cover next to a small fire', title: 'Magazine Cover Offer',
         text: '"The Next Steve Jobs?" They want you in a black turtleneck.',
         choices: [
           { label: 'Do the cover', desc: '+20 Hype, +4% whistleblower odds.', effect: (g) => { g.meter(20); g.s.c.whistle += 4; } },
@@ -198,12 +198,12 @@ export const CEOS = {
   emperor: {
     id: 'emperor',
     name: 'The Legacy Emperor',
-    emoji: '🏛️',
+    scene: 'A grey-haired founder in a crown, round glasses and a purple robe',
     inspired: 'The founder who never left',
     quote: '"I built this company. I am this company. Anyone who disagrees is free to work somewhere that doesn\'t exist yet."',
     summary: 'Slow start, compounding Brand Loyalty, and the Founder Override button. Every use costs trust you cannot see.',
     difficulty: 'Slow start · compounds · one bad habit away from security escorting you out',
-    meter: { label: 'Brand Loyalty', color: '#f5c542' },
+    meter: { label: 'Brand Loyalty' },
     pros: [
       'Founder Override: dismiss any curveball, or make your next risky card succeed.',
       'Vision Coherence: Brand Loyalty climbs every quarter and adds growth. Launches succeed more often.',
@@ -239,14 +239,14 @@ export const CEOS = {
       const c = g.s.c;
       if (c.ousted > 0) {
         g.s.lockedOut = true;
-        g.log(`🚪 You are not CEO this quarter. The board "is exploring options." (${c.ousted} quarter${c.ousted > 1 ? 's' : ''} left in exile)`, 'bad');
+        g.log(`You are not CEO this quarter. The board "is exploring options." (${c.ousted} quarter${c.ousted > 1 ? 's' : ''} left in exile)`, 'bad');
       }
     },
     onLaunch(g, ok) {
       if (ok) g.meter(8);
       else {
         g.s.c.zombies.push(2);
-        g.log('🧟 Iconoclast Tariff: you refuse to cancel the flop. It becomes a zombie project draining $1.5M/quarter for 2 quarters.', 'class');
+        g.log('Iconoclast Tariff: you refuse to cancel the flop. It becomes a zombie project draining $1.5M/quarter for 2 quarters.', 'class');
       }
     },
     onEndQuarter(g) {
@@ -263,7 +263,7 @@ export const CEOS = {
         g.revPct(-chaos);
         g.morale(-12);
         g.meter(-10);
-        g.log(`🌀 Succession Void: nobody knows how to approve anything. Revenue −${Math.round(chaos * 100)}%.`, 'bad');
+        g.log(`Succession Void: nobody knows how to approve anything. Revenue −${Math.round(chaos * 100)}%.`, 'bad');
         return;
       }
 
@@ -271,17 +271,17 @@ export const CEOS = {
       // Board accumulation
       if (c.trust <= 6 && g.chance(0.25 + (6 - c.trust) * 0.08)) {
         c.hostile += 1;
-        g.log('🪑 A new board member joins. You didn\'t pick them. They smile a lot.', 'class');
+        g.log('A new board member joins. You didn\'t pick them. They smile a lot.', 'class');
       }
       // Trust tells (you never see the number)
       if (c.trust <= 0 || c.hostile >= 5) {
         oust(g);
       } else if (c.trust <= 2) {
-        g.log('🕯️ The board met last night. You found out from the catering invoice.', 'class');
+        g.log('The board met last night. You found out from the catering invoice.', 'class');
       } else if (c.trust <= 4) {
-        g.log('📋 A consultant has been hired. No one told you. They are interviewing your direct reports.', 'class');
+        g.log('A consultant has been hired. No one told you. They are interviewing your direct reports.', 'class');
       } else if (c.trust <= 6) {
-        g.log('📧 Executives have started replying to your emails with "Per my last email."', 'class');
+        g.log('Executives have started replying to your emails with "Per my last email."', 'class');
       }
     },
     onAfterResults(g, hit) {
@@ -299,7 +299,7 @@ export const CEOS = {
             g.rep(20);
             g.revPct(0.12);
             g.meter(25);
-            g.log('👑 THE RETURN ARC: the company floundered without you. The board begs you to come back. Hero\'s welcome, stock pops, a documentary crew follows you in.', 'good');
+            g.log('THE RETURN ARC: the company floundered without you. The board begs you to come back. Hero\'s welcome, stock pops, a documentary crew follows you in.', 'good');
           } else if (c.returned) {
             g.gameOver(false, 'Escorted from the building by security. There is no second Return Arc. Your assistant quietly updates the org chart.');
           } else {
@@ -310,7 +310,7 @@ export const CEOS = {
     },
     abilities: [
       {
-        id: 'override', name: 'Founder Override', emoji: '☝️', phases: ['event', 'actions'], cooldown: 1,
+        id: 'override', name: 'Founder Override', scene: 'One raised finger silencing a full boardroom', phases: ['event', 'actions'], cooldown: 1,
         desc: (g) => g.s.phase === 'event'
           ? 'Overrule this curveball entirely. It simply doesn\'t happen. Costs hidden Institutional Trust.'
           : `${g.s.c.overrideArmed ? 'ARMED: your next risky card is guaranteed to succeed.' : 'Arm it: your next risky card (Launch, AI) is guaranteed to succeed.'} Costs hidden Institutional Trust.`,
@@ -321,19 +321,19 @@ export const CEOS = {
           c.overrides += 1;
           if (g.chance(0.25)) {
             c.hostile += 1;
-            g.log('🪑 The board noted the Override in the minutes. A new independent director is appointed.', 'class');
+            g.log('The board noted the Override in the minutes. A new independent director is appointed.', 'class');
           }
-          if (g.s.phase === 'event') g.dismissEvent('☝️ FOUNDER OVERRIDE. "We are not doing this." It doesn\'t happen.');
+          if (g.s.phase === 'event') g.dismissEvent('FOUNDER OVERRIDE. "We are not doing this." It doesn\'t happen.');
           else {
             c.overrideArmed = true;
-            g.log('☝️ Founder Override armed. The next thing you try will work, because you said so.', 'class');
+            g.log('Founder Override armed. The next thing you try will work, because you said so.', 'class');
           }
         },
       },
     ],
     events: [
       {
-        id: 'em_vp', emoji: '🙋', title: 'A VP Asks for Autonomy',
+        id: 'em_vp', scene: 'A vice president in a cage, politely asking for the key', title: 'A VP Asks for Autonomy',
         text: 'Your most promising VP wants to own their roadmap without your sign-off.',
         choices: [
           { label: 'Grant it', desc: '+2% growth, −8 Brand Loyalty (the vision gets diluted).', effect: (g) => { g.growth(0.02); g.meter(-8); } },
@@ -341,19 +341,19 @@ export const CEOS = {
         ],
       },
       {
-        id: 'em_pet', emoji: '🐉', title: 'Your Pet Project Is Failing',
+        id: 'em_pet', scene: 'An executive walking a sickly dragon on a leash', title: 'Your Pet Project Is Failing',
         text: 'The product you personally designed in 2003 is losing money. Everyone knows. Nobody says it.',
         choices: [
-          { label: 'Double down', desc: 'Spend $2M. 30%: +4% growth. 70%: you were wrong.', cost: 2, effect: (g) => { g.spend(2, 'Pet project'); if (g.consumeOverride() || g.chance(0.3)) { g.growth(0.04); g.log('🐉 It works. You were right. You will mention this forever.', 'good'); } else g.log('🐉 It was a bad idea in 2003 too.', 'bad'); } },
+          { label: 'Double down', desc: 'Spend $2M. 30%: +4% growth. 70%: you were wrong.', cost: 2, effect: (g) => { g.spend(2, 'Pet project'); if (g.consumeOverride() || g.chance(0.3)) { g.growth(0.04); g.log('It works. You were right. You will mention this forever.', 'good'); } else g.log('It was a bad idea in 2003 too.', 'bad'); } },
           { label: 'Kill it', desc: '−10 Brand Loyalty, but +1 Institutional Trust.', effect: (g) => { g.meter(-10); g.s.c.trust = Math.min(10, g.s.c.trust + 1); } },
         ],
       },
       {
-        id: 'em_board', emoji: '🗳️', title: 'Board Election',
+        id: 'em_board', scene: 'Board members in bow ties choosing between two photos of the same man', title: 'Board Election',
         text: 'Two board seats are up. The governance committee has "suggestions."',
         choices: [
           { label: 'Personally campaign', desc: 'Spend $1.5M. Remove a hostile director.', cost: 1.5, effect: (g) => { g.spend(1.5, 'Proxy fight'); g.s.c.hostile = Math.max(0, g.s.c.hostile - 1); } },
-          { label: 'Treat it as furniture', desc: '50%: another hostile director joins.', effect: (g) => { if (g.chance(0.5)) { g.s.c.hostile += 1; g.log('🗳️ Another hostile director is elected. You weren\'t paying attention.', 'bad'); } } },
+          { label: 'Treat it as furniture', desc: '50%: another hostile director joins.', effect: (g) => { if (g.chance(0.5)) { g.s.c.hostile += 1; g.log('Another hostile director is elected. You weren\'t paying attention.', 'bad'); } } },
         ],
       },
     ],
@@ -363,12 +363,12 @@ export const CEOS = {
   technoking: {
     id: 'technoking',
     name: 'The Technoking',
-    emoji: '🚀',
+    scene: 'A dark-haired CEO in a black jacket with a rocket on the shirt',
     inspired: 'The erratic, chaos-driven CEO archetype',
     quote: '"I\'m not just running a company. I\'m saving humanity. Also, I just fired 40% of your department via tweet."',
     summary: 'High variance everything. Huge swings, a permanent target on your back, and a phone you shouldn\'t have at 2am.',
     difficulty: 'Chaos · coin flips · most fun to watch fail',
-    meter: { label: 'Regulatory Heat', color: '#ff6b3d' },
+    meter: { label: 'Regulatory Heat' },
     pros: [
       'Post Something Unhinged: once a quarter, a shot at a huge revenue spike.',
       'First Principles: tear down a department. Massive cost cut... or massive damage.',
@@ -396,7 +396,7 @@ export const CEOS = {
       g.s.staff.forEach((e) => {
         if (e.unit && !isOut(g, e) && g.chance(0.06)) {
           e.outUntil = g.s.quarter + 1;
-          g.log(`🫠 ${e.name} collapsed after a 120-hour week. Out next quarter.`, 'bad');
+          g.log(`${e.name} collapsed after a 120-hour week. Out next quarter.`, 'bad');
         }
       });
     },
@@ -409,14 +409,14 @@ export const CEOS = {
       c.postedThisQ = false;
       const p = g.has('burner') ? 0.1 : 0.2;
       if (g.chance(p)) {
-        g.log('🌙 2:14am. You are awake. You have your phone.', 'class');
+        g.log('2:14am. You are awake. You have your phone.', 'class');
         unhingedPost(g, true);
       }
     },
     onLaunch(g, ok) {
       if (!ok) {
         g.s.c.moonshots += 1;
-        g.log('🛸 Messiah Complex: the failed product is now a "moonshot." You will fund it forever (+$0.8M/quarter).', 'class');
+        g.log('Messiah Complex: the failed product is now a "moonshot." You will fund it forever (+$0.8M/quarter).', 'class');
       }
     },
     onEndQuarter(g) {
@@ -429,11 +429,11 @@ export const CEOS = {
       if (!s.announced) {
         g.revPct(-0.02);
         g.morale(-5);
-        g.log('📉 Attention Economy: a whole quarter with no announcement. Stock dips, LinkedIn profiles get updated.', 'bad');
+        g.log('Attention Economy: a whole quarter with no announcement. Stock dips, LinkedIn profiles get updated.', 'bad');
       }
       if (s.rep < 50) {
         s.rep = Math.min(50, s.rep + 8);
-        g.log('♻️ Chaos Immunity: everything resets by Thursday. Reputation drifts back up.', 'class');
+        g.log('Chaos Immunity: everything resets by Thursday. Reputation drifts back up.', 'class');
       }
       if (g.chance(0.4)) g.tempRev(Math.round(s.revenue * 0.2 * 10) / 10, 'Government contract (the irony)');
 
@@ -445,59 +445,59 @@ export const CEOS = {
         g.morale(-25);
         g.overhead(2, 'Layoff lawsuits');
         g.meter(10);
-        g.log(`🪓 MASS LAYOFF ADDICTION: you fire a quarter of staff "for efficiency" (${gone.map((e) => e.name).join(', ')}). Morale obliterated, lawyers thrilled.`, 'bad');
+        g.log(`MASS LAYOFF ADDICTION: you fire a quarter of staff "for efficiency" (${gone.map((e) => e.name).join(', ')}). Morale obliterated, lawyers thrilled.`, 'bad');
       } else if (c.layoffTimer === 1) {
-        g.log('🪓 You\'ve started using the word "hardcore" in meetings again. Layoffs are coming.', 'class');
+        g.log('You\'ve started using the word "hardcore" in meetings again. Layoffs are coming.', 'class');
       }
 
       if (c.meter >= 100) {
         g.overhead(5, 'Congressional hearing settlement');
         g.rep(-20);
         c.meter = 50;
-        g.log('🏛️ REGULATORY HEAT MAXED: congressional hearing. You wear a T-shirt. It goes poorly. $5M settlement.', 'bad');
+        g.log('REGULATORY HEAT MAXED: congressional hearing. You wear a T-shirt. It goes poorly. $5M settlement.', 'bad');
       }
     },
     abilities: [
       {
-        id: 'post', name: 'Post Something Unhinged', emoji: '📱', phases: ['actions'], cooldown: 1,
+        id: 'post', name: 'Post Something Unhinged', scene: 'A phone glowing in a dark bedroom at 2am', phases: ['actions'], cooldown: 1,
         desc: () => '50%: goes viral (+20% revenue this quarter). 30%: nobody cares. 20%: disaster (+15 Heat, −15 rep). Counts as an announcement.',
         canUse: (g) => !g.s.c.postedThisQ || 'You already posted this quarter (somehow)',
         use: (g) => unhingedPost(g, false),
       },
       {
-        id: 'firstprinciples', name: 'First Principles', emoji: '🧨', phases: ['actions'], cooldown: 3,
+        id: 'firstprinciples', name: 'First Principles', scene: 'A CEO dismantling an office chair to its atoms', phases: ['actions'], cooldown: 3,
         desc: () => 'Dismantle a department and rebuild it. 50%: costs −22%, +2% growth. 50%: revenue −12%, −15 morale.',
         use(g) {
           if (g.chance(0.5)) {
             g.costsPct(-0.22);
             g.growth(0.02);
-            g.log('🧨 First Principles: you rebuilt billing from scratch in a weekend. It actually works better.', 'good');
+            g.log('First Principles: you rebuilt billing from scratch in a weekend. It actually works better.', 'good');
           } else {
             g.revPct(-0.12);
             g.morale(-15);
-            g.log('🧨 First Principles: turns out that department was the one making money.', 'bad');
+            g.log('First Principles: turns out that department was the one making money.', 'bad');
           }
         },
       },
       {
-        id: 'hardcore', name: '"Hardcore" Edict', emoji: '💀', phases: ['actions'], cooldown: 4,
+        id: 'hardcore', name: '"Hardcore" Edict', scene: 'A motivational poster of a skull with good posture', phases: ['actions'], cooldown: 4,
         desc: () => 'Everyone signs a loyalty pledge or is fired. 50%: everyone gets +2 Grind, costs −10%. 50%: your best people quit, −30 morale.',
         use(g) {
           if (g.chance(0.5)) {
             g.s.staff.forEach((e) => { e.stats.gri = Math.min(10, e.stats.gri + 2); });
             g.costsPct(-0.1);
-            g.log('💀 The pledge works. The survivors ship like maniacs. +2 Grind for everyone.', 'good');
+            g.log('The pledge works. The survivors ship like maniacs. +2 Grind for everyone.', 'good');
           } else {
             const gone = cull(g, 0.25, { best: true });
             g.morale(-30);
-            g.log(`💀 The pledge backfires. Your best people leave: ${gone.map((e) => e.name).join(', ')}.`, 'bad');
+            g.log(`The pledge backfires. Your best people leave: ${gone.map((e) => e.name).join(', ')}.`, 'bad');
           }
         },
       },
     ],
     events: [
       {
-        id: 'tk_grudge', emoji: '😤', title: 'Grudge Mode: A Journalist Criticizes You',
+        id: 'tk_grudge', scene: 'A CEO throwing darts at a newspaper', title: 'Grudge Mode: A Journalist Criticizes You',
         text: 'A columnist calls you "a toddler with a rocket." You are REQUIRED to respond. There is no "ignore" option.',
         choices: [
           { label: 'Reply with a meme', desc: '−8 rep, +5 Heat.', effect: (g) => { g.rep(-8); g.meter(5); } },
@@ -506,7 +506,7 @@ export const CEOS = {
         ],
       },
       {
-        id: 'tk_buy', emoji: '🛒', title: 'Acquisition Frenzy: It\'s After Midnight',
+        id: 'tk_buy', scene: 'A CEO in pyjamas with a shopping basket full of companies', title: 'Acquisition Frenzy: It\'s After Midnight',
         text: 'You could buy a social network right now. No board approval needed after midnight.',
         choices: [
           { label: 'Buy it', desc: 'Pay $12M cash. Revenue +10%, recurring costs +12%, +15 Heat.', cond: (g) => g.s.cash >= 12, effect: (g) => { g.cash(-12); g.revPct(0.1); g.costsPct(0.12); g.meter(15); g.s.announced = true; } },
@@ -514,7 +514,7 @@ export const CEOS = {
         ],
       },
       {
-        id: 'tk_bio', emoji: '📕', title: 'Unauthorized Biography Drops',
+        id: 'tk_bio', scene: 'A hardback book with the CEO\'s eyes blacked out on the cover', title: 'Unauthorized Biography Drops',
         text: 'It has a chapter called "The Thanksgiving Incident."',
         choices: [
           { label: 'Lean into it', desc: '+8% revenue this quarter, −10 rep.', effect: (g) => { g.tempRevPct(0.08, 'Biography buzz'); g.rep(-10); g.s.announced = true; } },
@@ -528,12 +528,12 @@ export const CEOS = {
   patriarch: {
     id: 'patriarch',
     name: 'The Contrarian Patriarch',
-    emoji: '🧛',
+    scene: 'A pale, red-eyed man in a high collar and red tie',
     inspired: 'The secretive, ideologically-driven founder archetype',
     quote: '"Competition is for losers. Democracy is a distraction. Also, I funded your competitor\'s senator. Sleep tight."',
     summary: 'The long game. Passive market share, a shadow network of favors, and a public that will never, ever like you.',
     difficulty: 'Slow burn · forgiving · creepy',
-    meter: { label: 'Influence', color: '#9b6bff' },
+    meter: { label: 'Influence' },
     pros: [
       'Monopoly Purist: market share grows on its own and keeps adding growth.',
       'Shadow Network: spend Influence to make a curveball disappear.',
@@ -569,11 +569,11 @@ export const CEOS = {
           e.tags.push('devoted');
           e.stats.int = Math.min(10, e.stats.int + 2);
           e.stats.gri = Math.min(10, e.stats.gri + 1);
-          g.log(`🕯️ ${e.name} has become Devoted. They now quote you in casual conversation. +2 INT, +1 GRI.`, 'class');
+          g.log(`${e.name} has become Devoted. They now quote you in casual conversation. +2 INT, +1 GRI.`, 'class');
         } else {
           removeStaff(g, e);
           g.rep(-4);
-          g.log(`😨 ${e.name} attended one too many dinners and is Disturbed. They leave and start a Substack about it.`, 'bad');
+          g.log(`${e.name} attended one too many dinners and is Disturbed. They leave and start a Substack about it.`, 'bad');
         }
       });
     },
@@ -593,12 +593,12 @@ export const CEOS = {
       const before = s.morale;
       s.morale = Math.max(0, Math.min(100, s.morale + (s.morale >= 50 ? 6 : -6)));
       if (Math.abs(s.morale - before) > 0 && (s.morale >= 85 || s.morale <= 20)) {
-        g.log(s.morale >= 50 ? '🕯️ Cult Founder Energy: your staff are... devoted. Unsettlingly so.' : '🕯️ Cult Founder Energy: the few who leave write VERY alarming Glassdoor reviews.', 'class');
+        g.log(s.morale >= 50 ? 'Cult Founder Energy: your staff are... devoted. Unsettlingly so.' : 'Cult Founder Energy: the few who leave write VERY alarming Glassdoor reviews.', 'class');
       }
 
       if (g.chance(0.15)) {
         g.overhead(2, 'Libertarian Blind Spot');
-        g.log('📜 Libertarian Blind Spot: you turn down a $2M tax credit because "taxation is theft." Your CFO lies down on the floor.', 'bad');
+        g.log('Libertarian Blind Spot: you turn down a $2M tax credit because "taxation is theft." Your CFO lies down on the floor.', 'bad');
       }
 
       c.tellTimer -= 1;
@@ -606,53 +606,53 @@ export const CEOS = {
         c.tellTimer = 4;
         g.rep(-15);
         g.meter(-10);
-        g.log('🎙️ THE TELL: in a podcast you casually explain why democracy is "a legacy system." Clips everywhere.', 'bad');
+        g.log('THE TELL: in a podcast you casually explain why democracy is "a legacy system." Clips everywhere.', 'bad');
       }
     },
     abilities: [
       {
-        id: 'shadow', name: 'Shadow Network', emoji: '🕸️', phases: ['event'], cooldown: 1,
+        id: 'shadow', name: 'Shadow Network', scene: 'A man shaking hands with several shadows', phases: ['event'], cooldown: 1,
         desc: () => 'Call in a favor. This curveball quietly goes away. Costs 25 Influence.',
         canUse: (g) => g.s.c.meter >= 25 || 'Need 25 Influence',
         use(g) {
           g.meter(-25);
-          g.dismissEvent('🕸️ A senator, a podcast host and a judge each receive a fruit basket. The problem goes away.');
+          g.dismissEvent('A senator, a podcast host and a judge each receive a fruit basket. The problem goes away.');
         },
       },
       {
-        id: 'whisper', name: 'Board Whisperer', emoji: '🗝️', phases: ['actions'], cooldown: 2,
+        id: 'whisper', name: 'Board Whisperer', scene: 'A CEO whispering into a brass keyhole in a boardroom door', phases: ['actions'], cooldown: 2,
         desc: () => 'Install an ally on a rival\'s board and remove their CEO. Revenue +6%, +4 market share. Costs 45 Influence.',
         canUse: (g) => g.s.c.meter >= 45 || 'Need 45 Influence',
         use(g) {
           g.meter(-45);
           g.revPct(0.06);
           g.s.c.share = Math.min(30, g.s.c.share + 4);
-          g.log('🗝️ Your rival\'s CEO "steps down to spend more time with family." Their customers drift to you.', 'class');
+          g.log('Your rival\'s CEO "steps down to spend more time with family." Their customers drift to you.', 'class');
         },
       },
       {
-        id: 'capture', name: 'Ideological Capture', emoji: '📚', phases: ['actions'], cooldown: 2,
+        id: 'capture', name: 'Ideological Capture', scene: 'A bookshelf with a cage door', phases: ['actions'], cooldown: 2,
         desc: (g) => `Spend ${fmt(g.costOf(2))} funding think tanks. +0.4% growth forever, +10 Influence. Slow, but permanent. Every other quarter.`,
         canUse: (g) => g.canAfford(2) || 'Not enough cash',
         use(g) {
           g.spend(2, 'Think tank funding');
           g.growth(0.004);
           g.meter(10);
-          g.log('📚 A new academic chair is endowed in your name. The Overton window shifts a little.', 'class');
+          g.log('A new academic chair is endowed in your name. The Overton window shifts a little.', 'class');
         },
       },
     ],
     events: [
       {
-        id: 'pa_tour', emoji: '🎤', title: 'Your PR Team Wants a "Relatable" Press Tour',
+        id: 'pa_tour', scene: 'A pale man in a new baseball cap holding a corn dog like evidence', title: 'Your PR Team Wants a "Relatable" Press Tour',
         text: 'They want you to eat a hot dog at a baseball game. On camera.',
         choices: [
-          { label: 'Do the tour', desc: '−12 rep. It goes so badly.', effect: (g) => { g.rep(-12); g.log('🌭 You hold the hot dog like it is a foreign object. It becomes a meme.', 'bad'); } },
+          { label: 'Do the tour', desc: '−12 rep. It goes so badly.', effect: (g) => { g.rep(-12); g.log('You hold the hot dog like it is a foreign object. It becomes a meme.', 'bad'); } },
           { label: 'Stay in the shadows', desc: '+10 Influence.', effect: (g) => g.meter(10) },
         ],
       },
       {
-        id: 'pa_rand', emoji: '📖', title: 'Ideology Creep',
+        id: 'pa_rand', scene: 'Employees at their desks, all reading the same very thick book', title: 'Ideology Creep',
         text: 'Every article about your product now mentions Ayn Rand in the second paragraph.',
         choices: [
           { label: 'Embrace it', desc: '+15 Influence, −1% growth (normal customers get weirded out).', effect: (g) => { g.meter(15); g.growth(-0.01); } },
@@ -682,19 +682,19 @@ function unhingedPost(g, forced) {
   if (roll < viral) {
     g.tempRevPct(0.2, 'Viral post');
     g.rep(4);
-    g.log(`📱 ${forced ? 'The 2am post' : 'Your post'} goes mega-viral. The stock does a backflip. +20% revenue this quarter.`, 'good');
+    g.log(`${forced ? 'The 2am post' : 'Your post'} goes mega-viral. The stock does a backflip. +20% revenue this quarter.`, 'good');
   } else if (roll < viral + meh) {
     g.rep(-3);
-    g.log(`📱 ${forced ? 'The 2am post' : 'Your post'} is just a picture of a frog. 4 million likes, no business impact.`, 'info');
+    g.log(`${forced ? 'The 2am post' : 'Your post'} is just a picture of a frog. 4 million likes, no business impact.`, 'info');
   } else {
     g.meter(15);
     g.rep(-15);
-    g.log(`📱 ${forced ? 'The 2am post' : 'Your post'} triggers an SEC inquiry AND an advertiser boycott. Impressive range.`, 'bad');
+    g.log(`${forced ? 'The 2am post' : 'Your post'} triggers an SEC inquiry AND an advertiser boycott. Impressive range.`, 'bad');
     const victim = forced && g.s.staff.filter((e) => !e.founder && e.trait !== 'loyal');
     if (victim && victim.length) {
       const e = g.pick(victim);
       removeStaff(g, e);
-      g.log(`📱 In the same thread you fire ${e.name} for "disloyalty." They found out from the replies.`, 'bad');
+      g.log(`In the same thread you fire ${e.name} for "disloyalty." They found out from the replies.`, 'bad');
     }
   }
 }
@@ -707,5 +707,5 @@ function oust(g) {
   if (founder) founder.outUntil = g.s.quarter + 2;
   c.struggledWhileOut = false;
   c.overrideArmed = false;
-  g.log('🚨 FORCED REMOVAL: the board convened without you. Security has your badge. You are out for 2 quarters. The company has no one who knows how to decide anything.', 'bad');
+  g.log('FORCED REMOVAL: the board convened without you. Security has your badge. You are out for 2 quarters. The company has no one who knows how to decide anything.', 'bad');
 }

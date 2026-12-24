@@ -4,18 +4,22 @@
 //   node tests/evals.js                 # invariants + 10 runs per CEO per policy, balance report
 //   node tests/evals.js --runs 50       # more runs = less noise (10 runs is roughly ±15 points on win %)
 //   node tests/evals.js --quick         # invariants + 3 runs each (CI smoke test, a few seconds)
+//   node tests/evals.js --content       # content + art checks only (about a second; use while writing or drawing)
+//   node tests/evals.js --pictures      # name every item that still needs a picture
 //   node tests/evals.js --strict        # balance warnings become failures
 //   node tests/evals.js --save-baseline # write tests/baseline.json; later runs print deltas against it
 //   node tests/evals.js --json out.json # dump all metrics
 //   node tests/evals.js --trace technoking [seed]   # print one greedy game's log
 //
-// Three kinds of checks:
+// Four kinds of checks:
 //   1. CONTENT: every card, curveball, staff news, board approach and ability can be shown and used without crashing.
-//   2. INVARIANTS (always fail the run): no exceptions, no NaN, JSON save/load works, same seed => same game,
+//   2. ART: every item has a scene, every drawing belongs to real content, no emoji or colours outside art/,
+//      and every test link opens. Also lists what still needs a picture.
+//   3. INVARIANTS (always fail the run): no exceptions, no NaN, JSON save/load works, same seed => same game,
 //      every run ends by Q12, stats stay in range.
-//   3. BALANCE BANDS (warnings unless --strict): win rates per CEO, gap between CEOs, early deaths,
+//   4. BALANCE BANDS (warnings unless --strict): win rates per CEO, gap between CEOs, early deaths,
 //      skill vs. luck (smart bot vs. random bot), runaway economies.
-import { writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { writeFileSync, readFileSync, readdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { Game, MAX_QUARTERS } from '../js/engine.js';
@@ -23,6 +27,9 @@ import { CEOS } from '../js/ceos.js';
 import { ACTIONS, EVENTS, PERKS, SCANDAL_EVENT, PENDING } from '../js/content.js';
 import { STAFF_NEWS, INTEL, UNIT_IDS, payroll } from '../js/staff.js';
 import { BOARD_APPROACHES } from '../js/board.js';
+import { KINDS } from '../js/catalog.js';
+import { STYLES } from '../art/index.js';
+import { SCREENS, jumpTo } from '../js/testlink.js';
 import { POLICIES, playRun, continueRun } from './policies.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -75,7 +82,7 @@ function contentChecks() {
       if (a.cls && a.cls !== cls) continue;
       try {
         const g = fresh();
-        if (typeof a.desc(g) !== 'string' || !a.name || !a.emoji) throw new Error('missing name/emoji/desc');
+        if (typeof a.desc(g) !== 'string' || !a.name) throw new Error('missing name/desc');
         if (a.cond && !a.cond(g)) continue;
         g.s.hand = [id];
         g.s.ap = 3;
@@ -165,7 +172,66 @@ function contentChecks() {
   if (!failures) ok(`${n} cards/abilities/curveballs/news/board/perk effects ran cleanly for every CEO`);
 }
 
-// ---------------------------------------------------------------- 2. invariants
+// ---------------------------------------------------------------- 2. art and content stay separate
+function artChecks() {
+  console.log('\nART');
+  const before = failures;
+  const keys = new Set();
+  for (const [kind, k] of Object.entries(KINDS)) {
+    for (const { id, item } of k.items) {
+      if (keys.has(`${kind}:${id}`)) fail(`${kind}:${id} is used twice`);
+      keys.add(`${kind}:${id}`);
+      if (!item.scene || item.scene.length < 10) fail(`${kind}:${id} has no scene (one sentence saying what its picture shows)`);
+      else if (/#[0-9a-f]{3,6}\b|\bpixel|\b8-bit\b|\bfont\b/i.test(item.scene)) fail(`${kind}:${id}: the scene says how it's drawn, not what it shows`);
+    }
+  }
+  const root = join(HERE, '..');
+  if (new Set(STYLES.map((s) => s.id)).size !== STYLES.length) fail('two styles share an id');
+  for (const st of STYLES) {
+    const theme = join(root, 'art', st.id, 'theme.css');
+    const css = existsSync(theme) ? readFileSync(theme, 'utf8') : '';
+    if (!css.includes(`[data-style='${st.id}']`)) { fail(`style ${st.id}: art/${st.id}/theme.css must set its values under [data-style='${st.id}']`); continue; }
+    const vars = (text) => new Set([...text.matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1]));
+    const has = vars(css);
+    const first = vars(readFileSync(join(root, 'art', STYLES[0].id, 'theme.css'), 'utf8'));
+    for (const v of first) if (!has.has(v)) fail(`style ${st.id} is missing ${v}`);
+    for (const [kind, ids] of Object.entries(st.icons)) if (kind !== 'ui') for (const id of Object.keys(ids)) if (!keys.has(`${kind}:${id}`)) fail(`style ${st.id} has an icon for ${kind}:${id}, which doesn't exist`);
+    for (const key of Object.keys(st.pictures)) {
+      if (!keys.has(key)) fail(`style ${st.id} has a picture for ${key}, which doesn't exist`);
+      try { if (!st.picture(key).startsWith('<svg')) throw new Error('not an SVG'); } catch (e) { fail(`style ${st.id}: picture ${key} won't draw: ${e.message}`); }
+    }
+    for (const id of CLASSES) if (!st.portrait(id)) fail(`style ${st.id} has no portrait for ${id}`);
+  }
+  // colours and emoji belong to a style, never to the game
+  const files = ['js', 'css'].flatMap((d) => readdirSync(join(root, d)).filter((f) => /\.(js|css)$/.test(f)).map((f) => `${d}/${f}`));
+  for (const f of files) {
+    readFileSync(join(root, f), 'utf8').split('\n').forEach((line, i) => {
+      if (/#[0-9a-f]{3}([0-9a-f]{3})?\b|rgba?\(/i.test(line)) fail(`${f}:${i + 1} has a hard-coded colour: use a token from art/<style>/theme.css`);
+      if (/\p{Emoji_Presentation}|\uFE0F/u.test(line)) fail(`${f}:${i + 1} has an emoji: put it in art/<style>/icons.js`);
+    });
+  }
+  let links = 0;
+  for (const cls of CLASSES) for (const test of Object.keys(SCREENS)) for (const q of [1, 5, 12]) {
+    try {
+      const g = jumpTo({ test, ceo: cls, q });
+      const want = { staff: 'plan', curveball: 'event', moves: 'actions', fired: 'over', ipo: 'over' }[test] || 'report';
+      if (g.s.phase !== want) fail(`test link ${test} (${cls}, Q${q}) landed on "${g.s.phase}"`);
+      if (g.s.quarter !== (test === 'ipo' ? 12 : q)) fail(`test link ${test} (${cls}, Q${q}) landed on Q${g.s.quarter}`);
+      if (test === 'perk' && !(g.s.perkChoices || []).length) fail(`test link perk (${cls}, Q${q}) offers no Perks`);
+      if (test === 'board' && !g.boardOptions().length) fail(`test link board (${cls}, Q${q}) has no pitches`);
+      links++;
+    } catch (e) { fail(`test link ${test} (${cls}, Q${q}) threw: ${e.message}`); }
+  }
+  if (failures === before) ok(`${keys.size} scenes, ${STYLES.length} styles (${STYLES.map((s) => s.id).join(', ')}), ${links} test links`);
+  const st = STYLES[0];
+  for (const [kind, k] of Object.entries(KINDS)) {
+    if (!k.pictures) continue;
+    const todo = k.items.filter(({ id }) => !(`${kind}:${id}` in st.pictures)).map((x) => x.id);
+    if (todo.length) console.log(`  · ${k.label}: ${todo.length} of ${k.items.length} need a picture${flag('--pictures') ? `: ${todo.join(', ')}` : ''}`);
+  }
+}
+
+// ---------------------------------------------------------------- 3. invariants
 const NUMS = ['revenue', 'costs', 'cash', 'growth', 'morale', 'rep', 'skeletons', 'strikes', 'totalProfit', 'tempRev', 'tempCost'];
 function checkState(g, where) {
   const s = g.s;
@@ -218,7 +284,7 @@ function invariantChecks() {
   if (failures === before) ok(`${CLASSES.length * 3} policy×CEO combos: no crashes, no NaN, deterministic, save/load safe, always ends by Q${MAX_QUARTERS}`);
 }
 
-// ---------------------------------------------------------------- 3. balance
+// ---------------------------------------------------------------- 4. balance
 const median = (xs) => { const a = [...xs].sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] : 0; };
 const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 const pct = (x) => Math.round(x * 100);
@@ -352,6 +418,11 @@ if (flag('--trace')) {
 }
 const t0 = Date.now();
 contentChecks();
+artChecks();
+if (flag('--content')) {
+  console.log(`\n${failures ? `✗ ${failures} failure(s)` : '✓ content and art checks passed'} (invariants and balance skipped)`);
+  process.exit(failures ? 1 : 0);
+}
 invariantChecks();
 balance();
 console.log(`\n${failures ? `✗ ${failures} failure(s)` : '✓ all checks passed'}${warnings.length && !STRICT ? `, ${warnings.length} balance warning(s)` : ''} in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
