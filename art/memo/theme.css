@@ -1,0 +1,65 @@
+/* Memo style: ink on office paper. Same names as art/pixel/theme.css, different values. */
+[data-style='memo'] {
+  --logo: Georgia, 'Times New Roman', serif;
+  --head: Georgia, 'Times New Roman', serif;
+  --body: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
+
+  --t1: 12px; --t2: 13px; --t3: 14px; --t4: 15px; --t5: 16px; --t6: 18px; --t7: 21px; --t8: 26px; --t9: 36px;
+
+  --bw: 1px;
+  --bw-thin: 1px;
+  --dash: solid;
+
+  --bg: #e9e5da;
+  --page: #e9e5da;
+  --overlay: none;
+  --cabinet: 0 0 0 1px #111;
+  --well: #f4f1e8;
+  --panel: #fffdf6;
+  --panel-2: #f1ecdd;
+  --panel-dim: #fffdf6;
+  --panel-move: #fffdf6;
+  --panel-perk: #f1f5ea;
+  --panel-power: #f3eef7;
+  --panel-board: #f6f1e2;
+  --panel-curveball: #fff8ec;
+  --panel-drama: #f7f2fa;
+  --buy: #f1f5ea;
+  --pin-bg: rgba(255,253,246,.96);
+  --backdrop: rgba(40,36,28,.5);
+  --shadow: rgba(40,36,28,.25);
+  --press: rgba(40,36,28,.25);
+  --notch: transparent;
+
+  --outline: #111;
+  --edge: #b9b3a2;
+  --edge-cand: #b9b3a2;
+  --edge-empty: #8d8776;
+  --buy-edge: #7b9a6c;
+  --rule: #d6d0bf;
+  --rule-dim: #e4dfd0;
+
+  --ink: #111;
+  --ink-2: #3c382e;
+  --muted: #6b6557;
+  --on-gold: #fffdf6;
+  --on-bad: #fffdf6;
+  --on-good: #fffdf6;
+
+  --good: #1f6b34;
+  --bad: #a3252f;
+  --accent: #1c4f8a;
+  --gold: #7a4d00;
+  --gold-dim: #c4a25c;
+  --class: #5a3591;
+  --violet: #5a3591;
+
+  --meter-pivot: #a8327f;
+  --meter-emperor: #9a6a00;
+  --meter-technoking: #b3471f;
+  --meter-patriarch: #5a3591;
+
+  --logo-shadow: none;
+  --logo-shadow-2: none;
+  --legend-shadow: none;
+}

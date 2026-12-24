@@ -1,0 +1,80 @@
+/* Pixel style: every color, font, text size and border size in the game. css/style.css only uses these names.
+   Scoped to [data-style] so the gallery can show two styles side by side. Fonts are SIL OFL, see fonts/. */
+@font-face { font-family: 'PressStart'; src: url('../../fonts/press-start-2p-latin-400-normal.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Pixelify'; src: url('../../fonts/pixelify-sans-latin-400-normal.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Pixelify'; src: url('../../fonts/pixelify-sans-latin-600-normal.woff2') format('woff2'); font-weight: 600; font-display: swap; }
+@font-face { font-family: 'Atkinson'; src: url('../../fonts/atkinson-hyperlegible-mono-latin-400-normal.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Atkinson'; src: url('../../fonts/atkinson-hyperlegible-mono-latin-700-normal.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+
+[data-style='pixel'] {
+  /* fonts */
+  --logo: 'PressStart', 'Courier New', monospace; /* only the logo stays in hard 8-bit */
+  --head: 'Pixelify', 'Courier New', monospace;   /* headings, labels, numbers */
+  --body: 'Atkinson', 'Courier New', monospace;   /* everything you actually read */
+
+  /* text sizes, small to large. Nothing on screen goes below --t1. */
+  --t1: 12px; --t2: 13px; --t3: 14px; --t4: 15px; --t5: 16px; --t6: 18px; --t7: 21px; --t8: 26px; --t9: 36px;
+
+  /* borders */
+  --bw: 4px;
+  --bw-thin: 2px;
+  --dash: dashed;
+
+  /* surfaces */
+  --bg: #0b0b1a;
+  --page: linear-gradient(rgba(255,255,255,.025) 50%, transparent 50%) 0 0 / 100% 4px, radial-gradient(#1c1c3a 1px, transparent 1px) 0 0 / 12px 12px, #0b0b1a;
+  --overlay: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px); /* CRT scanlines */
+  --cabinet: 0 0 0 4px #000, 0 0 0 8px #26264a, 0 0 60px rgba(95,211,255,.15);
+  --well: #000;
+  --panel: #1a1a33;
+  --panel-2: #26264a;
+  --panel-dim: #12122a;
+  --panel-move: linear-gradient(180deg, #33336a, #26264a);
+  --panel-perk: #12301f;
+  --panel-power: #2a1f44;
+  --panel-board: #1f1830;
+  --panel-curveball: linear-gradient(180deg, #2a1a40, #1a1a33);
+  --panel-drama: linear-gradient(180deg, #2a1f44, #1a1a33);
+  --buy: #1d2a1a;
+  --pin-bg: rgba(0,0,0,.92);
+  --backdrop: rgba(0,0,0,.6);
+  --shadow: rgba(0,0,0,.6);
+  --press: rgba(0,0,0,.5);
+  --notch: rgba(0,0,0,.35);
+
+  /* edges */
+  --outline: #000;
+  --edge: #44447a;
+  --edge-cand: #3a3a1a;
+  --edge-empty: #55558a;
+  --buy-edge: #3f6a3a;
+  --rule: #33335a;
+  --rule-dim: #222244;
+
+  /* ink */
+  --ink: #f4f4ff;
+  --ink-2: #c9c9e8;
+  --muted: #9a9abc;
+  --on-gold: #1a1000;
+  --on-bad: #fff;
+  --on-good: #002;
+
+  /* meaning */
+  --good: #4cff7a;
+  --bad: #ff4d6d;
+  --accent: #5fd3ff;
+  --gold: #f5c542;
+  --gold-dim: #7a6a2a;
+  --class: #c58bff;
+  --violet: #7a4ac2;
+
+  /* CEO Meters */
+  --meter-pivot: #ff4fd8;
+  --meter-emperor: #f5c542;
+  --meter-technoking: #ff6b3d;
+  --meter-patriarch: #9b6bff;
+
+  --logo-shadow: 4px 4px 0 #7a4ac2;
+  --logo-shadow-2: 3px 3px 0 #000;
+  --legend-shadow: 2px 2px 0 #000;
+}

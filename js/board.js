@@ -25,7 +25,7 @@ const lastResult = (g) => {
 
 export const BOARD_APPROACHES = [
   {
-    id: 'numbers', emoji: '📊', name: 'Walk them through the numbers',
+    id: 'numbers', scene: 'A chart that goes up, with a hand holding up the end of the line', name: 'Walk them through the numbers',
     desc: (g) => {
       const b = lastResult(g);
       return `Odds depend on this quarter's profit vs. target (${fmt(b.profit)} vs ${fmt(b.target)}) and your growth.`;
@@ -39,7 +39,7 @@ export const BOARD_APPROACHES = [
     apply: () => {},
   },
   {
-    id: 'charm', emoji: '🎤', name: 'Send your most charming person',
+    id: 'charm', scene: 'An employee so charming that the board members have hearts for eyes', name: 'Send your most charming person',
     desc: (g) => {
       const p = bestPresenter(g, 'cha');
       return p ? `${p.founder ? `You (Charm ${p.stats.cha}) present` : `${p.name} (Charm ${p.stats.cha}) presents`}. Reputation helps. Failing costs 3 rep.` : 'Nobody available to present.';
@@ -52,7 +52,7 @@ export const BOARD_APPROACHES = [
     apply: (g, ok) => { if (!ok) g.rep(-3); },
   },
   {
-    id: 'scapegoat', emoji: '🐐', name: 'Sacrifice an executive',
+    id: 'scapegoat', scene: 'A goat in a suit standing in the doorway with a box of desk things', name: 'Sacrifice an executive',
     desc: (g) => {
       const p = priciest(g);
       return p ? `Fire ${p.name}, your highest-paid person, and blame them. −12 morale either way.` : 'Nobody left to blame.';
@@ -63,31 +63,31 @@ export const BOARD_APPROACHES = [
       const p = priciest(g);
       g.s.staff = g.s.staff.filter((e) => e !== p);
       g.morale(-12);
-      g.log(`🐐 ${p.name} "resigns to pursue other opportunities." Everyone knows.`, 'bad');
+      g.log(`${p.name} "resigns to pursue other opportunities." Everyone knows.`, 'bad');
     },
   },
   // ---- class-specific ----
   {
-    id: 'vision_deck', cls: 'pivot', emoji: '✨', name: 'The vision deck (no numbers)',
+    id: 'vision_deck', cls: 'pivot', scene: 'A slide with a sunrise on it and nothing else', name: 'The vision deck (no numbers)',
     desc: (g) => `Odds scale with Hype (${Math.round(g.s.c.meter)}). Costs 15 Hype either way.`,
     odds: (g) => clamp(g.s.c.meter / 110, 0.05, 0.9),
     apply: (g) => g.meter(-15),
   },
   {
-    id: 'override_board', cls: 'emperor', emoji: '☝️', name: 'Founder Override the board',
+    id: 'override_board', cls: 'emperor', scene: 'A single enormous finger pressing a red button', name: 'Founder Override the board',
     desc: () => 'Guaranteed. Costs hidden Institutional Trust and a new hostile director joins.',
     cond: (g) => !g.s.c.ousted,
     odds: () => 1,
     apply: (g) => { g.s.c.trust -= 1; g.s.c.hostile += 1; g.s.c.overrides += 1; },
   },
   {
-    id: 'livestream', cls: 'technoking', emoji: '📹', name: 'Livestream the board meeting',
+    id: 'livestream', cls: 'technoking', scene: 'A boardroom full of directors, and a phone on a tripod', name: 'Livestream the board meeting',
     desc: () => '50/50. Win: +5 rep. Lose: +15 Heat, −8 rep.',
     odds: () => 0.5,
     apply: (g, ok) => { if (ok) g.rep(5); else { g.meter(15); g.rep(-8); } },
   },
   {
-    id: 'favor', cls: 'patriarch', emoji: '🕸️', name: 'Call in a favor',
+    id: 'favor', cls: 'patriarch', scene: 'An envelope sealed with black wax, sliding across a table', name: 'Call in a favor',
     desc: (g) => `Guaranteed. Costs 60 Influence (you have ${Math.round(g.s.c.meter)}).`,
     cond: (g) => g.s.c.meter >= 60,
     odds: () => 1,

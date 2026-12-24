@@ -15,6 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Evals (50 runs per CEO per bot)
+        shell: bash # with pipefail, so a failed eval isn't hidden by tee
         run: node tests/evals.js --runs 50 | tee evals.txt
       - name: Job summary
         if: always()

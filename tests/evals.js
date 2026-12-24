@@ -9,25 +9,34 @@
 //   node tests/evals.js --json out.json # dump all metrics
 //   node tests/evals.js --trace technoking [seed]   # print one greedy game's log
 //
-// Three kinds of checks:
+//   node tests/evals.js --pictures      # list every item that still needs a picture, with its scene
+//
+// Balance runs are spread over CPU cores (--jobs N to change); the numbers don't depend on how many.
+//
+// Four kinds of checks:
 //   1. CONTENT: every card, curveball, staff news, board approach and ability can be shown and used without crashing.
-//   2. INVARIANTS (always fail the run): no exceptions, no NaN, JSON save/load works, same seed => same game,
+//   2. ART (tests/art-checks.js): every item has a scene, no style draws an unknown id, no color, emoji, font or border
+//      size outside art/, every test link opens.
+//   3. INVARIANTS (always fail the run): no exceptions, no NaN, JSON save/load works, same seed => same game,
 //      every run ends by Q12, stats stay in range.
-//   3. BALANCE BANDS (warnings unless --strict): win rates per CEO, gap between CEOs, early deaths,
+//   4. BALANCE BANDS (warnings unless --strict): win rates per CEO, gap between CEOs, early deaths,
 //      skill vs. luck (smart bot vs. random bot), runaway economies.
 import { writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { availableParallelism } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Game, MAX_QUARTERS } from '../js/engine.js';
 import { CEOS } from '../js/ceos.js';
 import { ACTIONS, EVENTS, PERKS, SCANDAL_EVENT, PENDING } from '../js/content.js';
 import { STAFF_NEWS, INTEL, UNIT_IDS, payroll } from '../js/staff.js';
 import { BOARD_APPROACHES } from '../js/board.js';
+import { artChecks } from './art-checks.js';
 import { POLICIES, playRun, continueRun } from './policies.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const BASELINE = join(HERE, 'baseline.json');
-const args = process.argv.slice(2);
+const args = isMainThread ? process.argv.slice(2) : workerData.args;
 const flag = (f) => args.includes(f);
 const opt = (f, d) => { const i = args.indexOf(f); return i >= 0 && args[i + 1] ? args[i + 1] : d; };
 const QUICK = flag('--quick');
@@ -75,7 +84,7 @@ function contentChecks() {
       if (a.cls && a.cls !== cls) continue;
       try {
         const g = fresh();
-        if (typeof a.desc(g) !== 'string' || !a.name || !a.emoji) throw new Error('missing name/emoji/desc');
+        if (typeof a.desc(g) !== 'string' || !a.name) throw new Error('missing name/desc');
         if (a.cond && !a.cond(g)) continue;
         g.s.hand = [id];
         g.s.ap = 3;
@@ -223,11 +232,11 @@ const median = (xs) => { const a = [...xs].sort((x, y) => x - y); return a.lengt
 const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 const pct = (x) => Math.round(x * 100);
 
-function measure(cls, pname) {
+function play(cls, pname, from, to) {
   const policy = POLICIES[pname];
   const runs = [];
   const stats = {};
-  for (let i = 0; i < RUNS; i++) {
+  for (let i = from; i < to; i++) {
     let boardMeetings = 0; let strikesRemoved = 0; let seenBoard = -1;
     const { g } = playRun(cls, `bal-${i}`, policy, {
       stats,
@@ -253,6 +262,10 @@ function measure(cls, pname) {
       strikesRemoved,
     });
   }
+  return { runs, stats };
+}
+
+function summarize(runs, stats) {
   const cards = Object.entries(stats).filter(([k]) => k.startsWith('card:'));
   const totalCards = cards.reduce((a, [, v]) => a + v, 0);
   const causes = {};
@@ -278,13 +291,40 @@ function measure(cls, pname) {
   };
 }
 
-function balance() {
+/** Every CEO x policy, spread over worker threads. Each combination is self-contained, so results don't depend on --jobs. */
+function measureAll() {
+  const tasks = CLASSES.flatMap((cls) => Object.keys(POLICIES).map((p) => ({ cls, p })));
+  // the smart bot is by far the slowest, so cut its runs into chunks that can be spread out
+  const queue = tasks.flatMap(({ cls, p }) => {
+    const size = p === 'greedy' ? 5 : RUNS;
+    const out = [];
+    for (let from = 0; from < RUNS; from += size) out.push({ cls, p, from, to: Math.min(RUNS, from + size) });
+    return out;
+  }).sort((a, b) => (a.p === 'greedy' ? 0 : 1) - (b.p === 'greedy' ? 0 : 1));
+  const parts = [];
+  const jobs = Math.min(queue.length, Number(opt('--jobs', availableParallelism())));
+  const worker = () => new Promise((resolve, reject) => {
+    const w = new Worker(new URL(import.meta.url), { workerData: { args } });
+    const next = () => { const t = queue.shift(); if (t) w.postMessage(t); else { w.terminate(); resolve(); } };
+    w.on('message', (m) => { parts.push(m); next(); });
+    w.on('error', reject);
+    next();
+  });
+  return Promise.all(Array.from({ length: jobs }, worker)).then(() => {
+    const out = {};
+    for (const { cls, p } of tasks) {
+      const mine = parts.filter((x) => x.cls === cls && x.p === p).sort((a, b) => a.from - b.from);
+      const stats = {};
+      mine.forEach((x) => Object.entries(x.stats).forEach(([k, v]) => { stats[k] = (stats[k] || 0) + v; }));
+      (out[cls] ||= {})[p] = summarize(mine.flatMap((x) => x.runs), stats);
+    }
+    return out;
+  });
+}
+
+async function balance() {
   console.log(`\nBALANCE (${RUNS} runs per CEO per policy; seeds are fixed so results are comparable between changes)`);
-  const out = {};
-  for (const cls of CLASSES) {
-    out[cls] = {};
-    for (const p of Object.keys(POLICIES)) out[cls][p] = measure(cls, p);
-  }
+  const out = await measureAll();
   const base = existsSync(BASELINE) && !flag('--save-baseline') ? JSON.parse(readFileSync(BASELINE, 'utf8')) : null;
   const delta = (cls, p, k) => {
     const b = base?.results?.[cls]?.[p]?.[k];
@@ -342,17 +382,23 @@ function balance() {
 }
 
 // ---------------------------------------------------------------- main
-if (flag('--trace')) {
-  const cls = opt('--trace', 'pivot');
-  const seed = args[args.indexOf('--trace') + 2] || 'trace';
-  const { g } = playRun(cls, seed, POLICIES.greedy);
-  g.s.log.forEach((l) => console.log(`Q${l.q} ${l.msg}`));
-  g.s.history.forEach((h) => console.log(`Q${h.q} rev ${h.revenue} profit ${h.profit} target ${h.target} ${h.hit ? 'HIT' : 'MISS'}`));
-  process.exit(0);
+async function main() {
+  if (flag('--trace')) {
+    const cls = opt('--trace', 'pivot');
+    const seed = args[args.indexOf('--trace') + 2] || 'trace';
+    const { g } = playRun(cls, seed, POLICIES.greedy);
+    g.s.log.forEach((l) => console.log(`Q${l.q} ${l.msg}`));
+    g.s.history.forEach((h) => console.log(`Q${h.q} rev ${h.revenue} profit ${h.profit} target ${h.target} ${h.hit ? 'HIT' : 'MISS'}`));
+    return;
+  }
+  const t0 = Date.now();
+  contentChecks();
+  artChecks({ fail, ok, listPictures: flag('--pictures') });
+  invariantChecks();
+  await balance();
+  console.log(`\n${failures ? `✗ ${failures} failure(s)` : '✓ all checks passed'}${warnings.length && !STRICT ? `, ${warnings.length} balance warning(s)` : ''} in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+  process.exitCode = failures ? 1 : 0;
 }
-const t0 = Date.now();
-contentChecks();
-invariantChecks();
-balance();
-console.log(`\n${failures ? `✗ ${failures} failure(s)` : '✓ all checks passed'}${warnings.length && !STRICT ? `, ${warnings.length} balance warning(s)` : ''} in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
-process.exit(failures ? 1 : 0);
+
+if (isMainThread) await main();
+else parentPort.on('message', ({ cls, p, from, to }) => parentPort.postMessage({ cls, p, from, ...play(cls, p, from, to) }));
