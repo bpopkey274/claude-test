@@ -13,7 +13,11 @@ function lateRun(ceo) {
   for (let i = 0; i < 60; i++) {
     let snap = null;
     playRun(ceo, `late-${i}`, POLICIES.greedy, { stopAtQuarter: 10, onStep: (g) => { if (!snap && g.s.quarter === 9 && g.s.phase === 'plan') snap = JSON.stringify(g.s); } });
-    if (snap && JSON.parse(snap).strikes === 0) return snap;
+    if (snap && JSON.parse(snap).strikes === 0) {
+      const s = JSON.parse(snap);
+      if (!s.perks.includes('mulligan')) s.perks.push('mulligan'); // so that a Perk button is always tapped
+      return JSON.stringify(s);
+    }
   }
   throw new Error(`no late run found for ${ceo}`);
 }
@@ -77,6 +81,21 @@ async function play(ceo, from = null) {
 const CEOS = ['pivot', 'emperor', 'technoking', 'patriarch'];
 await Promise.all([...CEOS.map((c) => play(c)), ...CEOS.map((c) => play(c, lateRun(c)))]);
 for (const need of ['[data-act=skip]', '[data-act=perk]', '[data-act=useperk]:not(:disabled)', 'perk sheet']) if (!used.has(need)) problems.push(`no run ever used ${need}`);
+// A seed has to mean the same game everywhere, so play some in Node and in the browser and compare where they end up.
+const sameSeed = async (root) => {
+  const { playRun, POLICIES } = await import(`${root}tests/policies.js`);
+  return ['pivot', 'emperor', 'technoking', 'patriarch'].flatMap((cls) => [0, 1, 2].map((i) => {
+    const { g } = playRun(cls, `same-${i}`, POLICIES.idle);
+    return `${cls} same-${i}: Q${g.s.quarter} cash ${g.s.cash.toFixed(6)} rng ${g.s.rngState} staff ${g.s.staff.map((e) => Object.values(e.stats).join('')).join()}`;
+  }));
+};
+const inNode = await sameSeed(new URL('../', import.meta.url).href);
+const page = await (await browser.newContext(device)).newPage();
+await page.goto(`${base}gallery.html`);
+const inBrowser = await page.evaluate(`(${sameSeed})('${base}')`);
+const differ = inNode.filter((line, i) => line !== inBrowser[i]);
+if (differ.length) problems.push(`${differ.length} of ${inNode.length} seeds play differently in Node and in the browser, e.g. ${differ[0].split(':')[0]}`);
+
 await close();
 problems.forEach((p) => console.log(`✗ ${p}`));
 console.log(problems.length ? `✗ ${problems.length} problem(s)` : '✓ full runs work on an emulated iPhone 13, no console errors');

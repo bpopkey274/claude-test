@@ -123,6 +123,15 @@ export class Game {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
   chance(p) { return this.rand() < p; }
+  /** A shuffled copy. Never shuffle with sort(): browsers sort differently, so a seed would stop meaning one game. */
+  shuffle(list) {
+    const out = [...list];
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(this.rand() * (i + 1));
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+  }
   between(a, b) { return a + (b - a) * this.rand(); }
   pick(arr) { return arr[Math.floor(this.rand() * arr.length)]; }
   weightedPick(items, weight) {

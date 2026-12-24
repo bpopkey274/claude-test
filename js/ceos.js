@@ -379,6 +379,7 @@ export const CEOS = {
       'Government Contract Magnet: random government money, despite everything.',
       'Hardcore Culture: Grind counts ×1.5 for everyone, and everyone improves every quarter they survive.',
       'Factory brain: starts with 3 Product and 3 Ops seats.',
+      'Investors Adore You: Targets are 10% lower. Nobody can explain this.',
     ],
     cons: [
       'Chronically Online: a 2am post can happen whether you like it or not.',
@@ -404,6 +405,7 @@ export const CEOS = {
     init(g) {
       Object.assign(g.s.c, { meter: 35, layoffTimer: 6, moonshots: 0, postedThisQ: false });
       g.s.morale = 58;
+      g.s.targetMult = 0.9;
     },
     onQuarterStart(g) {
       const c = g.s.c;

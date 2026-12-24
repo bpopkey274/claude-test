@@ -268,6 +268,15 @@ function forecastChecks() {
   }
 }
 
+/** Same seed, same game in every browser: a random sort comparator breaks that, and so does Math.random(). */
+function seedChecks() {
+  for (const f of ['engine.js', 'content.js', 'staff.js', 'ceos.js', 'board.js', 'perks.js']) {
+    const code = readFileSync(join(HERE, '../js', f), 'utf8');
+    if (/sort\([^\n]*(rand|chance)\(/.test(code)) fail(`js/${f} shuffles with sort(): use g.shuffle()`);
+    if (f !== 'engine.js' && code.includes('Math.random')) fail(`js/${f} uses Math.random(): use g.rand()`);
+  }
+}
+
 function invariantChecks() {
   console.log('\nINVARIANTS');
   const before = failures;
@@ -300,6 +309,7 @@ function invariantChecks() {
     } catch (e) { fail(`${cls}: save/load run threw: ${e.message}`); }
   }
   forecastChecks();
+  seedChecks();
   const loop = moneyLoop();
   if (loop > BANDS.loopMax) fail(`The Axe is a money machine: hiring and firing alone earns $${loop.toFixed(2)}M a quarter (want ≤$${BANDS.loopMax}M)`);
   if (failures === before) ok(`${CLASSES.length * 3} policy×CEO combos: no crashes, no NaN, deterministic, save/load safe, always ends by Q${MAX_QUARTERS}, results add up, best hire-and-fire loop $${loop.toFixed(2)}M/q`);
