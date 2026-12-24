@@ -19,6 +19,10 @@ Every item has a `scene`: one plain sentence saying what's in the picture. It's 
 - Text inside a picture: one short word, or none.
 - Check it at both sizes: 112 px on a Perk card and full width on a Curveball. `gallery.html` shows both.
 
+## Drawing one in the pixel style
+
+A picture is a function that draws back to front and returns an SVG. Put each subject in its own `c.layer(() => ...)`: that adds the dark outline and the shading. Start from `room()`, `suit()` and `head()`, then draw the one odd thing yourself. Open `gallery.html?only=perk` and look at it at phone size.
+
 ## How a style is put together
 
 ```
@@ -26,6 +30,9 @@ art/index.js            the lookup: icon(id), pictureSvg(id), portrait(ceo), emp
 art/pixel/theme.css     every color, font, text size and border size, as variables
 art/pixel/icons.js      id -> small glyph
 art/pixel/index.js      ties it together, including id -> picture
+art/pixel/draw.js       a tiny pixel canvas (80x54) and shared props: suits, heads, desks, lanyards
+art/pixel/perks.js      the Perk pictures
+art/pixel/curveballs.js the Curveball pictures
 art/pixel/sprites.js    CEO portraits and employee faces, and what "blond" or "teal" means here
 art/memo/               a second, much simpler style
 ```

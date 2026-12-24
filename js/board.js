@@ -1,7 +1,7 @@
 // End-of-quarter board meeting. Held whenever you have strikes; win it to remove one.
 // If a strike would get you fired, this is your last chance.
 import { fmt } from './engine.js';
-import { isOut } from './staff.js';
+import { isOut, dismissed } from './staff.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -62,7 +62,7 @@ export const BOARD_APPROACHES = [
     apply: (g) => {
       const p = priciest(g);
       g.s.staff = g.s.staff.filter((e) => e !== p);
-      g.morale(-12);
+      dismissed(g, [p], 12, { layoff: true });
       g.log(`${p.name} "resigns to pursue other opportunities." Everyone knows.`, 'bad');
     },
   },

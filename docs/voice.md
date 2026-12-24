@@ -11,6 +11,7 @@ How to get there:
 - Two or three short sentences. The last one turns. Cut whatever comes after it.
 - One specific detail beats three adjectives: "a 4.8 performance rating", "since March".
 - Don't explain the picture. The text and the picture should each know something the other doesn't.
+- A Move or a Perk has a `joke` and a `desc`. The joke is the memo, the `desc` is only the effect.
 - Never hide a number in a joke. If it changes the run, it's in the effect line.
 
 ## Good

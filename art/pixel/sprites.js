@@ -166,13 +166,30 @@ function faceGrid(style) {
   return g;
 }
 
+// Some hires are not people. look.species says which.
+const RAT_COLORS = { F: '#9a8f98', P: '#e6a7b0', W: '#ffffff', R: '#e0394a' };
+const RAT = [
+  '.FFF....FFF.',
+  'FFPFF..FFPFF',
+  'FPPFFFFFFPPF',
+  '.FFFFFFFFFF.',
+  '..FEEFFEEF..',
+  '..FFFFFFFF..',
+  '...FFFFFF...',
+  '....FPPF....',
+  '.....WW.....',
+  '..TTTWWTTT..',
+  '.TTTTRRTTTT.',
+  '.TTTTRRTTTT.',
+];
 export function renderEmployee(e, cls = 'avatar') {
   const key = `emp|${JSON.stringify(e.look)}|${e.rarity}|${cls}`;
   if (cache[key]) return cache[key];
   const look = e.look || {};
   const pal = { H: HAIR[look.hair] || HAIR.black, S: SKINS[look.skin] || SKINS.light, E: '#111', M: '#7a2a2a', T: SHIRTS[look.shirt] || SHIRTS.grey };
   let rects = '';
-  faceGrid(look.style).forEach((row, y) => {
+  if (look.species === 'rat') Object.assign(pal, RAT_COLORS);
+  (look.species === 'rat' ? RAT.map((r) => [...r]) : faceGrid(look.style)).forEach((row, y) => {
     row.forEach((ch, x) => {
       if (ch !== '.' && pal[ch]) rects += `<rect x="${x}" y="${y}" width="1" height="1" fill="${pal[ch]}"/>`;
     });

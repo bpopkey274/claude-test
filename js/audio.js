@@ -161,11 +161,13 @@ export function isPlaying() {
   return playing;
 }
 
-/** Short 8-bit sound effects: 'click' | 'good' | 'bad' | 'perk' */
-export function sfx(kind) {
+/** Short 8-bit sound effects: 'click' | 'good' | 'bad' | 'perk' | 'step' | 'lit'. `n` raises the pitch of the last two. */
+export function sfx(kind, n = 0) {
   if (!ctx || ctx.state !== 'running') return;
   const t = ctx.currentTime + 0.01;
   if (kind === 'click') tone('square', 880, t, 0.05, 0.25, sfxBus);
+  else if (kind === 'step') tone('square', midi(57 + Math.min(n, 12) * 2), t, 0.09, 0.2, sfxBus);
+  else if (kind === 'lit') [0, 7, 12].forEach((d, i) => tone('triangle', midi(69 + Math.min(n, 12) + d), t + i * 0.04, 0.08, 0.4, sfxBus));
   else if (kind === 'good') [72, 76, 79, 84].forEach((n, i) => tone('square', midi(n), t + i * 0.07, 0.09, 0.25, sfxBus));
   else if (kind === 'bad') [64, 60, 55].forEach((n, i) => tone('square', midi(n), t + i * 0.11, 0.14, 0.25, sfxBus));
   else if (kind === 'perk') [79, 84, 88, 91].forEach((n, i) => tone('triangle', midi(n), t + i * 0.06, 0.1, 0.4, sfxBus));

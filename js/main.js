@@ -1,11 +1,13 @@
 // UI layer (phone only). All rules live in engine.js / ceos.js / content.js; everything visual comes from art/.
 import { Game, MAX_QUARTERS, SAVE_VERSION, fmt, randomSeed } from './engine.js';
 import { CEOS } from './ceos.js';
-import { ACTIONS, PERKS } from './content.js';
+import { ACTIONS } from './content.js';
+import { PERKS, STYLES as PLAYSTYLES } from './perks.js';
 import { STYLES, icon, portrait, employee, setStyle } from '../art/index.js';
-import { esc, card, choiceButton, quirkBadge } from './ui.js';
+import { esc, card, picture, choiceButton, quirkBadge } from './ui.js';
 import { openTestLink } from './testlinks.js';
-import { UNITS, STATS, STAT_SHORT, TRAITS, ROSTER_SOFT_CAP, STAFF_NEWS, unitScore, unitMembers, unitEffectText, contribution, signingCost, salaryOf, intelDef, payroll, slotCap, slotPrice, isOut } from './staff.js';
+import { stageHtml, playResults } from './results.js';
+import { UNITS, STATS, STAT_SHORT, TRAITS, ROSTER_SOFT_CAP, STAFF_NEWS, unitScore, unitMembers, unitEffectText, contribution, signingCost, salaryOf, intelDef, payroll, slotCap, slotPrice, isOut, isBurnt, tenX } from './staff.js';
 import { startMusic, stopMusic, isPlaying, sfx } from './audio.js';
 
 const SAVE_KEY = 'ceo-sim-save-v1';
@@ -14,6 +16,7 @@ const MUSIC_KEY = 'ceo-sim-music';
 const app = document.getElementById('app');
 let game = null;
 let tab = 'play';
+let anim = null; // the results animation while it plays: { stop }
 let seenLog = 0; // log entries the player has seen in the Feed tab
 let testing = false; // opened from a test link: never touch the saved run or the scores
 let musicWanted = localStorage.getItem(MUSIC_KEY) !== 'off';
@@ -88,13 +91,14 @@ function render() {
   const unread = Math.max(0, s.log.length - seenLog);
   app.innerHTML = `
     ${topbar()}
-    ${hud()}
+    ${anim ? '' : hud()}
     <main class="screen">${tab === 'play' ? playTab() : tab === 'stats' ? statsTab() : feedTab()}</main>
     <nav class="tabs">
       ${tabBtn('play', 'ui:play', 'PLAY')}
       ${tabBtn('stats', 'ui:stats', 'STATS')}
       ${tabBtn('feed', 'ui:feed', 'FEED', tab !== 'feed' && unread ? unread : 0)}
-    </nav>`;
+    </nav>
+    ${sheet && tab === 'play' && !anim ? sheetHtml() : ''}`;
   if (tab === 'feed') seenLog = s.log.length;
   save();
 }
@@ -144,13 +148,42 @@ function hud() {
 // ---------------------------------------------------------------- PLAY tab
 function playTab() {
   const s = game.s;
+  if (anim) return perkStrip() + stageHtml(s.results);
   let body = '';
-  if (s.phase === 'plan') body = planPanel();
+  if (s.phase === 'draft') body = draftPanel();
+  else if (s.phase === 'plan') body = planPanel();
   else if (s.phase === 'event') body = eventPanel() + abilitiesPanel('event');
   else if (s.phase === 'actions') body = actionsPanel() + abilitiesPanel('actions');
   else if (s.phase === 'report') body = reportPanel();
   else if (s.phase === 'over') body = overPanel();
-  return newsTicker() + body;
+  // the news comes first while you staff up; a Curveball or the results come before the news
+  return perkStrip() + (['event', 'report'].includes(s.phase) ? body + newsTicker() : newsTicker() + body);
+}
+
+// ---------------------------------------------------------------- Perks
+const perkCard = (id, data) => card({ id: `perk:${id}`, name: PERKS[id].name, joke: PERKS[id].joke, text: PERKS[id].desc, tag: PERKS[id].style ? PLAYSTYLES[PERKS[id].style].name : '', data });
+
+/** The Perks you own, always on the Play screen. Tap one for details, or for its button. */
+function perkStrip() {
+  const { perks } = game.s;
+  if (!perks.length) return '';
+  return `<div class="perks" aria-label="Your Perks">${perks.map((id) => `<button class="perk-chip ${game.perkState(id).ok ? 'ready' : ''}" data-act="perkinfo" data-id="${id}" aria-label="${esc(PERKS[id].name)}">${picture(`perk:${id}`, { small: true })}</button>`).join('')}</div>`;
+}
+
+function perkSheet(id) {
+  const p = PERKS[id];
+  const st = game.perkState(id);
+  return `${card({ id: `perk:${id}`, layout: 'hero', name: p.name, joke: p.joke, text: p.desc, tag: p.style ? PLAYSTYLES[p.style].name : '' })}
+    ${p.status ? `<p class="perk-status">${esc(p.status(game))}</p>` : ''}
+    ${p.use ? `<button class="btn primary wide" data-act="useperk" data-id="${id}" ${st.ok ? '' : 'disabled'}>${esc((st.ok ? p.use.label : st.why).toUpperCase())}</button>` : ''}`;
+}
+
+function draftPanel() {
+  return `<div class="box">
+    <div class="step">BEFORE Q1 · PICK A PERK</div>
+    <p class="muted tight">You keep it for the whole run. Each one belongs to a playstyle, and Perks from a playstyle you already have show up more often.</p>
+    <div class="cards">${game.s.perkChoices.map((id) => perkCard(id, { act: 'perk', id })).join('')}</div>
+  </div>`;
 }
 
 function newsTicker() {
@@ -166,7 +199,8 @@ let sheet = null; // bottom sheet: { kind: 'seat', unit } | { kind: 'emp', id }
 
 const UNIT_ORDER = Object.keys(UNITS);
 const badgeHtml = (e) => [
-  isOut(game, e) ? '<i class="tag out">OUT</i>' : '',
+  isBurnt(game, e) ? '<i class="tag out">BURNED OUT</i>' : isOut(game, e) ? '<i class="tag out">OUT</i>' : '',
+  tenX(game) === e ? '<i class="tag gold">10X</i>' : '',
   e.tags && e.tags.includes('believer') ? `<i class="tag">${icon('ui:believer')} BELIEVER</i>` : '',
   e.tags && e.tags.includes('devoted') ? `<i class="tag">${icon('ui:devoted')} DEVOTED</i>` : '',
   e.founder ? '<i class="tag gold">FOUNDER</i>' : '',
@@ -325,13 +359,14 @@ function planPanel() {
     <div class="plan-bar">
       <button class="btn primary wide" data-act="ready" ${open ? 'disabled' : ''}>${open ? `HANDLE ${open} STAFF DRAMA ↑` : `READY · START Q${s.quarter} ▸`}</button>
     </div>
-    ${sheet ? sheetHtml() : ''}`;
+`;
 }
 
 function sheetHtml() {
   const s = game.s;
   let body = '';
-  if (sheet.kind === 'seat') {
+  if (sheet.kind === 'perk') body = perkSheet(sheet.id);
+  else if (sheet.kind === 'seat') {
     const u = sheet.unit;
     const pool = s.staff.filter((e) => !e.founder && e.unit !== u).sort((a, b) => contribution(game, b, u) - contribution(game, a, u));
     body = `<div class="step">FILL A ${esc(UNITS[u].name.toUpperCase())} SEAT</div>
@@ -389,11 +424,11 @@ function actionsPanel() {
     <div class="hand">
       ${s.hand.map((id, i) => {
         const a = ACTIONS[id];
-        return card({ id: `move:${id}`, layout: 'tile', name: a.name, text: a.desc(game), tag: a.tag, data: { act: 'play', i }, disabled: !game.canPlay(id) });
+        return card({ id: `move:${id}`, layout: 'tile', name: a.name, joke: a.joke, text: a.desc(game), tag: a.tag, data: { act: 'play', i }, disabled: !game.canPlay(id) });
       }).join('') || '<p class="muted">Hand empty.</p>'}
     </div>
     <div class="row gap mt">
-      ${game.has('mulligan') ? `<button class="btn" data-act="mulligan" ${s.mulliganUsed ? 'disabled' : ''}>REDRAW</button>` : ''}
+      ${s.perks.filter((id) => PERKS[id].use).map((id) => `<button class="btn" data-act="useperk" data-id="${id}" ${game.perkState(id).ok ? '' : 'disabled'}>${esc(PERKS[id].use.label.toUpperCase())}</button>`).join('')}
       <button class="btn primary grow" data-act="end">END QUARTER ▸</button>
     </div>
   </div>`;
@@ -435,7 +470,7 @@ function reportPanel() {
     </details>
     ${boardPanel()}
     ${s.board && !s.board.done ? '' : s.perkChoices ? `<div class="step mt good">PICK A PERK</div>
-      <div class="cards">${s.perkChoices.map((id) => card({ id: `perk:${id}`, name: PERKS[id].name, text: PERKS[id].desc, data: { act: 'perk', id } })).join('')}</div>`
+      <div class="cards">${s.perkChoices.map((id) => perkCard(id, { act: 'perk', id })).join('')}</div>`
       : `<button class="btn primary wide mt" data-act="next">START Q${s.quarter + 1} ▸</button>`}
   </div>
   <div class="box">${chart()}</div>`;
@@ -513,7 +548,7 @@ function statsTab() {
       <div class="step">ALL CEO POWERS</div>
       <div class="cards">${(cls.abilities || []).map((ab) => card({ id: `power:${ab.id}`, name: ab.name, text: powerText(ab) })).join('')}</div>
     </div>
-    ${s.perks.length ? `<div class="box"><div class="step">PERKS</div><div class="cards">${s.perks.map((p) => card({ id: `perk:${p}`, name: PERKS[p].name, text: PERKS[p].desc })).join('')}</div></div>` : ''}
+    ${s.perks.length ? `<div class="box"><div class="step">PERKS</div><div class="cards">${s.perks.map((p) => perkCard(p)).join('')}</div></div>` : ''}
     <div class="box">${chart()}</div>`;
 }
 
@@ -584,7 +619,7 @@ function renderSelect() {
       <div class="box">
         <label class="step" for="seed">SEED (OPTIONAL)</label>
         <input id="seed" placeholder="random" value="${esc(seed)}" autocomplete="off" />
-        <p class="muted">Same seed = same starting luck. Share it to race a friend.</p>
+        <p class="muted">Same seed, same run. Share it to race a friend.</p>
       </div>
       <div class="box">
         <div class="step">HIGH SCORES</div>
@@ -592,7 +627,7 @@ function renderSelect() {
           : '<p class="muted">No runs yet. Score = total profit (x1.5 if you IPO).</p>'}
       </div>
       <details class="box"><summary class="step">▸ HOW TO PLAY</summary>
-        <p>Each quarter: <b>1)</b> <b>Staff Up</b>: settle any Staff Drama, then fill your four departments (buy seats, hire, fire) using Intel about what's coming. <b>2)</b> a <b>Curveball</b> hits: pick a response, or use a CEO Power. <b>3)</b> play up to 2 <b>Moves</b>. <b>4)</b> <b>Results</b>. Beat the target to pick a Perk, which you keep for the run. Miss it and you get a strike. After a good quarter you can pitch the board to wipe a strike. On your last strike you get one final pitch to keep your job.</p>
+        <p>Pick a Perk, then play up to ${MAX_QUARTERS} quarters. Each quarter: <b>1)</b> <b>Staff Up</b>: settle any Staff Drama, then fill your four departments (buy seats, hire, fire) using Intel about what's coming. <b>2)</b> a <b>Curveball</b> hits: pick a response, or use a CEO Power. <b>3)</b> play up to 2 <b>Moves</b>. <b>4)</b> <b>Results</b>. Beat the target to pick a Perk, which you keep for the run. Miss it and you get a strike. After a good quarter you can pitch the board to wipe a strike. On your last strike you get one final pitch to keep your job.</p>
         <p>Profit = revenue − cost of goods (35%) − recurring costs − one-off spending. Growth fades over time, so keep investing. Blow past a target and Wall Street raises the next one part of the way toward what you made.</p>
       </details>
     </main>`;
@@ -601,6 +636,7 @@ function renderSelect() {
 // ---------------------------------------------------------------- input
 app.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
+  if (anim && el?.dataset.act !== 'music') return anim.stop(); // tap anywhere to skip the results
   if (!el || el.disabled) return;
   ensureMusic();
   const act = el.dataset.act;
@@ -639,6 +675,7 @@ app.addEventListener('click', (e) => {
 
   if (act !== 'fire') fireArmed = null;
   const phaseBefore = game.s.phase;
+  const quartersBefore = game.s.history.length;
   if (act === 'close') sheet = null;
   else if (act === 'seat') sheet = { kind: 'seat', unit: el.dataset.unit };
   else if (act === 'emp') sheet = { kind: 'emp', id: el.dataset.emp };
@@ -659,17 +696,32 @@ app.addEventListener('click', (e) => {
   else if (act === 'end') game.endQuarter();
   else if (act === 'perk') { game.choosePerk(el.dataset.id); sfx('perk'); }
   else if (act === 'next') game.nextQuarter();
-  else if (act === 'mulligan') game.mulligan();
+  else if (act === 'perkinfo') sheet = { kind: 'perk', id: el.dataset.id };
+  else if (act === 'useperk') { if (game.usePerk(el.dataset.id)) { sfx('perk'); sheet = null; } }
 
   const s = game.s;
   if (phaseBefore !== s.phase) sheet = null;
-  if (phaseBefore !== s.phase && (s.phase === 'report' || s.phase === 'over')) {
-    const last = s.history[s.history.length - 1];
-    sfx(s.phase === 'over' ? (s.over.win ? 'perk' : 'bad') : last && last.hit ? 'good' : 'bad');
+  if (s.history.length !== quartersBefore) {
+    const verdict = () => sfx(s.phase === 'over' ? (s.over.win ? 'perk' : 'bad') : s.results.hit ? 'good' : 'bad');
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) verdict();
+    else {
+      anim = {};
+      app.classList.add('playing');
+      render();
+      window.scrollTo(0, 0);
+      anim.stop = playResults(app, s.results, { sfx, verdict, done: () => { anim = null; app.classList.remove('playing'); render(); window.scrollTo(0, 0); } });
+      return;
+    }
   }
   render();
-  if (phaseBefore !== s.phase) window.scrollTo(0, 0);
+  if (phaseBefore !== s.phase) scrollToStep();
 });
+
+/** Top of the page, except for a Curveball: its picture, story and choices should fit on one screen. */
+function scrollToStep() {
+  const box = document.querySelector('.curveball');
+  window.scrollTo(0, box ? box.getBoundingClientRect().top + window.scrollY - document.querySelector('.topbar').offsetHeight - 6 : 0);
+}
 
 // ---------------------------------------------------------------- boot
 const params = new URLSearchParams(location.search);
@@ -681,6 +733,7 @@ function boot() {
   } else game = params.get('seed') ? null : load();
   if (game) seenLog = game.s.log.length;
   render();
+  scrollToStep();
 }
 async function start() {
   const style = params.get('style');

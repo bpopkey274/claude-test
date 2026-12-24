@@ -25,5 +25,7 @@ Phone only: 390 px wide, one hand, one thumb. Bigger screens just show a phone i
 - Show the number and the consequence before the tap, not after.
 - If something is locked, say why on the card itself.
 - The most important thing is visible without scrolling.
+- While staffing up, the news sits above the step. A Curveball and the results come before the news.
+- Your Perks are always on the Play screen. A gold edge means there's a button to press.
 - Every step says where you are: "STEP 2/4 · CURVEBALL".
-- Respect `prefers-reduced-motion`. Any animation can be skipped with a tap.
+- Respect `prefers-reduced-motion`. Any animation can be skipped with a tap. The results animation (`js/results.js`) only plays back `s.results`; it never decides anything.

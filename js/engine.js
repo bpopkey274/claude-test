@@ -1,18 +1,20 @@
 // Core game engine. No DOM access here so it can be run headless (see tests/evals.js).
 import { CEOS } from './ceos.js';
-import { ACTIONS, EVENTS, PERKS, SCANDAL_EVENT, PENDING, companyName } from './content.js';
+import { ACTIONS, EVENTS, SCANDAL_EVENT, PENDING, companyName } from './content.js';
+import { PERKS } from './perks.js';
 import { BOARD_APPROACHES } from './board.js';
 import * as Staff from './staff.js';
 
 export const MAX_QUARTERS = 12;
 /** Bump when old saves can't load into the new rules. */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 const BASE_TARGET = 1.5;     // $M profit expected in Q1
 const TARGET_GROWTH = 1.17;  // Wall Street wants 17% more profit every quarter
 const COST_CREEP = 0.02;     // bloat: recurring costs creep up every quarter
 const GROWTH_FLOOR = 0.01;   // growth drifts back toward this every quarter (market saturation)
 const GROWTH_DECAY = 0.2;
 const GROWTH_SOFTCAP = 0.06;  // growth above this only counts at half strength (markets saturate)
+const SAME_STYLE_WEIGHT = 1.8;  // Perks from a playstyle you already have show up this much more often
 const RATCHET = 0.4;         // after a big quarter, Wall Street raises the bar 40% of the way toward what you just made
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -63,6 +65,10 @@ export class Game {
       hand: [],
       perks: [],
       perkChoices: null,
+      perkData: {},      // what a Perk remembers for the whole run (scapegoats so far...)
+      perkUsed: {},      // Perk id -> quarter it was last used, for once-a-quarter Perks
+      perkMoney: {},     // Perk id -> profit it made this quarter, for the results screen
+      results: null,     // step-by-step breakdown of the last quarter, for the results screen
       phase: 'plan',
       event: null,
       staff: [],
@@ -88,7 +94,6 @@ export class Game {
       lockedOut: false,
       quarterLosses: { morale: 0, rep: 0 },
       abilityLast: {},
-      mulliganUsed: false,
       history: [],
       log: [],
       totalProfit: 0,
@@ -102,6 +107,8 @@ export class Game {
     Staff.startingStaff(g);
     g.log(`You are now CEO of ${s.company}. Wall Street expects more profit every single quarter. Good luck.`, 'system', g.ceoId);
     g.startQuarter();
+    s.perkChoices = g.rollDraft();
+    s.phase = 'draft';
     return g;
   }
 
@@ -228,7 +235,7 @@ export class Game {
     s.breakdown = [];
     s.announced = false;
     s.quarterLosses = { morale: 0, rep: 0 };
-    s.mulliganUsed = false;
+    s.perkMoney = {};
     s.lockedOut = false;
     s.ap = s.apMax;
     s.unitBonus = {};
@@ -243,7 +250,9 @@ export class Game {
       s.deferredRevHit = 0;
     }
 
-    // delayed effects from earlier cards (moonshots, partnerships...)
+    Staff.recoveries(this);
+
+    // delayed effects from earlier Moves (moonshots, partnerships...)
     const due = (s.pending || []).filter((p) => p.q === s.quarter);
     s.pending = (s.pending || []).filter((p) => p.q !== s.quarter);
     due.forEach((p) => PENDING[p.id] && this.from(`move:${p.id}`, () => PENDING[p.id](this, p)));
@@ -267,6 +276,29 @@ export class Game {
       this.log(`With no CEO, an interim committee handles "${ev.title}" and picks: ${choices[idx].label}.`, 'bad', this.ceoId);
       this.applyChoice(choices[idx]);
     }
+  }
+
+  // ---------- Perks ----------
+  /** Money a Perk makes (or saves) this quarter. Goes straight to profit and is credited to the Perk on the results screen. */
+  perkProfit(id, x) {
+    this.overhead(-x, PERKS[id].name);
+    this.credit(id, x);
+  }
+  credit(id, x) { this.s.perkMoney[id] = (this.s.perkMoney[id] || 0) + x; }
+  /** Perks with a once-a-quarter button. Returns { ok, why }. */
+  perkState(id) {
+    const u = PERKS[id]?.use;
+    if (!u || !this.has(id) || this.s.over) return { ok: false, why: '' };
+    if (this.s.perkUsed[id] === this.s.quarter) return { ok: false, why: 'Used this quarter' };
+    if (!u.phases.includes(this.s.phase)) return { ok: false, why: u.when };
+    const r = u.can ? u.can(this) : true;
+    return r === true ? { ok: true, why: '' } : { ok: false, why: r };
+  }
+  usePerk(id) {
+    if (!this.perkState(id).ok) return false;
+    this.s.perkUsed[id] = this.s.quarter;
+    this.from(`perk:${id}`, () => PERKS[id].use.run(this));
+    return true;
   }
 
   // ---------- planning (staffing) ----------
@@ -339,19 +371,17 @@ export class Game {
     s.hand = hand;
   }
 
-  mulligan() {
-    const s = this.s;
-    if (!this.has('mulligan') || s.mulliganUsed || s.phase !== 'actions') return;
-    s.mulliganUsed = true;
-    this.drawHand();
-    this.log('Mulligan: you threw out the strategy deck and asked for a new one.', 'info', 'perk:mulligan');
-  }
-
   pickEvent() {
     const s = this.s;
     if (this.chance(s.skeletons / 100)) {
       s.event = { id: SCANDAL_EVENT.id };
       s.skeletons = Math.max(0, s.skeletons - 20);
+      if (this.has('badpress')) {
+        const rev = s.revenue * 0.25;
+        this.tempRev(rev, PERKS.badpress.name);
+        this.credit('badpress', rev * (1 - s.varCost));
+        this.log('The scandal is good for business. Sales has asked when the next one is.', 'good', 'perk:badpress');
+      }
       return;
     }
     const immune = this.cls.immuneTags || [];
@@ -426,7 +456,7 @@ export class Game {
     s.ap -= 1;
     s.hand.splice(handIdx, 1);
     this.from(`move:${id}`, () => a.play(this));
-    if (this.has('synergy')) this.tempRev(0.4, 'Synergy');
+    if (this.has('synergy')) { this.tempRev(0.4, PERKS.synergy.name); this.credit('synergy', 0.4 * (1 - s.varCost)); }
     this.from(this.ceoId, () => this.cls.onCard?.(this, id));
   }
 
@@ -459,7 +489,8 @@ export class Game {
     const s = this.s;
     if (s.phase !== 'actions') return;
 
-    const staffGrowth = Staff.applyStaff(this);
+    const staff = Staff.applyStaff(this);
+    const staffGrowth = staff.growth;
     this.from(this.ceoId, () => this.cls.onEndQuarter?.(this));
     if (this.has('think_tank')) this.meter(5);
 
@@ -469,8 +500,10 @@ export class Game {
       this.log('Morale is in the basement. People are quietly leaving; growth slips.', 'bad', 'ui:quit');
     }
 
-    let effGrowth = s.growth + staffGrowth + (s.morale - 50) / 1000 + (s.rep - 50) / 1000 + (this.cls.growthBonus ? this.cls.growthBonus(this) : 0);
-    if (effGrowth > GROWTH_SOFTCAP) effGrowth = GROWTH_SOFTCAP + (effGrowth - GROWTH_SOFTCAP) * 0.5;
+    const softcap = (x) => (x > GROWTH_SOFTCAP ? GROWTH_SOFTCAP + (x - GROWTH_SOFTCAP) * 0.5 : x);
+    const otherGrowth = s.growth + (s.morale - 50) / 1000 + (s.rep - 50) / 1000 + (this.cls.growthBonus ? this.cls.growthBonus(this) : 0);
+    const effGrowth = softcap(otherGrowth + staffGrowth);
+    const productRev = s.revenue * (effGrowth - softcap(otherGrowth));
     s.revenue = Math.max(1, s.revenue * (1 + effGrowth));
     s.costs = s.costs * (1 + COST_CREEP);
     s.growth += (GROWTH_FLOOR - s.growth) * GROWTH_DECAY;
@@ -483,6 +516,7 @@ export class Game {
     const hit = profit >= target;
 
     s.history.push({ q: s.quarter, revenue: r2(qRev), costs: r2(cogs + s.costs + s.tempCost), cogs: r2(cogs), fixed: r2(s.costs), oneOff: r2(s.tempCost), profit: r2(profit), target, hit, growth: effGrowth });
+    s.results = this.breakdownSteps(profit, target, productRev, staff);
     s.totalProfit += profit;
     s.lastProfit = profit;
     const oldComp = s.comp;
@@ -517,6 +551,28 @@ export class Game {
       return;
     }
     this.finishQuarter();
+  }
+
+  /** The quarter as a list of steps that add up exactly to the profit: the bills first, then everything that pays them. */
+  breakdownSteps(profit, target, productRev, { scores, parts, sales, ops }) {
+    const s = this.s;
+    const net = 1 - s.varCost;
+    const perkSteps = Object.entries(s.perkMoney).map(([id, amount]) => ({ kind: 'perk', id, amount }));
+    const perkSum = perkSteps.reduce((a, p) => a + p.amount, 0);
+    const amounts = { product: productRev * net, sales: sales * net, ops, legal: 0 };
+    const depts = Staff.UNIT_IDS.map((u) => ({ kind: 'dept', id: u, score: scores[u], perks: parts[u], amount: amounts[u], text: Staff.unitEffectText(this, u, scores[u]) }));
+    const business = (s.revenue - productRev) * net;
+    const deptSum = depts.reduce((a, d) => a + d.amount, 0);
+    const perkRev = ['badpress', 'synergy'].reduce((a, id) => a + (s.perkMoney[id] || 0), 0); // already inside tempRev
+    const deals = (s.tempRev - sales) * net - perkRev;
+    const steps = [
+      { kind: 'bills', amount: profit - business - deals - deptSum - perkSum },
+      { kind: 'business', amount: business },
+      ...(Math.abs(deals) > 0.005 ? [{ kind: 'deals', amount: deals }] : []),
+      ...depts,
+      ...perkSteps,
+    ];
+    return { profit, target, hit: profit >= target, steps: steps.map((x) => ({ ...x, amount: r2(x.amount) })) };
   }
 
   /** After results (and any board meeting): decide if the run is over. */
@@ -571,13 +627,21 @@ export class Game {
     const pool = Object.keys(PERKS).filter(
       (id) => !this.s.perks.includes(id) && (!PERKS[id].cls || PERKS[id].cls === this.s.classId)
     );
+    const styles = new Set(this.s.perks.map((id) => PERKS[id].style).filter(Boolean));
     const out = [];
     while (out.length < 3 && pool.length) {
-      const id = this.weightedPick(pool, (p) => PERKS[p].weight || 1);
+      const id = this.weightedPick(pool, (p) => (PERKS[p].weight || 1) * (styles.has(PERKS[p].style) ? SAME_STYLE_WEIGHT : 1));
       out.push(id);
       pool.splice(pool.indexOf(id), 1);
     }
     return out;
+  }
+
+  /** Before Q1: three Perks from three different playstyles. */
+  rollDraft() {
+    const styles = [...new Set(Object.values(PERKS).map((p) => p.style).filter(Boolean))];
+    styles.splice(Math.floor(this.rand() * styles.length), 1);
+    return styles.map((st) => this.pick(Object.keys(PERKS).filter((id) => PERKS[id].style === st)));
   }
 
   choosePerk(id) {
@@ -587,6 +651,7 @@ export class Game {
     this.from(`perk:${id}`, () => PERKS[id].apply?.(this));
     this.log(`Perk acquired: ${PERKS[id].name}`, 'good', `perk:${id}`);
     s.perkChoices = null;
+    if (s.phase === 'draft') s.phase = 'plan';
   }
 
   nextQuarter() {
