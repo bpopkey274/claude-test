@@ -7,7 +7,7 @@ import * as Staff from './staff.js';
 
 export const MAX_QUARTERS = 12;
 /** Bump when old saves can't load into the new rules. */
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 const BASE_TARGET = 1.5;     // $M profit expected in Q1
 const TARGET_GROWTH = 1.17;  // Wall Street wants 17% more profit every quarter
 const COST_CREEP = 0.02;     // bloat: recurring costs creep up every quarter
@@ -158,7 +158,7 @@ export class Game {
   has(perkId) { return this.s.perks.includes(perkId); }
   /** Profit target: the base curve, raised part of the way toward last quarter's profit if you blew past it. */
   target(q = this.s.quarter) {
-    const curve = BASE_TARGET * Math.pow(TARGET_GROWTH, q - 1) * this.s.targetMult;
+    const curve = BASE_TARGET * Math.pow(TARGET_GROWTH, q - 1) * this.s.targetMult * (1 + (this.cls.targetClimb || 0) * (q - 1));
     const last = this.s.lastProfit || 0;
     const t = last > curve ? curve + (last - curve) * RATCHET : curve;
     return r2(t * (q === this.s.quarter ? 1 + (this.s.targetAdj || 0) : 1));

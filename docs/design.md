@@ -51,12 +51,14 @@ Judge a change with `--runs 50`. Ten runs is only good for spotting crashes. Sav
 | Burned out is its own state | The Candle needs to tell burnout from a sabbatical. Both miss the quarter. |
 | The Axe pays for 3 firings a quarter | Hiring and firing everyone in sight earns under $1M a quarter. The evals check it. |
 | Shuffles use `g.shuffle()` | Sorting with a random comparator gave different games in different browsers, and favored some stats. |
-| Technoking Targets are 10% lower | With fair shuffling they fell well behind the others. |
-| Emperor Targets are 50% higher, Patriarch 40% | They won too often on autopilot. It's in their Weaknesses, so you know before you pick. |
+| Heat gives the Technoking growth, and legal fees only start above 40 Heat | Every other CEO's meter builds something. Heat only cost money, so the chaos never paid off. |
+| First Principles works better with a strong Product team | It was a coin flip you couldn't influence. Now skill helps. |
+| Technoking Targets are 30% higher | Pays for the two changes above. |
+| Patriarch Targets climb an extra 5 points a quarter (`targetClimb`) | 40% higher from Q1 meant losing early and coasting late. This fits the long game. |
+| Emperor Targets are 50% higher | They won too often on autopilot. It's in their Weaknesses, so you know before you pick. |
 | Results are a list of steps that add up to the profit | The animation, the evals and the player all see the same sum. |
 | Content and art are separate | Text, rules and pictures change at different speeds, and by different hands. |
 
 ## Known issues
 
-- Random tapping wins 14% of runs with the Emperor, just inside the 15% band.
-- The Technoking is the hardest: the smart bot wins 34% and is out by Q4 in 26% of runs.
+- Random tapping wins 14% of runs with the Emperor on the evals' seeds, but about 20% over 300 other seeds. That's over the 15% band.
