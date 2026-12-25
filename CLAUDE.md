@@ -22,6 +22,7 @@ Open any screen directly: `index.html?test=perk&ceo=technoking&q=5`. The list is
 - **No DOM in the rules.** `engine.js`, `content.js`, `staff.js`, `ceos.js`, `board.js` run in Node.
 - **State is JSON.** Everything in `g.s` must survive `JSON.stringify`. If old saves can't load, bump `SAVE_VERSION` in `js/engine.js`.
 - **Test links never touch a saved run or the scores.**
+- **Every text a player sees exists in every language.** Rules stay in English; screens translate with `t`. The evals fail otherwise.
 - **Use the words in the glossary** on screen, in docs and in chat.
 
 ## Read first
@@ -32,6 +33,7 @@ Open any screen directly: `index.html?test=perk&ceo=technoking&q=5`. The list is
 | write a joke, a Perk, a Curveball, a Move or Staff Drama | `docs/voice.md` |
 | write a scene, draw a picture, add or change a style | `docs/art.md` |
 | change a screen | `docs/ui.md` |
+| add or change any text, or add a language | `docs/languages.md` |
 | add a Perk, change a number or a rule | `docs/design.md` |
 
 Taste goes in those docs. Exact values live in one data file each. Anything a computer can check goes in the evals.

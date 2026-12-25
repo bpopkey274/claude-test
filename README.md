@@ -25,6 +25,7 @@ Plain HTML + CSS + JavaScript modules. No build step, no dependencies.
 | `js/playout.js` | When things happen while it plays |
 | `js/contribution.js` | What a tap is worth, and what the CEO thinks it's worth |
 | `js/ui.js` | Shared pieces, including the one card used for everything you can pick |
+| `js/i18n.js`, `js/lang/` | Languages: how text is translated, and one file per language |
 | `js/testlinks.js` | Links that open any screen directly |
 | `js/audio.js` | Synthesized lo-fi chiptune loop and sound effects |
 | `css/style.css` | Layout only, phone-sized |
@@ -33,7 +34,7 @@ Plain HTML + CSS + JavaScript modules. No build step, no dependencies.
 | `fonts/` | Anton (headlines) and Barlow (text) for the paper style. Pixelify Sans, Atkinson Hyperlegible Mono and Press Start 2P for the pixel style. All SIL OFL |
 | `tests/` | The evals, the bots they use, the saved baseline, phone screenshots |
 
-Working on the game? Start with [CLAUDE.md](CLAUDE.md). It says which of the docs to read when: [glossary](docs/glossary.md), [voice](docs/voice.md), [art](docs/art.md), [UI](docs/ui.md), [design](docs/design.md).
+Working on the game? Start with [CLAUDE.md](CLAUDE.md). It says which of the docs to read when: [glossary](docs/glossary.md), [voice](docs/voice.md), [art](docs/art.md), [UI](docs/ui.md), [languages](docs/languages.md), [design](docs/design.md).
 
 ### Run locally
 
