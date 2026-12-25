@@ -59,7 +59,7 @@ The bands are in `BANDS` in `tests/evals.js`, and that's the only place they're 
 - The Board says no often enough to be worth preparing for.
 - No single Action is a must-pick, and the economy doesn't run away.
 
-Judge a change with `--runs 50`. Ten runs is only good for spotting crashes. Save a new baseline when a change is meant to move the numbers.
+A sensible player should win 40 to 50% with every CEO. At 50 runs that's only good to about 14 points either way, so the check allows for the noise. To tune a CEO, use `--runs 400`. Ten runs is only good for spotting crashes. Save a new baseline when a change is meant to move the numbers.
 
 ## Decisions
 
@@ -82,6 +82,7 @@ Judge a change with `--runs 50`. Ten runs is only good for spotting crashes. Sav
 | You pick a Perk after every quarter, hit or miss | A run that starts badly still gets to build a playstyle. |
 | You pick a Perk before Q1 | The run has a plan from the first tap. |
 | The Axe may earn 35% of a quarter's product money at most | Laying everybody off is a style, not an exploit. The evals check it. |
+| CEOs are balanced at the Board, not with Targets | A CEO who earns more gets higher Targets after every good quarter, so earnings and Targets mostly cancel out. Patience doesn't. One point for every director is worth up to 25 points of win rate, so change it in small steps. |
 | Pivot King may relaunch more than the others | Their products fade twice as fast. Relaunching is the character. |
 | Tapping while the quarter runs earns $1,000 a tap, 100 taps at most | You should feel busy and matter very little. That's the joke. It can still tip a very close quarter, and the CEO will never let it go. |
 | The forecast is exact when there is no luck in it, and absent when there is | Tension comes from watching it happen, not from hiding numbers. |

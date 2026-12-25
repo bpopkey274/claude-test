@@ -4,7 +4,7 @@
 //   earnMult(g, p, stage)  what this CEO does to a product's earnings; flat(g): $M a quarter, shown as flatLabel
 //   fade         how fast Fading goes for them (2 is twice as fast)
 //   spendMult, relaunchMult, targetMult, targetClimb, maxStrikes, repCap, calm (misses cost no morale), noPoaching, hireLevel, shrugOff, immune
-//   boardExtra(g)  extra patience for every director
+//   boardExtra(g, quarter)  extra patience for every director; below zero is less
 //   meter: { label } the CEO Meter, 0 to 100, stored in g.s.c.meter (its color lives in art/<style>/theme.css)
 //   abilities: CEO Powers [{ id, name, scene, when: ['plan'|'stop'], cooldown, cost, target, desc, can(g) -> true|why not, run(g, target) }]
 //   events: Curveballs only they get (same shape as content.js EVENTS)
@@ -126,7 +126,7 @@ export const CEOS = {
       'People are afraid to send you an invoice: everything costs 25% less.',
     ],
     cons: [
-      'You did it before, so you can do it again: Targets are 10% higher.',
+      'The Board was there the last time you did this: at the final Board Meeting every director has 1 more patience.',
       'Killing a product costs 12 Brand Loyalty.',
       'Stars would rather not: people you hire start a level lower.',
       'Every Founder Override gives every director 1 more patience at the next Board Meeting.',
@@ -134,12 +134,11 @@ export const CEOS = {
     start: { products: [['toaster', 1], ['rock', 2]], jobs: ['keeper', 'seller', 'talker'] },
     founder: true,
     spendMult: 0.75,
-    targetMult: 1.1,
     hireLevel: -1,
     fade: 0.5,
     init(g) { Object.assign(g.s.c, { meter: 20, overrides: 0, armed: false }); },
     earnMult: (g, p, st) => (st === 'fading' || st === 'steady' ? 1 + g.s.c.meter / 125 : 1),
-    boardExtra: (g) => Math.min(2, g.s.c.overrides),
+    boardExtra: (g, quarter) => Math.min(2, g.s.c.overrides) + (quarter === 8 ? 1 : 0),
     onEnd(g) { g.meter(6); if ([4, 8].includes(g.s.quarter)) g.s.c.boardNext = true; },
     onStart(g) { if (g.s.c.boardNext) { g.s.c.overrides = 0; g.s.c.boardNext = false; } },
     onKill(g) { g.meter(-12); },
@@ -197,6 +196,8 @@ export const CEOS = {
       'All press is press: every 2.5 points of Regulatory Heat make all products earn 1% more.',
       'Hardcore: everyone learns half as fast again.',
       'Cult of Personality: 30% of the time, losing rep just doesn\'t happen.',
+      'Nobody dares to predict you: Targets are 10% lower.',
+      "The directors follow you online and don't want a reply: each has 2 less patience.",
     ],
     cons: [
       'Heat grows by 4 every quarter. Above 50 there are lawyers to pay. At 100 there is a hearing.',
@@ -206,7 +207,8 @@ export const CEOS = {
     ],
     start: { products: [['umbrella', 1], ['box', 0]], jobs: ['maker', 'seller', 'keeper', 'talker'] },
     shrugOff: 0.3,
-    targetMult: 1,
+    targetMult: 0.9,
+    boardExtra: () => -2,
     init(g) { Object.assign(g.s.c, { meter: 35, timer: 3 }); },
     earnMult: (g) => 1 + g.s.c.meter / 250,
     flatLabel: 'Lawyers',

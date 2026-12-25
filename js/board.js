@@ -39,7 +39,7 @@ export function rollDirectors(g, quarter) {
   const pool = g.shuffle(Object.keys(DIRECTORS).filter((id) => !last.includes(id)));
   g.s.nextBoard = { quarter, ids: pool.slice(0, 3) };
 }
-export const patienceOf = (g, id, quarter) => PATIENCE[quarter] + clamp(DIRECTORS[id].count(g), 0, 2) + (g.s.boardBonus || 0) + (g.cls.boardExtra?.(g) || 0);
+export const patienceOf = (g, id, quarter) => PATIENCE[quarter] + clamp(DIRECTORS[id].count(g), 0, 2) + (g.s.boardBonus || 0) + (g.cls.boardExtra?.(g, quarter) || 0);
 
 export function openBoard(g) {
   const { quarter, ids } = g.s.nextBoard;

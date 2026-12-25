@@ -128,66 +128,66 @@
   "emperor": {
    "greedy": {
     "win": 38,
-    "avgQ": 7.7,
+    "avgQ": 7.8,
     "earlyDeath": 0,
-    "medScore": 324.9,
-    "hitRate": 78,
+    "medScore": 358.6,
+    "hitRate": 82,
     "medRatio": 0.99,
-    "people": 6.5,
+    "people": 6.7,
     "products": 3.1,
-    "level": 3.8,
-    "cash": 61,
-    "boardWin": 62,
-    "board": "53/85",
+    "level": 3.9,
+    "cash": 72,
+    "boardWin": 63,
+    "board": "55/87",
     "causes": {
-     "Fired": 15,
+     "Fired": 13,
      "won": 19,
-     "The Board took the company public without you": 16
+     "The Board took the company public without you": 18
     },
     "topCards": [
      [
       "relaunch",
-      0.25
+      0.24
      ],
      [
       "squeeze",
-      0.14
+      0.12
      ],
      [
       "launch",
       0.09
      ],
      [
-      "marketing",
+      "em_keynote",
       0.04
      ],
      [
-      "em_keynote",
+      "guidance",
       0.04
      ]
     ],
     "abilities": {
-     "override": 1,
-     "newbox": 2.1,
-     "shredder": 0.3,
-     "openfloor": 0.9
+     "override": 0.9,
+     "newbox": 2.3,
+     "shredder": 0.5,
+     "openfloor": 1
     },
-    "actions": 24.3,
-    "variety": 49
+    "actions": 24.7,
+    "variety": 53
    },
    "random": {
     "win": 0,
-    "avgQ": 3.5,
-    "earlyDeath": 92,
-    "medScore": 16.4,
-    "hitRate": 13,
-    "medRatio": 0.44,
-    "people": 5.4,
-    "products": 2.4,
-    "level": 2.5,
+    "avgQ": 3.8,
+    "earlyDeath": 82,
+    "medScore": 16.9,
+    "hitRate": 18,
+    "medRatio": 0.39,
+    "people": 5.6,
+    "products": 2.3,
+    "level": 2.6,
     "cash": 4,
-    "boardWin": 0,
-    "board": "0/4",
+    "boardWin": 10,
+    "board": "1/10",
     "causes": {
      "Fired": 49,
      "Bankrupt": 1
@@ -215,12 +215,12 @@
      ]
     ],
     "abilities": {
-     "override": 2,
-     "newbox": 0.2,
+     "override": 2.1,
+     "newbox": 0.3,
      "openfloor": 0.3,
      "shredder": 0
     },
-    "actions": 10.8,
+    "actions": 11.6,
     "variety": 52
    },
    "idle": {
@@ -229,7 +229,7 @@
     "earlyDeath": 100,
     "medScore": 6.3,
     "hitRate": 1,
-    "medRatio": 0.13,
+    "medRatio": 0.14,
     "people": 5,
     "products": 2,
     "level": 2.2,
@@ -247,73 +247,73 @@
   },
   "technoking": {
    "greedy": {
-    "win": 28,
-    "avgQ": 7.5,
-    "earlyDeath": 2,
-    "medScore": 358.5,
-    "hitRate": 72,
-    "medRatio": 0.9,
-    "people": 6.6,
-    "products": 2.3,
-    "level": 4.1,
-    "cash": 38,
-    "boardWin": 61,
-    "board": "48/79",
+    "win": 42,
+    "avgQ": 7.8,
+    "earlyDeath": 0,
+    "medScore": 370.9,
+    "hitRate": 75,
+    "medRatio": 0.94,
+    "people": 6.1,
+    "products": 2.6,
+    "level": 4.2,
+    "cash": 58,
+    "boardWin": 82,
+    "board": "67/82",
     "causes": {
-     "The Board took the company public without you": 16,
-     "Fired": 19,
-     "won": 14,
-     "Bankrupt": 1
+     "The Board took the company public without you": 11,
+     "Fired": 14,
+     "won": 21,
+     "Bankrupt": 4
     },
     "topCards": [
      [
       "relaunch",
-      0.18
-     ],
-     [
-      "launch",
-      0.12
+      0.19
      ],
      [
       "squeeze",
       0.12
      ],
      [
-      "bundle",
-      0.05
+      "launch",
+      0.11
      ],
      [
-      "marketing",
+      "bundle",
       0.04
+     ],
+     [
+      "tk_rocket",
+      0.03
      ]
     ],
     "abilities": {
      "post": 5.5,
-     "firstprinciples": 2.4,
+     "firstprinciples": 2.5,
      "hardcore": 1.3,
      "shredder": 0.4,
-     "newbox": 0.7,
-     "openfloor": 0.8
+     "openfloor": 0.9,
+     "newbox": 1
     },
-    "actions": 24,
-    "variety": 54
+    "actions": 25,
+    "variety": 53
    },
    "random": {
     "win": 0,
-    "avgQ": 4.3,
-    "earlyDeath": 56,
+    "avgQ": 4.6,
+    "earlyDeath": 48,
     "medScore": 24.1,
-    "hitRate": 27,
-    "medRatio": 0.1,
-    "people": 3.9,
+    "hitRate": 28,
+    "medRatio": 0.07,
+    "people": 3.8,
     "products": 1.8,
-    "level": 3.4,
-    "cash": 3,
-    "boardWin": 23,
-    "board": "6/26",
+    "level": 3.5,
+    "cash": 2,
+    "boardWin": 64,
+    "board": "18/28",
     "causes": {
-     "Bankrupt": 14,
-     "Fired": 36
+     "Bankrupt": 18,
+     "Fired": 32
     },
     "topCards": [
      [
@@ -322,7 +322,7 @@
      ],
      [
       "launch",
-      0.17
+      0.16
      ],
      [
       "relaunch",
@@ -333,37 +333,37 @@
       0.04
      ],
      [
-      "recall",
+      "corneroffice",
       0.03
      ]
     ],
     "abilities": {
-     "post": 4.2,
-     "firstprinciples": 1.6,
-     "hardcore": 1.4,
+     "post": 4.5,
+     "firstprinciples": 1.7,
+     "hardcore": 1.5,
      "openfloor": 0.4,
      "newbox": 0.1,
      "shredder": 0
     },
-    "actions": 13,
+    "actions": 13.8,
     "variety": 54
    },
    "idle": {
     "win": 0,
-    "avgQ": 3.5,
+    "avgQ": 3.7,
     "earlyDeath": 96,
-    "medScore": 9.9,
-    "hitRate": 13,
-    "medRatio": 0.07,
-    "people": 5.2,
+    "medScore": 9.7,
+    "hitRate": 16,
+    "medRatio": 0,
+    "people": 5.3,
     "products": 2,
     "level": 2.9,
     "cash": 8,
     "boardWin": 0,
     "board": "0/2",
     "causes": {
-     "Fired": 48,
-     "Bankrupt": 2
+     "Fired": 47,
+     "Bankrupt": 3
     },
     "topCards": [],
     "abilities": {},
@@ -497,122 +497,122 @@
   },
   "perks": {
    "scapegoat": {
-    "owned": 101,
-    "win": 40,
+    "owned": 99,
+    "win": 43,
     "first": 16,
-    "firstWin": 38
+    "firstWin": 19
    },
    "severance": {
-    "owned": 88,
-    "win": 40,
+    "owned": 78,
+    "win": 37,
     "first": 3,
     "firstWin": 100
    },
    "openfloor": {
-    "owned": 81,
-    "win": 43,
+    "owned": 79,
+    "win": 39,
     "first": 9,
-    "firstWin": 44
+    "firstWin": 33
    },
    "skeletoncrew": {
-    "owned": 98,
-    "win": 39,
+    "owned": 105,
+    "win": 45,
     "first": 14,
     "firstWin": 64
    },
    "badpress": {
-    "owned": 97,
-    "win": 42,
+    "owned": 108,
+    "win": 44,
     "first": 7,
     "firstWin": 57
    },
    "shredder": {
-    "owned": 80,
-    "win": 48,
+    "owned": 81,
+    "win": 43,
     "first": 6,
-    "firstWin": 50
+    "firstWin": 33
    },
    "hats": {
-    "owned": 42,
-    "win": 40,
+    "owned": 43,
+    "win": 53,
     "first": 5,
-    "firstWin": 40
+    "firstWin": 60
    },
    "lonewolf": {
-    "owned": 29,
-    "win": 41,
+    "owned": 36,
+    "win": 44,
     "first": 0,
     "firstWin": null
    },
    "tenx": {
-    "owned": 68,
-    "win": 46,
+    "owned": 67,
+    "win": 51,
     "first": 17,
-    "firstWin": 24
-   },
-   "burning": {
-    "owned": 70,
-    "win": 29,
-    "first": 7,
     "firstWin": 29
    },
+   "burning": {
+    "owned": 68,
+    "win": 37,
+    "first": 7,
+    "firstWin": 57
+   },
    "hamster": {
-    "owned": 96,
-    "win": 34,
+    "owned": 97,
+    "win": 40,
     "first": 39,
-    "firstWin": 21
+    "firstWin": 28
    },
    "nappods": {
-    "owned": 61,
-    "win": 34,
+    "owned": 60,
+    "win": 43,
     "first": 5,
-    "firstWin": 40
+    "firstWin": 60
    },
    "newbox": {
-    "owned": 136,
-    "win": 38,
+    "owned": 139,
+    "win": 41,
     "first": 34,
-    "firstWin": 47
+    "firstWin": 53
    },
    "ribbon": {
-    "owned": 114,
+    "owned": 113,
     "win": 47,
     "first": 12,
     "firstWin": 33
    },
    "sequel": {
-    "owned": 116,
-    "win": 46,
+    "owned": 119,
+    "win": 50,
     "first": 26,
-    "firstWin": 54
+    "firstWin": 62
    },
    "wake": {
     "owned": 18,
-    "win": 50,
+    "win": 44,
     "first": 0,
     "firstWin": null
    },
    "uncancelled": {
-    "owned": 20,
+    "owned": 22,
     "win": 55,
     "first": 0,
     "firstWin": null
    },
    "compost": {
-    "owned": 30,
-    "win": 53,
+    "owned": 26,
+    "win": 54,
     "first": 0,
     "firstWin": null
    },
    "extra_ap": {
-    "owned": 71,
-    "win": 44,
+    "owned": 79,
+    "win": 49,
     "first": 0,
     "firstWin": null
    },
    "bigger_hand": {
-    "owned": 17,
-    "win": 53,
+    "owned": 19,
+    "win": 58,
     "first": 0,
     "firstWin": null
    },
@@ -623,8 +623,8 @@
     "firstWin": null
    },
    "fixer": {
-    "owned": 16,
-    "win": 56,
+    "owned": 13,
+    "win": 69,
     "first": 0,
     "firstWin": null
    },
@@ -635,14 +635,14 @@
     "firstWin": null
    },
    "kombucha": {
-    "owned": 5,
-    "win": 40,
+    "owned": 6,
+    "win": 50,
     "first": 0,
     "firstWin": null
    },
    "synergy": {
-    "owned": 68,
-    "win": 43,
+    "owned": 66,
+    "win": 50,
     "first": 0,
     "firstWin": null
    },
@@ -653,14 +653,14 @@
     "firstWin": null
    },
    "loyal_cfo": {
-    "owned": 6,
-    "win": 83,
+    "owned": 5,
+    "win": 60,
     "first": 0,
     "firstWin": null
    },
    "burner": {
     "owned": 2,
-    "win": 0,
+    "win": 50,
     "first": 0,
     "firstWin": null
    },
@@ -672,34 +672,34 @@
    },
    "styles": {
     "axe": {
-     "runs": 93,
-     "win": 42,
-     "forced": 32
+     "runs": 86,
+     "win": 41,
+     "forced": 40
     },
     "closet": {
-     "runs": 93,
+     "runs": 102,
      "win": 44,
-     "forced": 45
+     "forced": 47
     },
     "tiny": {
-     "runs": 44,
-     "win": 48,
+     "runs": 47,
+     "win": 51,
      "forced": 38
     },
     "candle": {
-     "runs": 76,
-     "win": 29,
+     "runs": 77,
+     "win": 39,
      "forced": 48
     },
     "relaunch": {
-     "runs": 130,
-     "win": 43,
-     "forced": 46
+     "runs": 137,
+     "win": 44,
+     "forced": 53
     },
     "graveyard": {
      "runs": 24,
-     "win": 58,
-     "forced": 53
+     "win": 54,
+     "forced": 57
     }
    }
   }

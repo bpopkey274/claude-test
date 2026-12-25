@@ -54,8 +54,8 @@ const CLASSES = Object.keys(CEOS);
 
 // Balance bands: what "healthy" looks like. Tweak these as the design evolves.
 const BANDS = {
-  greedyWinMin: 25, // a reasonable player should win at least this often with every CEO...
-  greedyWinMax: 75, // ...but it shouldn't be a formality
+  greedyWinMin: 40, // a reasonable player should win at least this often with every CEO, give or take the noise of this many runs...
+  greedyWinMax: 50, // ...but it shouldn't be a formality
   classGapMax: 30, // max spread between best and worst CEO win rate (smart bot)
   earlyDeathMax: 35, // % of smart-bot runs that die before Q5
   randomWinMax: 15, // random clicking shouldn't win
@@ -594,8 +594,9 @@ async function balance() {
   const wins = CLASSES.map((c) => out[c].greedy.win);
   for (const cls of CLASSES) {
     const g = out[cls].greedy; const r = out[cls].random; const i = out[cls].idle;
-    if (g.win < BANDS.greedyWinMin) warn(`${cls} looks UNDERPOWERED: smart bot wins ${g.win}% (want ≥${BANDS.greedyWinMin}%)`);
-    if (g.win > BANDS.greedyWinMax) warn(`${cls} looks OVERPOWERED: smart bot wins ${g.win}% (want ≤${BANDS.greedyWinMax}%)`);
+    const noise = 100 / Math.sqrt(RUNS); // two standard errors
+    if (g.win < BANDS.greedyWinMin - noise) warn(`${cls} looks UNDERPOWERED: smart bot wins ${g.win}% (want ≥${BANDS.greedyWinMin}%)`);
+    if (g.win > BANDS.greedyWinMax + noise) warn(`${cls} looks OVERPOWERED: smart bot wins ${g.win}% (want ≤${BANDS.greedyWinMax}%)`);
     if (g.earlyDeath > BANDS.earlyDeathMax) warn(`${cls}: ${g.earlyDeath}% of smart runs die by Q4 (want ≤${BANDS.earlyDeathMax}%): feels "randomly hard"`);
     if (r.win > BANDS.randomWinMax) warn(`${cls}: random clicking wins ${r.win}% (want ≤${BANDS.randomWinMax}%)`);
     if (i.win > BANDS.idleWinMax) warn(`${cls}: doing nothing wins ${i.win}% (want ≤${BANDS.idleWinMax}%)`);
