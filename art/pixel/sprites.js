@@ -199,3 +199,11 @@ export function renderEmployee(e, cls = 'avatar') {
   cache[key] = svg;
   return svg;
 }
+
+/** A desk from the front: the back of a monitor, a mug, wood. The monitor glows when somebody is working. */
+export function renderDesk(on) {
+  const px = (x, y, w, h, c) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;
+  return `<svg class="desk-art" viewBox="0 0 24 10" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${
+    px(0, 5, 24, 2, '#c48a52')}${px(1, 7, 22, 3, '#7d4c2b')}${px(3, 7, 7, 2, '#94603a')}${
+    px(13, 0, 9, 4, '#17111f')}${px(14, 1, 7, 2, on ? '#5fd3ff' : '#33335a')}${px(16, 4, 3, 1, '#17111f')}${on ? px(3, 3, 2, 2, '#fbf6ea') : ''}</svg>`;
+}

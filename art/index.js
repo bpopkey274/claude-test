@@ -41,3 +41,5 @@ export function pictureSvg(key) {
 export const hasIcon = (key) => !!STYLES[current].icons[key];
 export const portrait = (ceoId) => STYLES[current].portrait(ceoId);
 export const employee = (e) => STYLES[current].employee(e);
+/** A desk seen from the front, for the office. `on`: somebody is working at it. */
+export const desk = (on) => STYLES[current].desk(on);

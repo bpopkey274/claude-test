@@ -30,4 +30,7 @@ Phone only: 390 px wide, one hand, one thumb. Bigger screens just show a phone i
 - While staffing up, the news sits above the step. A Curveball and the results come before the news.
 - Your Perks are always on the Play screen. A gold edge means there's a button to press.
 - Every step says where you are: "STEP 2/4 · CURVEBALL".
-- Respect `prefers-reduced-motion`. Any animation can be skipped with a tap. The results animation (`js/results.js`) only plays back `s.results`; it never decides anything.
+- Respect `prefers-reduced-motion`. Any animation can be skipped.
+- The quarter plays out in 8 to 15 seconds, on one screen without scrolling. Tapping is leading there, so skipping has its own button. With reduced motion it runs just as long, so taps are worth the same, but nothing flies around.
+- `js/results.js` plays back a rehearsal of the quarter (`g.rehearse()`) and counts taps. It never decides anything: `g.endQuarter(taps)` does.
+- After a screen where people tap fast, ignore taps for half a second, or they'll pick a Perk by accident.

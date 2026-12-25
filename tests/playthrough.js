@@ -53,6 +53,16 @@ async function play(ceo, from = null) {
     if (!tapped) { problems.push(`${ceo}: nothing left to tap after ${taps} taps`); break; }
     await page.evaluate((sel) => document.querySelector(sel).click(), tapped);
     taps++; used.add(tapped);
+    if (tapped === '[data-act=end]' && ceo === 'pivot' && !used.has('led a quarter')) { // once: watch a whole quarter and lead it
+      used.add('led a quarter');
+      const before = await saved();
+      for (let i = 0; i < 10; i++) await page.locator('.tap-btn').tap();
+      if ((await saved()) !== before) problems.push(`${ceo}: the quarter was saved before it was over`);
+      await page.waitForSelector('.stage', { state: 'detached', timeout: 30000 });
+      const { results } = JSON.parse(await saved());
+      if (results.taps !== 10) problems.push(`${ceo}: tapped 10 times, ${results.taps} counted`);
+      await page.waitForTimeout(500); // the game ignores taps for a moment, in case you're still leading
+    }
     if (taps === 40) { // open a Perk from the strip and close it again
       await page.evaluate(() => document.querySelector('.perk-chip')?.click());
       if (await has('.sheet .perk-status, .sheet .is-perk')) { used.add('perk sheet'); await page.evaluate(() => document.querySelector('.sheet-x').click()); }
@@ -80,7 +90,7 @@ async function play(ceo, from = null) {
 
 const CEOS = ['pivot', 'emperor', 'technoking', 'patriarch'];
 await Promise.all([...CEOS.map((c) => play(c)), ...CEOS.map((c) => play(c, lateRun(c)))]);
-for (const need of ['[data-act=skip]', '[data-act=perk]', '[data-act=useperk]:not(:disabled)', 'perk sheet']) if (!used.has(need)) problems.push(`no run ever used ${need}`);
+for (const need of ['led a quarter', '[data-act=skip]', '[data-act=perk]', '[data-act=useperk]:not(:disabled)', 'perk sheet']) if (!used.has(need)) problems.push(`no run ever used ${need}`);
 // A seed has to mean the same game everywhere, so play some in Node and in the browser and compare where they end up.
 const sameSeed = async (root) => {
   const { playRun, POLICIES } = await import(`${root}tests/policies.js`);

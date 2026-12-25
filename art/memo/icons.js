@@ -5,4 +5,5 @@ export const icons = {
   'dept:product': 'P', 'dept:sales': 'S', 'dept:ops': 'O', 'dept:legal': 'L',
   'ui:music-on': '♪', 'ui:music-off': '♪̸', 'ui:share': '↗', 'ui:close': '✕', 'ui:play': '▸', 'ui:stats': '≡', 'ui:feed': '✎',
   'ui:opportunity': '+', 'ui:threat': '!', 'ui:hit': '✓', 'ui:miss': '✗', 'ui:growth': '↑', 'ui:board': '‖', 'ui:missing': '[to be drawn]',
+  'ui:coin': '$', 'ui:bill': '§', 'ui:wallstreet': 'WS',
 };

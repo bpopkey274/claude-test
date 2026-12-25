@@ -15,6 +15,7 @@ export const TYPES = {
 export const UI_ICONS = [
   'music-on', 'music-off', 'share', 'close', 'play', 'stats', 'feed', 'opportunity', 'threat', 'seat', 'armed', 'board', 'challenge',
   'believer', 'devoted', 'hit', 'miss', 'pay', 'quit', 'hire', 'fired', 'growth', 'missing',
+  'coin', 'bill', 'wallstreet',
 ].map((id) => `ui:${id}`);
 
 export const CATALOG = {};

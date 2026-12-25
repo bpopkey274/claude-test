@@ -16,7 +16,7 @@ const SHOTS = [
   ['employee', 'index.html?test=employee&ceo=pivot&q=5'],
   ['curveball', 'index.html?test=curveball&ceo=technoking&q=5&id=whale'],
   ['moves', 'index.html?test=moves&ceo=technoking&q=5', true],
-  ['results-animation', 'index.html?test=results_play&ceo=emperor&q=5', false, 5200],
+  ['results-animation', 'index.html?test=results_play&ceo=emperor&q=5', false, 3000],
   ['results', 'index.html?test=results&ceo=emperor&q=5'],
   ['perk-details', 'index.html?test=owned&ceo=patriarch&q=5&id=shredder'],
   ['perk', 'index.html?test=perk&ceo=technoking&q=5', true],
@@ -42,7 +42,7 @@ await Promise.all(SHOTS.filter(([name]) => !only || only.includes(name)).map(asy
   await page.goto(base + url, { waitUntil: 'load' });
   await page.evaluate(() => document.fonts.ready);
   if (await page.locator('text=BAD TEST LINK').count()) problems.push(`${name}: bad test link`);
-  if (playFor) { await page.locator('[data-act="end"]').click(); await page.waitForTimeout(playFor); } // the results, part way through
+  if (playFor) { await page.locator('[data-act="end"]').click(); for (let i = 0; i < 12; i++) await page.locator('.tap-btn').tap(); await page.waitForTimeout(playFor); } // the quarter, part way through
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   if (wide > 0 && !url.includes('compare')) problems.push(`${name}: scrolls sideways by ${wide}px`);
   if (full) { // fixed bars would float in the middle of a full-page shot

@@ -1,9 +1,12 @@
-// The end of the quarter, played back: the bills come first, then everything that pays them, one step at a time.
-// The numbers come from engine.js (s.results, whose steps add up to the profit). Nothing here changes the run.
+// The quarter, played out: your office runs for 13 weeks while your profit races Wall Street to the Target, and you tap.
+// What happens comes from engine.js (s.results), when it happens from playout.js. Nothing here decides anything:
+// it counts the taps and hands them to `commit`, which ends the quarter for real.
 import { fmt } from './engine.js';
-import { UNITS } from './staff.js';
+import { UNITS, UNIT_IDS } from './staff.js';
 import { PERKS } from './perks.js';
-import { icon } from '../art/index.js';
+import { playout, mergePerks, isBig, WEEKS, INTRO_MS, VERDICT_MS } from './playout.js';
+import { TAP_VALUE, TAP_MAX, tapMoney, workLine, review, dollars, savedIt, ABSENT } from './contribution.js';
+import { icon, portrait, employee, desk } from '../art/index.js';
 import { esc } from './ui.js';
 
 const LABELS = {
@@ -11,100 +14,218 @@ const LABELS = {
   business: ['ui:believer', 'Customers', 'After cost of goods'],
   deals: ['ui:growth', 'One-offs', 'This quarter only'],
 };
-/** Several people can trigger the same Perk in one department: show it once. */
-const merge = (parts = []) => Object.values(parts.reduce((a, p) => ({ ...a, [p.id]: { id: p.id, add: (a[p.id]?.add || 0) + p.add } }), {})).filter((p) => p.add > 0);
 const signed = (v) => `${v >= 0 ? '+' : ''}${fmt(v)}`;
+const deptText = (d) => (d.id === 'legal' ? d.text.replace('skeletons', 'Skeleton\u00a0risk') : d.text);
 
-function row(step, i) {
+// ---------------------------------------------------------------- after the quarter: the same story, standing still
+function row(step) {
   const dept = step.kind === 'dept';
-  const perks = merge(step.perks);
-  const [glyph, name, sub] = dept ? [`dept:${step.id}`, UNITS[step.id].name, step.text]
+  const [glyph, name, sub] = dept ? [`dept:${step.id}`, UNITS[step.id].name, deptText(step)]
     : step.kind === 'perk' ? [`perk:${step.id}`, PERKS[step.id].name, 'Perk'] : LABELS[step.kind];
-  return `<div class="stage-row" data-step="${i}">${icon(glyph)}
-    <span class="grow"><b>${esc(name)}</b>${esc(sub)}${perks.length ? `<br>${perks.map((p) => `<i class="stage-perk" data-perk="${p.id}">+${p.add} ${esc(PERKS[p.id].name)}</i>`).join('')}` : ''}</span>
-    ${dept ? `<span class="stage-score">${step.score - perks.reduce((a, p) => a + p.add, 0)}</span>` : ''}
-    <b class="stage-amount ${step.amount < 0 ? 'bad' : 'good'}">${dept && !step.amount ? '' : signed(step.amount)}</b></div>`;
+  return `<div class="step-row">${icon(glyph)}
+    <span class="grow"><b>${esc(name)}</b>${esc(sub)}${dept ? mergePerks(step.perks).map((p) => ` <i class="perk-add">+${p.add} ${esc(PERKS[p.id].name)}</i>`).join('') : ''}</span>
+    ${dept ? `<span class="step-score">${step.score}</span>` : ''}
+    <b class="step-amount ${step.amount < 0 ? 'bad' : 'good'}">${dept && !step.amount ? '' : signed(step.amount)}</b></div>`;
 }
+export const stepsHtml = (r) => `<details class="ledger"><summary>▸ WHO MADE WHAT</summary>${r.steps.filter((x) => x.kind !== 'you').map(row).join('')}</details>`;
 
-/** The bar runs from the lowest total to a bit past the Target or the profit, whichever is higher. */
-function scale(r) {
-  let sum = 0; let min = 0; let max = Math.max(r.target, r.profit);
-  r.steps.forEach((s) => { sum += s.amount; min = Math.min(min, sum); max = Math.max(max, sum); });
-  return (v) => Math.max(0, Math.min(100, ((v - min) / ((max - min) * 1.06 || 1)) * 100));
-}
-
-export function stageHtml(r) {
-  return `<div class="box stage" data-act="skip">
-    <div class="stage-head"><div class="step">STEP 4/4 · RESULTS</div>
-    <div class="stage-total">$0.0M</div>
-    <div class="stage-track"><div class="stage-fill"></div><div class="stage-goal" style="left:${scale(r)(r.target)}%"><span>TARGET ${fmt(r.target)}</span></div></div></div>
-    ${r.steps.map(row).join('')}
-    <div class="stage-verdict ${r.hit ? 'good' : 'bad'}">${r.hit ? 'TARGET BEAT' : 'TARGET MISSED'}</div>
-    <p class="stage-skip">Tap to skip</p>
+/** Your contribution, next to everybody else's, at the same scale. */
+export function contributionHtml(r, s) {
+  if (r.earned === undefined || s.lockedOut) return ''; // a save from before this existed, or you weren't there
+  const { revenue } = s.history[s.history.length - 1];
+  const bar = (who, v, text, cls) => `<div class="you-row"><span>${who}</span><div class="track-plain"><i class="${cls}" style="width:${(v / revenue) * 100}%"></i></div><b>${text}</b></div>`;
+  return `<div class="you-card">
+    <div class="portrait">${portrait(s.classId)}</div>
+    <div class="grow">
+      <div class="you-title">${r.earned ? 'TOP PERFORMER: YOU' : 'ON THE ORG CHART: YOU'}</div>
+      ${bar('STAFF', revenue, fmt(revenue), 'them')}
+      ${bar('YOU', r.earned, dollars(r.earned), 'me')}
+    </div>
+    <p>${esc(review(r, s.quarter))}</p>
   </div>`;
 }
 
-/** Plays the stage inside `root`. Returns a function that skips to the end. */
-export function playResults(root, r, { sfx, verdict, done }) {
+// ---------------------------------------------------------------- the office
+function floor(g, step) {
+  const s = g.s;
+  const people = s.staff.filter((e) => e.unit === step.id);
+  const seats = Array.from({ length: Math.max(s.slots[step.id], people.length) }, (_, i) => people[i]);
+  return `<div class="floor" data-floor="${step.id}">
+    <div class="floor-info"><b>${icon(`dept:${step.id}`)} ${UNITS[step.id].name}</b><span class="floor-money">${step.id === 'legal' ? esc(deptText(step)) : '+$0.0M'}</span></div>
+    <div class="desks">${seats.map((e, i) => `<div class="desk ${!e ? 'vacant' : g.isOut(e) ? 'out' : ''}" ${e ? `data-emp="${e.id}"` : ''}>${e ? `<span class="worker" style="animation-delay:-${(i * 0.13).toFixed(2)}s">${employee(e)}</span>` : ''}${desk(!!e && !g.isOut(e))}</div>`).join('')}</div>
+  </div>`;
+}
+
+export function stageHtml(g, r, { canTap }) {
+  const s = g.s;
+  const depts = UNIT_IDS.map((u) => r.steps.find((x) => x.kind === 'dept' && x.id === u));
+  const bubble = canTap ? workLine(s.quarter, 0) : ABSENT;
+  return `<div class="stage">
+    <div class="race">
+      <div class="race-head"><span class="step">STEP 4/4 · WEEK <span class="race-week">1</span> OF ${WEEKS}</span><button class="skip" data-act="skip">SKIP ▸▸</button></div>
+      <div class="race-score"><b class="stage-total">$0.0M</b><span class="race-gap"></span></div>
+      <div class="lanes">
+        <div class="lane"><div class="run us"><span class="runner">${portrait(s.classId)}</span></div></div>
+        <div class="lane"><div class="run them"><span class="runner">${icon('ui:wallstreet')}</span></div></div>
+        <div class="goal"></div>
+      </div>
+      <div class="race-key"><span>You vs. Wall Street's expectations</span><b>TARGET ${fmt(r.target)}</b></div>
+    </div>
+    <div class="office">${depts.map((d) => floor(g, d)).join('')}<div class="stage-verdict" role="status"></div></div>
+    <div class="lead">
+      <div class="lead-top"><div class="portrait">${portrait(s.classId)}</div>
+      <div class="bubble"><small class="did">${esc(bubble.did)}</small><span class="says">"${esc(bubble.says)}"</span></div></div>
+      ${canTap ? `<button class="btn primary wide tap-btn">TAP TO LEAD<span class="tap-sub">${dollars(TAP_VALUE)} a tap</span></button>` : ''}
+    </div>
+  </div>`;
+}
+
+/**
+ * Plays the stage inside `root`. `commit(taps)` ends the quarter for real and returns its results.
+ * Returns a function that skips to the end and keeps the taps so far.
+ */
+export function playResults(root, g, r, { canTap, sfx, rush, commit, verdict, done }) {
   const $ = (sel) => root.querySelector(sel);
-  const totalEl = $('.stage-total'); const fill = $('.stage-fill');
-  const at = scale(r);
-  let shown = 0; let raf = 0; let timer = 0; let over = false;
-  const paint = (v) => {
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; // same length and same taps, nothing flying around
+  const plan = playout(r, { big: isBig(g.s, r) });
+  const quarter = g.s.quarter;
+  const stage = $('.stage'); const totalEl = $('.stage-total'); const gapEl = $('.race-gap'); const btn = $('.tap-btn');
+  const us = $('.run.us'); const them = $('.run.them'); const week = $('.race-week');
+  const money = Object.fromEntries(r.steps.filter((x) => x.kind === 'dept').map((d) => [d.id, { el: $(`[data-floor="${d.id}"]`), amount: d.amount }]));
+  const room = Math.max(plan.max, r.target) * 1.08 - plan.min || 1;
+  const at = (v) => `${Math.max(0, Math.min(100, ((v - plan.min) / room) * 100))}%`;
+  let taps = 0; let shown = 0; let raf = 0; let timer = 0; let clock = -INTRO_MS; let last = 0; let coinAt = 0; let state = 'running';
+
+  $('.goal').style.left = at(r.target);
+
+  const paint = (k, v) => {
+    const wall = r.target * k;
     totalEl.textContent = fmt(v);
-    totalEl.className = `stage-total ${v >= r.target ? 'good' : v < 0 ? 'bad' : ''}`;
-    fill.style.width = `${at(v)}%`;
-    fill.classList.toggle('hit', v >= r.target);
+    totalEl.classList.toggle('bad', v < 0);
+    us.style.width = at(v);
+    them.style.width = at(wall);
+    us.classList.toggle('ahead', v >= wall);
+    gapEl.textContent = Math.abs(v - wall) < 0.05 ? 'neck and neck' : `${fmt(Math.abs(v - wall))} ${v >= wall ? 'ahead' : 'behind'}`;
+    gapEl.className = `race-gap ${v >= wall ? 'good' : 'bad'}`;
+    week.textContent = Math.min(WEEKS, Math.floor(k * WEEKS) + 1);
+    Object.entries(money).forEach(([id, d]) => { if (id !== 'legal') d.el.querySelector('.floor-money').textContent = signed(d.amount * k); });
   };
-  const climb = (to) => {
-    cancelAnimationFrame(raf);
-    const from = shown; const t0 = performance.now();
-    shown = to;
-    const tick = (t) => { const k = Math.min(1, Math.max(0, (t - t0) / 280)); paint(from + (to - from) * (1 - (1 - k) ** 3)); if (k < 1) raf = requestAnimationFrame(tick); };
+
+  // ---------- things that fly
+  const fly = (html, cls, from, to, ms, end = 1) => {
+    if (calm) return;
+    const box = stage.getBoundingClientRect(); const a = from.getBoundingClientRect(); const b = to.getBoundingClientRect();
+    const el = document.createElement('i');
+    el.className = `flying ${cls}`;
+    el.innerHTML = html;
+    stage.append(el);
+    const x = (q) => q.left - box.left + q.width / 2; const y = (q) => q.top - box.top + q.height / 2;
+    el.animate([
+      { transform: `translate(${x(a)}px, ${y(a)}px) scale(.6)`, opacity: 1 },
+      { transform: `translate(${(x(a) + x(b)) / 2 + 24}px, ${Math.min(y(a), y(b)) + Math.abs(y(a) - y(b)) * 0.35}px) scale(1.1)`, opacity: 1, offset: 0.5 },
+      { transform: `translate(${x(b)}px, ${y(b)}px) scale(.8)`, opacity: end },
+    ], { duration: ms, easing: 'ease-in' }).onfinish = () => el.remove();
+  };
+  const pop = (host, text, cls, ms = 900) => {
+    const el = document.createElement('i');
+    el.className = `pop ${cls}`;
+    el.textContent = text;
+    host.append(el);
+    setTimeout(() => el.remove(), ms);
+  };
+  const kick = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
+  const light = (id) => { const chip = $(`.perk-chip[data-id="${id}"]`); if (chip) kick(chip, 'lit'); };
+  const coin = (unit, n = 1) => {
+    const desks = [...money[unit].el.querySelectorAll('.desk:not(.vacant):not(.out)')];
+    if (desks.length) for (let i = 0; i < n; i++) fly(icon('ui:coin'), 'coin', desks[Math.floor(Math.random() * desks.length)], totalEl, 550 + i * 70);
+  };
+
+  // ---------- what happens when
+  let lit = 0;
+  const events = [
+    ...plan.bills.filter((b) => b.amount < 0).map((b) => ({ at: b.at, run: () => {
+      fly(icon('ui:bill'), 'bill', btn || $('.lead'), totalEl, 420);
+      pop($('.race-score'), `${fmt(b.amount)} BILLS`, 'bad');
+      kick($('.race'), 'hit-by'); sfx('step', 0);
+    } })),
+    ...plan.perkScores.map((p) => ({ at: p.at, run: () => {
+      kick(money[p.unit].el, 'glow'); light(p.id); sfx('lit', lit++);
+      pop(money[p.unit].el, `+${p.add} ${PERKS[p.id].name}`, 'perk-pop');
+      if (p.unit !== 'legal') coin(p.unit, 2);
+    } })),
+    ...plan.perkMoney.map((p) => ({ at: p.at, run: () => {
+      light(p.id); sfx('lit', lit++);
+      pop($('.race-score'), `${signed(p.amount)} ${PERKS[p.id].name}`, p.amount < 0 ? 'bad' : 'good', 1200);
+    } })),
+    ...plan.moments.map((m) => ({ at: m.at, run: () => {
+      const { el } = money[m.unit];
+      const banner = document.createElement('div');
+      banner.className = `moment ${m.ok ? 'ok' : 'no'}`;
+      banner.innerHTML = `${icon(m.id)}<span class="grow"><b>${esc(m.title)}</b>${esc(m.line)}</span>${Math.abs(m.amount) >= 0.05 ? `<strong>${signed(m.amount)}</strong>` : ''}`;
+      el.append(banner);
+      setTimeout(() => banner.remove(), 1700);
+      kick(el, m.ok ? 'party' : 'alarm');
+      if (m.ok && m.amount > 0) coin(m.unit, 7);
+      if (m.id === 'ui:quit') el.querySelector(`[data-emp="${m.emp}"]`)?.classList.add('gone');
+      sfx(m.ok ? 'perk' : 'bad');
+    } })),
+  ].sort((a, b) => a.at - b.at);
+
+  // ---------- you
+  const tap = () => {
+    if (!canTap || state !== 'running') return;
+    taps++;
+    const line = workLine(quarter, taps);
+    if ($('.did').textContent !== line.did) { $('.did').textContent = line.did; $('.says').textContent = `"${line.says}"`; if (!calm) kick($('.bubble'), 'says-new'); }
+    $('.tap-sub').textContent = taps >= TAP_MAX ? `${dollars(tapMoney(taps))}. You have peaked.` : `You: ${dollars(tapMoney(taps))}`;
+    if (!calm) { pop(btn, `+${dollars(TAP_VALUE)}`, `tap-pop p${taps % 5}`, 600); kick(btn, 'tapped'); }
+    sfx('tap', taps);
+  };
+  // pointerdown rather than click: it's faster, and every thumb counts. A click without a pointer is a keyboard.
+  stage.addEventListener('pointerdown', (e) => { if (!e.target.closest('[data-act]')) tap(); });
+  btn?.addEventListener('click', (e) => { if (e.detail === 0) tap(); });
+
+  // ---------- the end
+  const finish = (skipped = false) => {
+    if (state === 'over') return;
+    state = 'over';
+    cancelAnimationFrame(raf); clearTimeout(timer);
+    rush(1);
+    done(skipped);
+  };
+  const settle = () => { const final = commit(taps); state = 'verdict'; rush(1); verdict(final); return final; };
+  const showVerdict = () => {
+    const final = settle();
+    paint(1, final.profit);
+    events.splice(0);
+    stage.classList.add(final.hit ? 'won' : 'lost');
+    $('.stage-verdict').className = `stage-verdict on ${final.hit ? 'good' : 'bad'}`;
+    $('.stage-verdict').textContent = final.hit ? (savedIt(final) ? 'TARGET BEAT. BY YOU.' : 'TARGET BEAT') : 'TARGET MISSED';
+    if (btn) { btn.disabled = true; btn.firstChild.textContent = 'YOUR WORK HERE IS DONE'; $('.tap-sub').textContent = `You: ${dollars(final.earned)}. Company: ${fmt(final.profit)}.`; }
+    if (final.hit && !calm) {
+      stage.insertAdjacentHTML('beforeend', `<div class="confetti">${Array.from({ length: 36 }, (_, i) => `<i class="c${i % 4}" style="left:${Math.random() * 100}%;animation-delay:${(Math.random() * 0.7).toFixed(2)}s"></i>`).join('')}</div>`);
+    }
+    timer = setTimeout(() => finish(), VERDICT_MS);
+  };
+
+  const tick = (now) => {
+    clock += Math.min(100, now - (last || now)); // a hidden tab pauses the quarter instead of skipping it
+    last = now;
+    const k = Math.max(0, Math.min(1, clock / plan.run));
+    while (events.length && events[0].at <= k) events.shift().run();
+    const goal = plan.total(k) + tapMoney(taps);
+    shown += (goal - shown) * 0.22;
+    // calm: move once a week instead of all the time
+    if (!calm || Math.floor(k * WEEKS) + 1 !== Number(week.textContent) || clock <= 0) paint(k, calm ? goal : shown);
+    if (clock > 0 && clock >= coinAt) {
+      const working = UNIT_IDS.filter((u) => u !== 'legal' && money[u].el.querySelector('.desk:not(.vacant):not(.out)'));
+      if (working.length) coin(working[Math.floor(Math.random() * working.length)]);
+      coinAt = clock + (k > 0.8 ? 110 : 190);
+    }
+    if (k > 0.77 && !stage.classList.contains('rush')) { stage.classList.add('rush'); rush(1.5); }
+    if (k >= 1) return showVerdict();
     raf = requestAnimationFrame(tick);
   };
-  const light = (id) => {
-    const chip = $(`.perk-chip[data-id="${id}"]`);
-    if (!chip) return;
-    chip.classList.remove('lit');
-    void chip.offsetWidth; // restart the animation if it was just lit
-    chip.classList.add('lit');
-  };
-
-  // every beat: [wait before the next one, what happens]
-  const beats = [];
-  let sum = 0; let n = 0; let lit = 0;
-  r.steps.forEach((step, i) => {
-    const el = $(`[data-step="${i}"]`);
-    beats.push([step.kind === 'dept' ? 260 : 200, () => { el.classList.add('on'); el.scrollIntoView({ block: 'nearest' }); sfx('step', n++); if (step.kind === 'perk') { light(step.id); sfx('lit', lit++); } }]);
-    let score = step.score - merge(step.perks).reduce((a, p) => a + p.add, 0);
-    merge(step.perks).forEach((p) => beats.push([300, () => {
-      score += p.add;
-      el.querySelector('.stage-score').textContent = score;
-      el.querySelector(`[data-perk="${p.id}"]`).classList.add('on');
-      light(p.id);
-      sfx('lit', lit++);
-    }]));
-    sum += step.amount;
-    const total = i === r.steps.length - 1 ? r.profit : sum;
-    if (step.amount) beats.push([340, () => { el.querySelector('.stage-amount').classList.add('on'); climb(total); }]);
-  });
-  beats.push([1100, () => { $('.stage-verdict').classList.add('on'); $('.stage-skip').scrollIntoView({ block: 'nearest' }); verdict(); }]);
-
-  const finish = (skipped) => {
-    if (over) return;
-    over = true;
-    clearTimeout(timer);
-    cancelAnimationFrame(raf);
-    if (skipped && beats.length) verdict();
-    done();
-  };
-  const next = () => {
-    const beat = beats.shift();
-    if (!beat) return finish(false);
-    beat[1]();
-    timer = setTimeout(next, beat[0]);
-  };
-  timer = setTimeout(next, 250);
-  return () => finish(true);
+  raf = requestAnimationFrame(tick);
+  return () => { if (state === 'running') { cancelAnimationFrame(raf); settle(); } finish(true); };
 }
