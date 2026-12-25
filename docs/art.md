@@ -23,7 +23,8 @@ Every item has a `scene`: one plain sentence saying what's in the picture. It's 
 
 Cut paper with an anime streak. The look in five rules:
 
-- **Whoever enjoys it gets villain eyes, whoever is stuck working gets tired eyes.** That's most of the comedy. CEOs, rats and shredders use `evilEyes()`. Staff, hamsters and the whale use `tiredEyes()`. Legendary hires know what they're worth, so they get villain eyes too.
+- **Whoever enjoys it gets villain eyes, whoever is stuck working gets tired eyes.** That's most of the comedy. CEOs, rats and shredders use `evilEyes()`. In a joke picture, overworked staff, hamsters and the whale use `tiredEyes()`. Legendary hires know what they're worth, so they get villain eyes too.
+- **Employees are individuals.** On screen each one has their own expression, from `EXPRESSIONS` in `paper.js`, and keeps it for the whole run. Not everybody is miserable. The brows and the mouth have to read at 34 px.
 - **CEOs are vain and theatrical, never cruel.** Lit from below, one side of the mouth up.
 - **Facets, not curves.** Straight cuts, no outlines, no gradients. Each layer is `cut()`, which gives it a hard shadow. No blur filters: phones draw them slowly.
 - **Nothing is quite square.** Cards, labels and buttons are cut a few degrees off.
