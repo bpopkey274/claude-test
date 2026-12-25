@@ -156,7 +156,7 @@ export function stepUp(g) {
 }
 
 export const jokeOf = (e) => (e.key ? character(e.key).joke : e.joke);
-export const firstName = (e) => e.name.replace(/^(Dr\.|Professor|Big) /, '').split(' ')[0];
+export const firstName = (e) => e.name.replace(/^(Dr\.|Professor|Big|The) /, '').split(' ')[0];
 
 /** What they're paid a quarter, in $M. */
 export function payOf(g, e) {

@@ -165,7 +165,7 @@ function preview(game, fn) {
   return `<div class="preview"><span>${t`Forecast`}</span><b><i class="${tone(before >= target)}">${fmt(before)}</i> ▸ <i class="${tone(after >= target)}">${fmt(after)}</i></b></div>`;
 }
 const delta = (v) => `<strong class="${Math.abs(v) < 0.05 ? 'muted' : tone(v > 0)}">${Math.abs(v) < 0.05 ? '±$0.0M' : signed(v)}</strong>`;
-const REASONS = { stage: 'Its stage', people: 'People on it', crew: 'Headcount', mood: 'Morale and rep', rule: 'Its odd rule', ceo: 'You', bonus: 'Bonuses', quarter: 'This quarter only' };
+const reasons = () => ({ stage: t`Its stage`, people: t`People on it`, crew: t`Headcount`, mood: t`Morale and rep`, rule: t`Its odd rule`, ceo: t`You`, bonus: t`Bonuses`, quarter: t`This quarter only` });
 
 function productSheet({ game, sheet: at, armed }) {
   const p = game.product(at.id);
@@ -180,10 +180,10 @@ function productSheet({ game, sheet: at, armed }) {
     ${joke(PRODUCTS[p.id].joke)}<p class="rule">${esc(t(PRODUCTS[p.id].desc))}</p>
     <div class="curve is-${st}">${lifeCurve(st === 'steady' ? null : lifeAt(game, p))}<div><span class="${st === 'launch' ? 'here' : ''}">${t`Launch`}</span><span class="${st === 'boom' ? 'here' : ''}">${t`Boom`}</span><span class="${st === 'fading' ? 'here' : ''}">${t`Fading`}</span></div></div>
     <p class="muted tight">${st === 'steady' ? t`Still a rock. A Keeper is the right job for it.` : t`It wants a ${t(JOBS[PRODUCTS[p.id].job || STAGES[st].job].name)} right now.`}</p>
-    <div class="why">${Object.entries(why).filter(([, v]) => Math.abs(v - 1) > 0.005).map(([k, v]) => `<span>${esc(t(REASONS[k]))} <b class="${tone(v > 1)}">×${v.toFixed(2)}</b></span>`).join('')}</div>
-    ${planning ? `${act('relaunch', t`Relaunch it as ${esc(t(productName({ ...p, version: p.version + 1 })))}`, `${relaunch ? t`Pay ${fmt(game.cost(relaunch))}.` : t`Free.`} ${t(`Back to Launch and ${Math.round((PRODUCTS[p.id].relaunch || 0.2) * 100)}% bigger. 1 Action.`)}`, game.whyNotRelaunch(p))}
+    <div class="why">${Object.entries(why).filter(([, v]) => Math.abs(v - 1) > 0.005).map(([k, v]) => `<span>${esc(reasons()[k])} <b class="${tone(v > 1)}">×${v.toFixed(2)}</b></span>`).join('')}</div>
+    ${planning ? `${act('relaunch', t`Relaunch it as ${esc(t(productName({ ...p, version: p.version + 1 })))}`, `${relaunch ? t`Pay ${fmt(game.cost(relaunch))}.` : t`Free.`} ${t`Back to Launch and ${Math.round((PRODUCTS[p.id].relaunch || 0.2) * 100)}% bigger. 1 Action.`}`, game.whyNotRelaunch(p))}
     ${act('squeeze', t`Add a subscription`, t`It earns 50% more this quarter, then ages twice as fast. −3 rep. 1 Action.`, game.whyNotSqueeze(p))}
-    ${act('kill', armed === p.uid ? t`Sure? Tap again to kill it` : t`Kill it`, t`Frees the floor and its people. It goes to the graveyard. No Action.`, game.s.products.length <= 1 ? 'Your only product' : null, armed === p.uid ? 'armed' : '')}` : ''}`;
+    ${act('kill', armed === p.uid ? t`Sure? Tap again to kill it` : t`Kill it`, t`Frees the floor and its people. It goes to the graveyard. No Action.`, game.s.products.length <= 1 ? t`Your only product` : null, armed === p.uid ? 'armed' : '')}` : ''}`;
 }
 
 function personCard(game, e) {
@@ -359,8 +359,8 @@ function stepUpScreen(game, now) {
     <div class="pad"><div class="row between"><h1>${esc(t(e.name))}</h1>${jobTag(e)}</div>${joke(e.joke)}
     <div class="quirk-row">${quirkBadge(e.quirk, QUIRKS[e.quirk].name)}<span>${esc(t(QUIRKS[e.quirk].desc))}</span></div>
     <div class="likes"><span class="good">${icon('ui:love')} ${t`Loves ${t(TOPICS[e.loves])}`}</span><span class="bad">${icon('ui:hate')} ${t`Hates ${t(TOPICS[e.hates])}`}</span></div>
-    ${choiceButton({ label: 'Learn the name', desc: t`They join your people (${game.s.people.length + 1}/${MAX_PEOPLE}). Paid half as much as someone from outside.`, data: { act: 'welcome', yes: 1 } })}
-    ${choiceButton({ label: 'Say "Great work, you"', desc: 'They go back to the headcount.', data: { act: 'welcome', yes: '' } })}</div>`;
+    ${choiceButton({ label: t`Learn the name`, desc: t`They join your people (${game.s.people.length + 1}/${MAX_PEOPLE}). Paid half as much as someone from outside.`, data: { act: 'welcome', yes: 1 } })}
+    ${choiceButton({ label: t`Say "Great work, you"`, desc: t`They go back to the headcount.`, data: { act: 'welcome', yes: '' } })}</div>`;
 }
 function perkScreen({ game }) {
   return `<div class="pad"><h1>${t`PICK A PERK`}</h1><p class="muted tight">${t`Next up: Q${game.s.quarter + 1}, with a Target of ${fmt(game.target(game.s.quarter + 1))}.`}</p><div class="cards">${game.s.perkChoices.map((id) => perkCard(id, { act: 'perk', id })).join('')}</div></div>`;

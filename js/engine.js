@@ -230,12 +230,12 @@ export class Game {
   }
   levelUp(e, n = 1) { if (e.level >= MAX_LEVEL) return; levelUp(e, n); if (e.level === MAX_LEVEL && !e.vp && !e.founder) { e.vp = true; this.s.vpMade.push({ name: e.name, title: e.title, job: e.job, quirk: e.quirk, look: e.look, face: e.face, key: e.key, loves: e.loves, hates: e.hates, joke: e.joke }); this.log(`${e.name} is a Vice President now. They can turn up in your next runs.`, 'good', 'ui:growth'); } }
   /** Out for the whole of next quarter. */
-  burn(e, msg = `${e.name} is burned out. They miss next quarter.`) {
+  burn(e, msg) {
     if (!e || e.quirk === 'loyal' || e.founder || e.out > this.s.quarter) return false;
     if (e.on && this.product(e.on)?.id === 'hammock') return false;
     e.out = this.s.quarter + 1;
     this.count('burnouts');
-    this.log(msg, 'bad', 'drama:burnout');
+    this.log(msg || `${e.name} is burned out. They miss next quarter.`, 'bad', 'drama:burnout');
     return true;
   }
   /** Somebody at random, for bad luck. */

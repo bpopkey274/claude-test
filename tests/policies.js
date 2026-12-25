@@ -189,7 +189,7 @@ export function randomPolicy(g, stats = {}) {
       if (!opts.length) break;
       const o = pick(opts); o.act(g); stats[o.id] = (stats[o.id] || 0) + 1;
     }
-    s.people.forEach((e) => { if (rnd() < 0.25) g.move(e.id, pick(s.products).uid); });
+    if (s.products.length) s.people.forEach((e) => { if (rnd() < 0.25) g.move(e.id, pick(s.products).uid); });
     g.run();
   } else if (s.phase === 'run') {
     if (!s.stop) { g.endQuarter(Math.floor(rnd() * 200)); return; }
