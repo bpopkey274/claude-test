@@ -13,13 +13,14 @@
 //
 // Balance runs are spread over CPU cores (--jobs N to change); the numbers don't depend on how many.
 //
-// Four kinds of checks:
+// Five kinds of checks:
 //   1. CONTENT: every card, curveball, staff news, board approach and ability can be shown and used without crashing.
 //   2. ART (tests/art-checks.js): every item has a scene, no style draws an unknown id, no color, emoji, font or border
 //      size outside art/, every test link opens.
-//   3. INVARIANTS (always fail the run): no exceptions, no NaN, JSON save/load works, same seed => same game,
+//   3. LANGUAGES (tests/language-checks.js): every language covers every text a player can see.
+//   4. INVARIANTS (always fail the run): no exceptions, no NaN, JSON save/load works, same seed => same game,
 //      every run ends by Q12, stats stay in range.
-//   4. BALANCE BANDS (warnings unless --strict): win rates per CEO, gap between CEOs, early deaths,
+//   5. BALANCE BANDS (warnings unless --strict): win rates per CEO, gap between CEOs, early deaths,
 //      skill vs. luck (smart bot vs. random bot), runaway economies.
 import { writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -35,6 +36,7 @@ import { BOARD_APPROACHES } from '../js/board.js';
 import { TAP_MAX, tapMoney, countTaps, WORK, IDLE, ABSENT, REVIEWS } from '../js/contribution.js';
 import { playout, playoutMs } from '../js/playout.js';
 import { artChecks } from './art-checks.js';
+import { languageChecks } from './language-checks.js';
 import { POLICIES, playRun, continueRun } from './policies.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -556,6 +558,7 @@ async function main() {
   const t0 = Date.now();
   contentChecks();
   artChecks({ fail, ok, listPictures: flag('--pictures') });
+  languageChecks({ fail, ok });
   invariantChecks();
   await balance();
   console.log(`\n${failures ? `✗ ${failures} failure(s)` : '✓ all checks passed'}${warnings.length && !STRICT ? `, ${warnings.length} balance warning(s)` : ''} in ${((Date.now() - t0) / 1000).toFixed(1)}s`);

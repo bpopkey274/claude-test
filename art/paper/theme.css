@@ -3,12 +3,14 @@
 @font-face { font-family: 'Anton'; src: url('../../fonts/anton-latin-400-normal.woff2') format('woff2'); font-display: swap; }
 @font-face { font-family: 'Barlow'; src: url('../../fonts/barlow-latin-500-normal.woff2') format('woff2'); font-weight: 400 500; font-display: swap; }
 @font-face { font-family: 'Barlow'; src: url('../../fonts/barlow-latin-700-normal.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+/* Hangul for the headings. The range keeps it from loading until there's Korean in a heading. */
+@font-face { font-family: 'Black Han Sans'; src: url('../../fonts/black-han-sans-korean-400-normal.woff2') format('woff2'); unicode-range: U+AC00-D7A3; font-display: swap; }
 
 [data-style='paper'] {
   /* fonts */
-  --logo: 'Anton', Impact, 'Arial Narrow', sans-serif;
-  --head: 'Anton', Impact, 'Arial Narrow', sans-serif; /* headings, labels, numbers */
-  --body: 'Barlow', 'Helvetica Neue', Arial, sans-serif; /* everything you actually read */
+  --logo: 'Anton', 'Black Han Sans', Impact, 'Arial Narrow', sans-serif;
+  --head: 'Anton', 'Black Han Sans', Impact, 'Arial Narrow', sans-serif; /* headings, labels, numbers */
+  --body: 'Barlow', 'Helvetica Neue', Arial, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; /* everything you actually read */
 
   /* text sizes, small to large. Both fonts are narrow, so they run a little bigger than in the other styles. */
   --t1: 13px; --t2: 15px; --t3: 16px; --t4: 17px; --t5: 19px; --t6: 21px; --t7: 24px; --t8: 31px; --t9: 44px;

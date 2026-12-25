@@ -38,6 +38,7 @@ body::after {
   #app { box-shadow: var(--cabinet); }
 }
 
+:lang(ko) { word-break: keep-all; overflow-wrap: break-word; } /* Korean breaks between words, not inside them */
 button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; text-align: left; }
 button:disabled { cursor: not-allowed; filter: grayscale(1); opacity: .45; }
 h2 { font: var(--t6)/1.5 var(--head); margin: 0 0 6px; }
@@ -427,6 +428,8 @@ input { width: 100%; background: var(--well); color: var(--ink); border: 0; font
 .seg button i { display: block; font: var(--t1) var(--body); font-style: normal; color: var(--muted); margin-top: 3px; }
 .seg button.on { background: var(--gold); color: var(--on-gold); }
 .seg button.on i { color: var(--on-gold); }
+.seg.languages { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); margin: 12px 0; }
+.seg.languages button { min-height: 44px; font: var(--t4) var(--body); } /* the reading font: every language has to show before its own fonts load */
 .seg button:active:not(:disabled) { transform: translateY(2px); }
 .plan-bar { position: sticky; bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom) + 6px); padding: 0 8px; z-index: 10; }
 .plan-bar .btn { box-shadow: 0 0 0 var(--bw) var(--outline), 0 6px 20px var(--shadow); }

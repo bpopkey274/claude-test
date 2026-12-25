@@ -5,6 +5,7 @@
 //   id     which Curveball, Move, Perk or employee to show, where that makes sense
 //   seed   defaults to "test"
 //   style  art style to use (works without test too)
+//   lang   language to use (works without test too)
 // A test link never reads or writes the saved run or the scores: main.js turns persistence off when one is open.
 // No DOM in here, so the evals can open every link.
 import { Game, MAX_QUARTERS } from './engine.js';

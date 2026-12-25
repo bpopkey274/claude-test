@@ -8,11 +8,13 @@ import { esc, card, picture, choiceButton, quirkBadge } from './ui.js';
 import { openTestLink } from './testlinks.js';
 import { stageHtml, playResults, stepsHtml, contributionHtml } from './results.js';
 import { UNITS, STATS, STAT_SHORT, TRAITS, ROSTER_SOFT_CAP, STAFF_NEWS, unitScore, unitMembers, unitEffectText, contribution, signingCost, salaryOf, intelDef, payroll, slotCap, slotPrice, isOut, isBurnt, tenX } from './staff.js';
+import { LANGUAGES, language, setLanguage, bestLanguage, t, tIn } from './i18n.js';
 import { startMusic, stopMusic, isPlaying, setRush, sfx } from './audio.js';
 
 const SAVE_KEY = 'ceo-sim-save-v1';
 const SCORES_KEY = 'ceo-sim-scores-v1';
 const MUSIC_KEY = 'ceo-sim-music';
+const LANGUAGE_KEY = 'ceo-sim-language';
 const app = document.getElementById('app');
 let game = null;
 let tab = 'play';
@@ -60,25 +62,25 @@ function shareUrl(seed, cls) {
   return u.toString();
 }
 function toast(msg) {
-  const t = document.createElement('div');
-  t.className = 'toast';
-  t.textContent = msg;
-  document.body.appendChild(t);
-  setTimeout(() => t.remove(), 2000);
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2000);
 }
 async function share(seed, cls) {
   const url = shareUrl(seed, cls);
-  const text = `Beat my CEO Simulator run (seed ${seed})`;
+  const text = t`Beat my CEO Simulator run (seed ${seed})`;
   if (navigator.share) {
-    try { await navigator.share({ title: 'CEO Simulator', text, url }); return; } catch { /* cancelled */ }
+    try { await navigator.share({ title: t`CEO Simulator`, text, url }); return; } catch { /* cancelled */ }
   }
-  try { await navigator.clipboard.writeText(url); toast('LINK COPIED!'); }
-  catch { prompt('Copy this link:', url); }
+  try { await navigator.clipboard.writeText(url); toast(t`LINK COPIED!`); }
+  catch { prompt(t`Copy this link:`, url); }
 }
 
 // ---------------------------------------------------------------- music
 function musicButton() {
-  return `<button class="icon-btn ${musicWanted ? 'on' : ''}" data-act="music" aria-label="Toggle music">${icon(musicWanted ? 'ui:music-on' : 'ui:music-off')}</button>`;
+  return `<button class="icon-btn ${musicWanted ? 'on' : ''}" data-act="music" aria-label="${t`Toggle music`}">${icon(musicWanted ? 'ui:music-on' : 'ui:music-off')}</button>`;
 }
 function toggleMusic() {
   musicWanted = !musicWanted;
@@ -88,6 +90,24 @@ function toggleMusic() {
 function ensureMusic() {
   if (musicWanted && !isPlaying()) startMusic();
 }
+
+// ---------------------------------------------------------------- language
+/** The person's choice, or else the browser's language if we have it. `?lang=ko` beats both, for one visit. */
+function startLanguage() {
+  setLanguage(bestLanguage(params.get('lang'), localStorage.getItem(LANGUAGE_KEY), ...(testing ? [] : navigator.languages || [])));
+  markLanguage();
+}
+function markLanguage() {
+  document.documentElement.lang = language();
+  document.title = t`CEO Simulator`;
+}
+function chooseLanguage(id) {
+  setLanguage(id);
+  if (!testing) localStorage.setItem(LANGUAGE_KEY, language());
+  markLanguage();
+}
+/** Every language under its own name, so you can find yours when the screen is in one you can't read. */
+const languagePicker = () => `<div class="seg languages" role="group" aria-label="${t`Language`}">${Object.entries(LANGUAGES).map(([id, l]) => `<button class="${id === language() ? 'on' : ''}" data-act="language" data-id="${id}" lang="${id}" aria-pressed="${id === language()}">${esc(l.name)}</button>`).join('')}</div>`;
 
 // ---------------------------------------------------------------- rendering
 function render() {
@@ -102,9 +122,9 @@ function render() {
     ${money && tab === 'play' ? moneyPanel() : ''}
     <main class="screen">${tab === 'play' ? playTab() : tab === 'stats' ? statsTab() : feedTab()}</main>
     <nav class="tabs">
-      ${tabBtn('play', 'ui:play', 'PLAY')}
-      ${tabBtn('stats', 'ui:stats', 'STATS')}
-      ${tabBtn('feed', 'ui:feed', 'FEED', tab !== 'feed' && unread ? unread : 0)}
+      ${tabBtn('play', 'ui:play', t`PLAY`)}
+      ${tabBtn('stats', 'ui:stats', t`STATS`)}
+      ${tabBtn('feed', 'ui:feed', t`FEED`, tab !== 'feed' && unread ? unread : 0)}
     </nav>
     ${sheet && tab === 'play' && !anim ? sheetHtml() : ''}`;
   if (tab === 'feed') seenLog = s.log.length;
@@ -120,10 +140,10 @@ function topbar() {
   const s = game ? game.s : null;
   return `<header class="topbar">
     <div class="brand">CEO<span>SIM</span></div>
-    ${s ? `<span class="chip">Q${s.quarter}/${MAX_QUARTERS}</span>` : ''}
+    ${s ? `<span class="chip">${t`Q${s.quarter}/${MAX_QUARTERS}`}</span>` : ''}
     <div class="spacer"></div>
     ${musicButton()}
-    ${s ? `<button class="icon-btn" data-act="share" aria-label="Challenge a friend">${icon('ui:share')}</button><button class="icon-btn" data-act="quit" aria-label="New run">${icon('ui:close')}</button>` : ''}
+    ${s ? `<button class="icon-btn" data-act="share" aria-label="${t`Challenge a friend`}">${icon('ui:share')}</button><button class="icon-btn" data-act="quit" aria-label="${t`New run`}">${icon('ui:close')}</button>` : ''}
   </header>`;
 }
 
@@ -140,15 +160,15 @@ function hud() {
       <div class="hud-main">
         <div class="hud-name">${esc(s.company)}</div>
         <div class="hud-row">
-          <div><small>CASH</small><b class="${s.cash < 3 ? 'bad' : ''}">${fmt(s.cash)}</b></div>
-          <div><small>TARGET</small><b>${fmt(game.target())}</b></div>
-          <div><small>STRIKES</small><b class="strikes">${'■'.repeat(s.strikes)}<span>${'□'.repeat(Math.max(0, s.maxStrikes - s.strikes))}</span></b></div>
+          <div><small>${t`CASH`}</small><b class="${s.cash < 3 ? 'bad' : ''}">${fmt(s.cash)}</b></div>
+          <div><small>${t`TARGET`}</small><b>${fmt(game.target())}</b></div>
+          <div><small>${t`STRIKES`}</small><b class="strikes">${'■'.repeat(s.strikes)}<span>${'□'.repeat(Math.max(0, s.maxStrikes - s.strikes))}</span></b></div>
         </div>
       </div>
     </div>
-    ${meterBar('MOR', s.morale, s.morale < 30 ? 'var(--bad)' : 'var(--good)')}
-    ${meterBar('REP', s.rep, 'var(--accent)')}
-    ${meterBar(cls.meter.label.slice(0, 3).toUpperCase(), s.c.meter, `var(--meter-${s.classId})`)}
+    ${meterBar(t`MOR`, s.morale, s.morale < 30 ? 'var(--bad)' : 'var(--good)')}
+    ${meterBar(t`REP`, s.rep, 'var(--accent)')}
+    ${meterBar(t(cls.meter.label.slice(0, 3).toUpperCase()), s.c.meter, `var(--meter-${s.classId})`)}
   </section>`;
 }
 
@@ -174,21 +194,21 @@ const perkCard = (id, data) => card({ id: `perk:${id}`, name: PERKS[id].name, jo
 function perkStrip() {
   const { perks } = game.s;
   if (!perks.length) return '';
-  return `<div class="perks" aria-label="Your Perks">${perks.map((id) => `<button class="perk-chip ${game.perkState(id).ok ? 'ready' : ''}" data-act="perkinfo" data-id="${id}" aria-label="${esc(PERKS[id].name)}">${picture(`perk:${id}`, { small: true })}</button>`).join('')}</div>`;
+  return `<div class="perks" aria-label="${t`Your Perks`}">${perks.map((id) => `<button class="perk-chip ${game.perkState(id).ok ? 'ready' : ''}" data-act="perkinfo" data-id="${id}" aria-label="${esc(t(PERKS[id].name))}">${picture(`perk:${id}`, { small: true })}</button>`).join('')}</div>`;
 }
 
 function perkSheet(id) {
   const p = PERKS[id];
   const st = game.perkState(id);
   return `${card({ id: `perk:${id}`, layout: 'hero', name: p.name, joke: p.joke, text: p.desc, tag: p.style ? PLAYSTYLES[p.style].name : '' })}
-    ${p.status ? `<p class="perk-status">${esc(p.status(game))}</p>` : ''}
-    ${p.use ? `<button class="btn primary wide" data-act="useperk" data-id="${id}" ${st.ok ? '' : 'disabled'}>${esc((st.ok ? p.use.label : st.why).toUpperCase())}</button>` : ''}`;
+    ${p.status ? `<p class="perk-status">${esc(t(p.status(game)))}</p>` : ''}
+    ${p.use ? `<button class="btn primary wide" data-act="useperk" data-id="${id}" ${st.ok ? '' : 'disabled'}>${esc(t(st.ok ? p.use.label : st.why).toUpperCase())}</button>` : ''}`;
 }
 
 function draftPanel() {
   return `<div class="box">
-    <div class="step">BEFORE Q1 · PICK A PERK</div>
-    <p class="muted tight">You keep it for the whole run. Each one belongs to a playstyle, and Perks from a playstyle you already have show up more often.</p>
+    <div class="step">${t`BEFORE Q1 · PICK A PERK`}</div>
+    <p class="muted tight">${t`You keep it for the whole run. Each one belongs to a playstyle, and Perks from a playstyle you already have show up more often.`}</p>
     <div class="cards">${game.s.perkChoices.map((id) => perkCard(id, { act: 'perk', id })).join('')}</div>
   </div>`;
 }
@@ -197,7 +217,7 @@ function newsTicker() {
   const s = game.s;
   const recent = s.log.filter((e) => e.q === s.quarter && e.kind !== 'system').slice(-3).reverse();
   if (!recent.length) return '';
-  return `<div class="ticker">${recent.map((e) => `<div class="tick ${e.kind}">${icon(e.id)} ${esc(e.msg)}</div>`).join('')}</div>`;
+  return `<div class="ticker">${recent.map((e) => `<div class="tick ${e.kind}">${icon(e.id)} ${esc(t(e.msg))}</div>`).join('')}</div>`;
 }
 
 // ---------------------------------------------------------------- planning (staffing)
@@ -206,18 +226,18 @@ let sheet = null; // bottom sheet: { kind: 'seat', unit } | { kind: 'emp', id }
 
 const UNIT_ORDER = Object.keys(UNITS);
 const badgeHtml = (e) => [
-  isBurnt(game, e) ? '<i class="tag out">BURNED OUT</i>' : isOut(game, e) ? '<i class="tag out">OUT</i>' : '',
-  tenX(game) === e ? '<i class="tag gold">10X</i>' : '',
-  e.tags && e.tags.includes('believer') ? `<i class="tag">${icon('ui:believer')} BELIEVER</i>` : '',
-  e.tags && e.tags.includes('devoted') ? `<i class="tag">${icon('ui:devoted')} DEVOTED</i>` : '',
-  e.founder ? '<i class="tag gold">FOUNDER</i>' : '',
+  isBurnt(game, e) ? `<i class="tag out">${t`BURNED OUT`}</i>` : isOut(game, e) ? `<i class="tag out">${t`OUT`}</i>` : '',
+  tenX(game) === e ? `<i class="tag gold">${t`10X`}</i>` : '',
+  e.tags && e.tags.includes('believer') ? `<i class="tag">${icon('ui:believer')} ${t`BELIEVER`}</i>` : '',
+  e.tags && e.tags.includes('devoted') ? `<i class="tag">${icon('ui:devoted')} ${t`DEVOTED`}</i>` : '',
+  e.founder ? `<i class="tag gold">${t`FOUNDER`}</i>` : '',
 ].join('');
-const firstName = (e) => (e.founder ? 'YOU' : e.name.split(' ')[0]);
+const firstName = (e) => (e.founder ? t`YOU` : t(e.name).split(' ')[0]);
 const bestUnit = (e) => UNIT_ORDER.reduce((a, b) => (contribution(game, e, b) > contribution(game, e, a) ? b : a));
 
 function statLine(e, unitId) {
   const hi = unitId ? [UNITS[unitId].primary, UNITS[unitId].secondary] : [];
-  return `<div class="stats4">${STATS.map((k) => `<span class="${k === hi[0] ? 'pri' : k === hi[1] ? 'sec' : ''}">${STAT_SHORT[k]}<b>${e.stats[k]}</b></span>`).join('')}</div>`;
+  return `<div class="stats4">${STATS.map((k) => `<span class="${k === hi[0] ? 'pri' : k === hi[1] ? 'sec' : ''}">${t(STAT_SHORT[k])}<b>${e.stats[k]}</b></span>`).join('')}</div>`;
 }
 
 function empHeader(e) {
@@ -225,10 +245,10 @@ function empHeader(e) {
   return `<div class="emp-head">
     <div class="emp-av">${employee(e)}</div>
     <div class="emp-id">
-      <div class="emp-name ${e.rarity}">${esc(e.name)}${e.rarity === 'legend' ? ' ★' : e.rarity === 'rare' ? ' ◆' : ''}</div>
-      ${e.title ? `<div class="emp-title">"${esc(e.title)}"</div>` : ''}
+      <div class="emp-name ${e.rarity}">${esc(t(e.name))}${e.rarity === 'legend' ? ' ★' : e.rarity === 'rare' ? ' ◆' : ''}</div>
+      ${e.title ? `<div class="emp-title">"${esc(t(e.title))}"</div>` : ''}
       <div class="tags">${quirk ? quirkBadge(e.trait, quirk.name) : ''}${badgeHtml(e)}</div>
-      ${quirk ? `<div class="emp-quirk">${esc(quirk.desc)}</div>` : ''}
+      ${quirk ? `<div class="emp-quirk">${esc(t(quirk.desc))}</div>` : ''}
     </div>
   </div>`;
 }
@@ -252,14 +272,14 @@ function moneyPanel() {
   const from = moneyChange ? prev : shownMoney;
   const bar = (label, cls, was, now) => `<div class="money-row"><span>${label}</span><div class="money-track"><div class="money-fill ${cls}" style="width:${Math.max(0, was / scale) * 100}%" data-width="${Math.max(0, now / scale) * 100}"></div></div><b>${fmt(now)}</b></div>`;
   const gap = money.profit - game.target();
-  return `<section class="money ${s.phase === 'event' ? '' : 'pinned'}" aria-label="This quarter's forecast">
-    ${bar('IN', 'in', from.in, money.in)}
-    ${bar('OUT', 'out', from.out, money.out)}
+  return `<section class="money ${s.phase === 'event' ? '' : 'pinned'}" aria-label="${t`This quarter's forecast`}">
+    ${bar(tIn('money', 'IN'), 'in', from.in, money.in)}
+    ${bar(tIn('money', 'OUT'), 'out', from.out, money.out)}
     <div class="money-result">
-      <span>PROFIT <b class="money-profit ${gap >= 0 ? 'good' : 'bad'}">${fmt(money.profit)}</b></span>
-      <span class="${gap >= 0 ? 'good' : 'bad'}">${fmt(Math.abs(gap))} ${gap >= 0 ? 'over' : 'short of'} Target</span>
+      <span>${t`PROFIT`} <b class="money-profit ${gap >= 0 ? 'good' : 'bad'}">${fmt(money.profit)}</b></span>
+      <span class="${gap >= 0 ? 'good' : 'bad'}">${gap >= 0 ? t`${fmt(Math.abs(gap))} over Target` : t`${fmt(Math.abs(gap))} short of Target`}</span>
     </div>
-    <div class="money-note">Forecast, before surprises</div>
+    <div class="money-note">${t`Forecast, before surprises`}</div>
     ${s.phase === 'plan' ? planPin() : ''}
   </section>`;
 }
@@ -283,8 +303,8 @@ function reactToMoney() {
   settle();
   const out = panel.querySelector('.money-profit');
   const t0 = performance.now();
-  const tick = (t) => {
-    const k = Math.min(1, Math.max(0, (t - t0) / 500));
+  const tick = (now) => {
+    const k = Math.min(1, Math.max(0, (now - t0) / 500));
     out.textContent = fmt(change.from.profit + diff * k);
     if (k < 1 && out.isConnected) requestAnimationFrame(tick);
   };
@@ -294,11 +314,11 @@ function reactToMoney() {
 /** A department's headline: what its people are worth this quarter. */
 function deptWorth(u, score) {
   const $ = fmt(money.depts[u] || 0);
-  if (u === 'legal') return score ? `${unitEffectText(game, u, score).replace('skeletons', 'Skeleton risk')} each quarter` : 'Removes no Skeleton risk';
-  if (!money.depts[u]) return 'Adds no money yet';
-  if (u === 'sales') return `Brings in +${$}`;
-  if (u === 'ops') return `Saves ${$} in costs`;
-  return `Adds +${$} now, ${unitEffectText(game, u, score)} that compounds`;
+  if (u === 'legal') return score ? t`${t(unitEffectText(game, u, score).replace('skeletons', 'Skeleton risk'))} each quarter` : t`Removes no Skeleton risk`;
+  if (!money.depts[u]) return t`Adds no money yet`;
+  if (u === 'sales') return t`Brings in +${$}`;
+  if (u === 'ops') return t`Saves ${$} in costs`;
+  return t`Adds +${$} now, ${t(unitEffectText(game, u, score))} that compounds`;
 }
 
 function planPin() {
@@ -307,8 +327,8 @@ function planPin() {
     const d = intelDef(f.id);
     const sc = unitScore(game, f.unit);
     const ok = sc >= f.need;
-    return `<span class="pin ${ok ? 'ok' : 'no'}">${icon(d.kind === 'opp' ? 'ui:opportunity' : 'ui:threat')} ${UNITS[f.unit].short} ${sc}/${f.need}</span>`;
-  }).join('')}<span class="pin pay">PAY ${fmt(payroll(game))}/q</span></div>`;
+    return `<span class="pin ${ok ? 'ok' : 'no'}">${icon(d.kind === 'opp' ? 'ui:opportunity' : 'ui:threat')} ${t(UNITS[f.unit].short)} ${sc}/${f.need}</span>`;
+  }).join('')}<span class="pin pay">${t`PAY ${fmt(payroll(game))}/q`}</span></div>`;
 }
 
 function intelPanel() {
@@ -318,9 +338,9 @@ function intelPanel() {
     const sc = unitScore(game, f.unit);
     const ok = sc >= f.need;
     return `<div class="intel-card ${d.kind}">
-      <div class="row between"><b>${d.kind === 'opp' ? `${icon('ui:opportunity')} OPPORTUNITY` : `${icon('ui:threat')} THREAT`}</b><span class="${ok ? 'good' : 'bad'}">${UNITS[f.unit].short} ${sc}/${f.need} ${ok ? '✓' : '✗'}</span></div>
-      <div class="intel-title">${esc(d.title)}</div>
-      <div class="intel-out">${d.kind === 'opp' ? `If ${esc(UNITS[f.unit].name)} hits ${f.need}: ${esc(d.win)}` : `If ${esc(UNITS[f.unit].name)} is under ${f.need}: ${esc(d.lose)}`}</div>
+      <div class="row between"><b>${d.kind === 'opp' ? `${icon('ui:opportunity')} ${t`OPPORTUNITY`}` : `${icon('ui:threat')} ${t`THREAT`}`}</b><span class="${ok ? 'good' : 'bad'}">${t(UNITS[f.unit].short)} ${sc}/${f.need} ${ok ? '✓' : '✗'}</span></div>
+      <div class="intel-title">${esc(t(d.title))}</div>
+      <div class="intel-out">${d.kind === 'opp' ? t`If ${esc(t(UNITS[f.unit].name))} hits ${f.need}: ${esc(t(d.win))}` : t`If ${esc(t(UNITS[f.unit].name))} is under ${f.need}: ${esc(t(d.lose))}`}</div>
     </div>`;
   }).join('')}</div>`;
 }
@@ -330,16 +350,16 @@ function dramaPanel() {
   if (!s.staffNews || !s.staffNews.length) return '';
   const open = game.unresolvedNews();
   return `<div class="box news">
-    <div class="step">STAFF DRAMA${open ? ` · ${open} TO HANDLE` : ' · DONE'}</div>
+    <div class="step">${open ? t`STAFF DRAMA · ${open} TO HANDLE` : t`STAFF DRAMA · DONE`}</div>
     ${s.staffNews.map((n, i) => {
       const def = STAFF_NEWS[n.id];
       const e = s.staff.find((x) => x.id === n.emp);
-      if (n.done !== undefined) return `<div class="news-done">${icon(`drama:${n.id}`)} ${e ? esc(firstName(e)) : 'Gone'} → ${esc(def.choices[n.done].label)} ✓</div>`;
-      if (!e) return `<div class="news-item"><p>They already left.</p><button class="btn" data-act="news" data-i="${i}" data-c="0">OK</button></div>`;
+      if (n.done !== undefined) return `<div class="news-done">${icon(`drama:${n.id}`)} ${e ? esc(firstName(e)) : t`Gone`} → ${esc(t(def.choices[n.done].label))} ✓</div>`;
+      if (!e) return `<div class="news-item"><p>${t`They already left.`}</p><button class="btn" data-act="news" data-i="${i}" data-c="0">${t`OK`}</button></div>`;
       return `<div class="news-item">
         <div class="row gap">${pictureSvg(`drama:${n.id}`)
     ? `<span class="news-pic">${picture(`drama:${n.id}`)}<span class="mini-av">${employee(e)}</span></span><p class="grow">`
-    : `<span class="mini-av">${employee(e)}</span><p class="grow">${icon(`drama:${n.id}`)} `}${esc(def.text(e))}</p></div>
+    : `<span class="mini-av">${employee(e)}</span><p class="grow">${icon(`drama:${n.id}`)} `}${esc(t(def.text(e)))}</p></div>
         ${def.choices.map((c, ci) => choiceButton({ label: c.label, desc: c.desc, data: { act: 'news', i, c: ci }, disabled: c.cost && !game.canAfford(c.cost) })).join('')}
       </div>`;
     }).join('')}
@@ -358,20 +378,20 @@ function orgPanel() {
     for (let i = 0; i < s.slots[u]; i++) {
       const e = mem[i];
       seats.push(e
-        ? `<button class="seat ${isOut(game, e) ? 'out' : ''}" data-act="emp" data-emp="${e.id}"><span class="mini-av">${employee(e)}</span><b>${esc(firstName(e))}</b><i>${isOut(game, e) ? 'OUT' : Math.round(contribution(game, e, u))}</i></button>`
-        : `<button class="seat empty" data-act="seat" data-unit="${u}"><span class="plus">+</span><i>EMPTY</i></button>`);
+        ? `<button class="seat ${isOut(game, e) ? 'out' : ''}" data-act="emp" data-emp="${e.id}"><span class="mini-av">${employee(e)}</span><b>${esc(firstName(e))}</b><i>${isOut(game, e) ? t`OUT` : Math.round(contribution(game, e, u))}</i></button>`
+        : `<button class="seat empty" data-act="seat" data-unit="${u}"><span class="plus">+</span><i>${t`EMPTY`}</i></button>`);
     }
     if (s.slots[u] < cap) {
       const price = game.costOf(slotPrice(game, u));
-      seats.push(`<button class="seat buy" data-act="buyslot" data-unit="${u}" ${game.canAfford(slotPrice(game, u)) ? '' : 'disabled'}><span class="plus">${icon('ui:seat')}</span><i>+SEAT ${fmt(price)}</i></button>`);
+      seats.push(`<button class="seat buy" data-act="buyslot" data-unit="${u}" ${game.canAfford(slotPrice(game, u)) ? '' : 'disabled'}><span class="plus">${icon('ui:seat')}</span><i>${t`+SEAT ${fmt(price)}`}</i></button>`);
     }
     return `<div class="org ${need ? (sc >= need.need ? 'flag ok' : 'flag') : ''}">
       <div class="row between org-head">
-        <b>${icon(`dept:${u}`)} ${esc(unit.name.toUpperCase())}</b>
+        <b>${icon(`dept:${u}`)} ${esc(t(unit.name).toUpperCase())}</b>
         <span><span class="unit-score">${sc}</span>${need ? `<span class="${sc >= need.need ? 'good' : 'bad'}">/${need.need}</span>` : ''}</span>
       </div>
       <div class="org-worth ${money.depts[u] || (u === 'legal' && sc) ? '' : 'none'}">${esc(deptWorth(u, sc))}</div>
-      <div class="org-sub">needs ${STAT_SHORT[unit.primary]}×2 + ${STAT_SHORT[unit.secondary]} · ${s.slots[u]}/${cap} seats</div>
+      <div class="org-sub">${t`needs ${t(STAT_SHORT[unit.primary])}×2 + ${t(STAT_SHORT[unit.secondary])} · ${s.slots[u]}/${cap} seats`}</div>
       <div class="seats">${seats.join('')}</div>
     </div>`;
   }).join('');
@@ -379,12 +399,12 @@ function orgPanel() {
 
 function benchPanel() {
   const bench = game.s.staff.filter((e) => !e.unit);
-  if (!bench.length) return '<p class="muted tight">Nobody on the bench.</p>';
+  if (!bench.length) return `<p class="muted tight">${t`Nobody on the bench.`}</p>`;
   return bench.map((e) => {
     const b = bestUnit(e);
     return `<button class="bench-row" data-act="emp" data-emp="${e.id}">
       <span class="mini-av">${employee(e)}</span>
-      <span class="grow"><b class="${e.rarity}">${esc(e.name)}</b><small>best: ${UNITS[b].short} ${Math.round(contribution(game, e, b))} · ${fmt(salaryOf(game, e))}/q</small></span>
+      <span class="grow"><b class="${e.rarity}">${esc(t(e.name))}</b><small>${t`best: ${t(UNITS[b].short)} ${Math.round(contribution(game, e, b))} · ${fmt(salaryOf(game, e))}/q`}</small></span>
       ${badgeHtml(e)}<span class="chev">▸</span>
     </button>`;
   }).join('');
@@ -393,14 +413,14 @@ function benchPanel() {
 function recruitPanel() {
   const s = game.s;
   const full = s.staff.length >= ROSTER_SOFT_CAP;
-  if (!s.candidates.length) return '<p class="muted">No more candidates this quarter.</p>';
+  if (!s.candidates.length) return `<p class="muted">${t`No more candidates this quarter.`}</p>`;
   return s.candidates.map((c, i) => {
     const b = bestUnit(c);
     return `<div class="emp cand">
       ${empHeader(c)}
       ${statLine(c, b)}
-      <div class="emp-meta">Best in ${UNITS[b].short} (${Math.round(contribution(game, c, b))}) · ${fmt(salaryOf(game, c))}/q · signing ${fmt(game.costOf(signingCost(c)))}</div>
-      <button class="btn wide" data-act="hire" data-i="${i}" ${full || !game.canAfford(signingCost(c)) ? 'disabled' : ''}>${full ? 'ROSTER FULL' : 'HIRE'}</button>
+      <div class="emp-meta">${t`Best in ${t(UNITS[b].short)} (${Math.round(contribution(game, c, b))}) · ${fmt(salaryOf(game, c))}/q · signing ${fmt(game.costOf(signingCost(c)))}`}</div>
+      <button class="btn wide" data-act="hire" data-i="${i}" ${full || !game.canAfford(signingCost(c)) ? 'disabled' : ''}>${full ? t`ROSTER FULL` : t`HIRE`}</button>
     </div>`;
   }).join('');
 }
@@ -413,28 +433,28 @@ function planPanel() {
   return `
     ${dramaPanel()}
     <div class="box">
-      <div class="step">STEP 1/4 · STAFF UP</div>
-      <p class="muted tight">Tap a seat to fill it, tap a person to move or fire them. Intel says which departments must be strong this quarter.</p>
+      <div class="step">${t`STEP 1/4 · STAFF UP`}</div>
+      <p class="muted tight">${t`Tap a seat to fill it, tap a person to move or fire them. Intel says which departments must be strong this quarter.`}</p>
       ${intelPanel()}
     </div>
     <div class="box">
-      <div class="row between"><div class="step">DEPARTMENTS</div><span class="muted small-n">${s.staff.length} staff · ${fmt(payroll(game))}/q</span></div>
+      <div class="row between"><div class="step">${t`DEPARTMENTS`}</div><span class="muted small-n">${t`${s.staff.length} staff · ${fmt(payroll(game))}/q`}</span></div>
       ${orgPanel()}
       <div class="row gap mt">
-        <button class="btn grow" data-act="fill" ${empty && bench ? '' : 'disabled'}>FILL EMPTY (${Math.min(empty, bench)})</button>
-        <button class="btn grow" data-act="auto">RE-SHUFFLE ALL</button>
+        <button class="btn grow" data-act="fill" ${empty && bench ? '' : 'disabled'}>${t`FILL EMPTY (${Math.min(empty, bench)})`}</button>
+        <button class="btn grow" data-act="auto">${t`RE-SHUFFLE ALL`}</button>
       </div>
     </div>
     <div class="box">
-      <div class="step">BENCH</div>
+      <div class="step">${t`BENCH`}</div>
       ${benchPanel()}
     </div>
     <div class="box">
-      <div class="step">RECRUITING</div>
+      <div class="step">${t`RECRUITING`}</div>
       ${recruitPanel()}
     </div>
     <div class="plan-bar">
-      <button class="btn primary wide" data-act="ready" ${open ? 'disabled' : ''}>${open ? `HANDLE ${open} STAFF DRAMA ↑` : `READY · START Q${s.quarter} ▸`}</button>
+      <button class="btn primary wide" data-act="ready" ${open ? 'disabled' : ''}>${open ? t`HANDLE ${open} STAFF DRAMA ↑` : t`READY · START Q${s.quarter} ▸`}</button>
     </div>
 `;
 }
@@ -446,39 +466,39 @@ function sheetHtml() {
   else if (sheet.kind === 'seat') {
     const u = sheet.unit;
     const pool = s.staff.filter((e) => !e.founder && e.unit !== u).sort((a, b) => contribution(game, b, u) - contribution(game, a, u));
-    body = `<div class="step">FILL A ${esc(UNITS[u].name.toUpperCase())} SEAT</div>
+    body = `<div class="step">${t`FILL A ${esc(t(UNITS[u].name).toUpperCase())} SEAT`}</div>
       ${pool.length ? pool.map((e) => `<button class="bench-row" data-act="place" data-emp="${e.id}" data-unit="${u}">
         <span class="mini-av">${employee(e)}</span>
-        <span class="grow"><b class="${e.rarity}">${esc(e.name)}</b><small>${e.unit ? `from ${UNITS[e.unit].short}` : 'bench'} · ${fmt(salaryOf(game, e))}/q</small></span>
+        <span class="grow"><b class="${e.rarity}">${esc(t(e.name))}</b><small>${e.unit ? t`from ${t(UNITS[e.unit].short)}` : t`bench`} · ${t`${fmt(salaryOf(game, e))}/q`}</small></span>
         ${badgeHtml(e)}<span class="add">+${Math.round(contribution(game, e, u))}</span>
-      </button>`).join('') : '<p class="muted">Nobody available. Hire someone below.</p>'}`;
+      </button>`).join('') : `<p class="muted">${t`Nobody available. Hire someone below.`}</p>`}`;
   } else {
     const e = s.staff.find((x) => x.id === sheet.id);
     if (!e) { sheet = null; return ''; }
     const fast = game.cls.fastGrowth ? game.cls.fastGrowth(game, e) : false;
     body = `${empHeader(e)}
       ${statLine(e, e.unit)}
-      <div class="emp-meta">${fmt(salaryOf(game, e))}/q · ${e.tenure || 0}q at the company${e.unit ? ` · ${e.unitTenure || 0}q in ${UNITS[e.unit].short} (+1 ${STAT_SHORT[UNITS[e.unit].primary]} every ${fast ? '' : '2 '}quarter${fast ? '' : 's'})` : ''}</div>
-      ${e.founder ? '<p class="muted">You run Product. You cannot be moved, and nobody can fire you. Except the board.</p>' : `
-      <div class="step mt">MOVE TO</div>
+      <div class="emp-meta">${t`${fmt(salaryOf(game, e))}/q · ${e.tenure || 0}q at the company`}${e.unit ? ` · ${t`${e.unitTenure || 0}q in ${t(UNITS[e.unit].short)}`} (${fast ? t`+1 ${t(STAT_SHORT[UNITS[e.unit].primary])} every quarter` : t`+1 ${t(STAT_SHORT[UNITS[e.unit].primary])} every 2 quarters`})` : ''}</div>
+      ${e.founder ? `<p class="muted">${t`You run Product. You cannot be moved, and nobody can fire you. Except the board.`}</p>` : `
+      <div class="step mt">${t`MOVE TO`}</div>
       <div class="seg">
         ${UNIT_ORDER.map((u) => {
           const full = e.unit !== u && unitMembers(game, u).length >= s.slots[u];
-          return `<button class="${e.unit === u ? 'on' : ''}" data-act="assign" data-emp="${e.id}" data-unit="${u}" ${full ? 'disabled' : ''}>${UNITS[u].short}<i>${full ? 'full' : Math.round(contribution(game, e, u))}</i></button>`;
+          return `<button class="${e.unit === u ? 'on' : ''}" data-act="assign" data-emp="${e.id}" data-unit="${u}" ${full ? 'disabled' : ''}>${t(UNITS[u].short)}<i>${full ? t`full` : Math.round(contribution(game, e, u))}</i></button>`;
         }).join('')}
-        <button class="${!e.unit ? 'on' : ''}" data-act="assign" data-emp="${e.id}" data-unit="">—<i>bench</i></button>
+        <button class="${!e.unit ? 'on' : ''}" data-act="assign" data-emp="${e.id}" data-unit="">—<i>${t`bench`}</i></button>
       </div>
-      <button class="btn wide danger mt" data-act="fire" data-emp="${e.id}">${fireArmed === e.id ? `CONFIRM: FIRE ${esc(firstName(e).toUpperCase())} (${fmt(e.salary)} SEVERANCE)` : 'FIRE'}</button>`}`;
+      <button class="btn wide danger mt" data-act="fire" data-emp="${e.id}">${fireArmed === e.id ? t`CONFIRM: FIRE ${esc(firstName(e).toUpperCase())} (${fmt(e.salary)} SEVERANCE)` : t`FIRE`}</button>`}`;
   }
   return `<div class="sheet-back" data-act="close"></div>
-    <div class="sheet"><button class="sheet-x" data-act="close" aria-label="Close">${icon('ui:close')}</button>${body}</div>`;
+    <div class="sheet"><button class="sheet-x" data-act="close" aria-label="${t`Close`}">${icon('ui:close')}</button>${body}</div>`;
 }
 
 function eventPanel() {
   const ev = game.currentEvent();
   const choices = game.visibleChoices();
   return `<div class="box curveball">
-    <div class="step">STEP 2/4 · CURVEBALL</div>
+    <div class="step">${t`STEP 2/4 · CURVEBALL`}</div>
     ${card({
       id: `curveball:${ev.id}`,
       layout: 'hero',
@@ -493,20 +513,20 @@ function actionsPanel() {
   const s = game.s;
   return `<div class="box">
     <div class="row between">
-      <div class="step">STEP 3/4 · PLAY MOVES</div>
-      <div class="ap" role="img" aria-label="${s.ap} of ${s.apMax} Moves left">${Array.from({ length: s.apMax }, (_, i) => `<i class="${i < s.ap ? '' : 'used'}"></i>`).join('')}</div>
+      <div class="step">${t`STEP 3/4 · PLAY MOVES`}</div>
+      <div class="ap" role="img" aria-label="${t`${s.ap} of ${s.apMax} Moves left`}">${Array.from({ length: s.apMax }, (_, i) => `<i class="${i < s.ap ? '' : 'used'}"></i>`).join('')}</div>
     </div>
-    <div class="sofar">This quarter: spend <b class="bad">${fmt(s.tempCost)}</b> · bonus rev <b class="good">${fmt(s.tempRev)}</b></div>
-    ${s.c.overrideArmed ? `<div class="armed">${icon('ui:armed')} OVERRIDE ARMED: next risky Move succeeds</div>` : ''}
+    <div class="sofar">${t`This quarter: spend ${`<b class="bad">${fmt(s.tempCost)}</b>`} · bonus rev ${`<b class="good">${fmt(s.tempRev)}</b>`}`}</div>
+    ${s.c.overrideArmed ? `<div class="armed">${icon('ui:armed')} ${t`OVERRIDE ARMED: next risky Move succeeds`}</div>` : ''}
     <div class="hand">
       ${s.hand.map((id, i) => {
         const a = ACTIONS[id];
         return card({ id: `move:${id}`, layout: 'tile', name: a.name, joke: a.joke, text: a.desc(game), tag: a.tag, data: { act: 'play', i }, disabled: !game.canPlay(id) });
-      }).join('') || '<p class="muted">Hand empty.</p>'}
+      }).join('') || `<p class="muted">${t`Hand empty.`}</p>`}
     </div>
     <div class="row gap mt">
-      ${s.perks.filter((id) => PERKS[id].use).map((id) => `<button class="btn" data-act="useperk" data-id="${id}" ${game.perkState(id).ok ? '' : 'disabled'}>${esc(PERKS[id].use.label.toUpperCase())}</button>`).join('')}
-      <button class="btn primary grow" data-act="end">RUN THE QUARTER ▸</button>
+      ${s.perks.filter((id) => PERKS[id].use).map((id) => `<button class="btn" data-act="useperk" data-id="${id}" ${game.perkState(id).ok ? '' : 'disabled'}>${esc(t(PERKS[id].use.label).toUpperCase())}</button>`).join('')}
+      <button class="btn primary grow" data-act="end">${t`RUN THE QUARTER ▸`}</button>
     </div>
   </div>`;
 }
@@ -516,7 +536,7 @@ function abilitiesPanel(phase) {
   const list = (game.cls.abilities || []).filter((a) => a.phases.includes(phase));
   if (!list.length) return '';
   return `<div class="box">
-    <div class="step">CEO POWERS</div>
+    <div class="step">${t`CEO POWERS`}</div>
     <div class="cards">${list.map((ab) => {
       const st = game.abilityState(ab);
       return card({ id: `power:${ab.id}`, name: ab.name, text: powerText(ab), note: st.why, data: { act: 'ability', id: ab.id }, disabled: !st.ok });
@@ -528,29 +548,29 @@ function reportPanel() {
   const s = game.s;
   const h = s.history[s.history.length - 1];
   return `<div class="box">
-    <div class="step">STEP 4/4 · RESULTS</div>
-    <div class="verdict ${h.hit ? 'good' : 'bad'}">${h.hit ? 'TARGET BEAT!' : 'TARGET MISSED'}</div>
+    <div class="step">${t`STEP 4/4 · RESULTS`}</div>
+    <div class="verdict ${h.hit ? 'good' : 'bad'}">${h.hit ? t`TARGET BEAT!` : t`TARGET MISSED`}</div>
     <div class="kpis">
-      <div class="kpi"><small>PROFIT</small><b class="${h.profit >= 0 ? 'good' : 'bad'}">${fmt(h.profit)}</b></div>
-      <div class="kpi"><small>TARGET</small><b>${fmt(h.target)}</b></div>
-      <div class="kpi"><small>REVENUE</small><b>${fmt(h.revenue)}</b></div>
-      <div class="kpi"><small>NEXT TARGET</small><b>${fmt(game.target(s.quarter + 1))}</b></div>
+      <div class="kpi"><small>${t`PROFIT`}</small><b class="${h.profit >= 0 ? 'good' : 'bad'}">${fmt(h.profit)}</b></div>
+      <div class="kpi"><small>${t`TARGET`}</small><b>${fmt(h.target)}</b></div>
+      <div class="kpi"><small>${t`REVENUE`}</small><b>${fmt(h.revenue)}</b></div>
+      <div class="kpi"><small>${t`NEXT TARGET`}</small><b>${fmt(game.target(s.quarter + 1))}</b></div>
     </div>
     ${contributionHtml(s.results, s)}
     ${stepsHtml(s.results)}
-    <details class="ledger"><summary>▸ SHOW THE BOOKS</summary>
+    <details class="ledger"><summary>${t`▸ SHOW THE BOOKS`}</summary>
       <table>
-        <tr><td>Recurring revenue</td><td>${fmt(h.revenue - s.tempRev)}</td></tr>
-        ${s.breakdown.map((b) => `<tr><td>${esc(b.label)}</td><td class="${b.amount >= 0 ? 'good' : 'bad'}">${b.amount >= 0 ? '+' : ''}${fmt(b.amount)}</td></tr>`).join('')}
-        <tr><td>Cost of goods (35%)</td><td class="bad">-${fmt(h.cogs)}</td></tr>
-        <tr><td>Recurring costs</td><td class="bad">-${fmt(h.fixed)}</td></tr>
-        <tr><td><b>PROFIT</b></td><td><b>${fmt(h.profit)}</b></td></tr>
+        <tr><td>${t`Recurring revenue`}</td><td>${fmt(h.revenue - s.tempRev)}</td></tr>
+        ${s.breakdown.map((b) => `<tr><td>${esc(t(b.label))}</td><td class="${b.amount >= 0 ? 'good' : 'bad'}">${b.amount >= 0 ? '+' : ''}${fmt(b.amount)}</td></tr>`).join('')}
+        <tr><td>${t`Cost of goods (35%)`}</td><td class="bad">-${fmt(h.cogs)}</td></tr>
+        <tr><td>${t`Recurring costs`}</td><td class="bad">-${fmt(h.fixed)}</td></tr>
+        <tr><td><b>${t`PROFIT`}</b></td><td><b>${fmt(h.profit)}</b></td></tr>
       </table>
     </details>
     ${boardPanel()}
-    ${s.board && !s.board.done ? '' : s.perkChoices ? `<div class="step mt good">PICK A PERK</div>
+    ${s.board && !s.board.done ? '' : s.perkChoices ? `<div class="step mt good">${t`PICK A PERK`}</div>
       <div class="cards">${s.perkChoices.map((id) => perkCard(id, { act: 'perk', id })).join('')}</div>`
-      : `<button class="btn primary wide mt" data-act="next">START Q${s.quarter + 1} ▸</button>`}
+      : `<button class="btn primary wide mt" data-act="next">${t`START Q${s.quarter + 1} ▸`}</button>`}
   </div>
   <div class="box">${chart()}</div>`;
 }
@@ -560,14 +580,14 @@ function boardPanel() {
   const b = s.board;
   if (!b) return '';
   if (b.done) {
-    const msg = b.result === 'won' ? `${esc(b.approach)}: the board wipes a strike.` : b.result === 'lost' ? `${esc(b.approach)}: the board isn't buying it.` : 'You skipped the board meeting.';
+    const msg = b.result === 'won' ? t`${esc(t(b.approach))}: the board wipes a strike.` : b.result === 'lost' ? t`${esc(t(b.approach))}: the board isn't buying it.` : t`You skipped the board meeting.`;
     return `<div class="board-result ${b.result === 'won' ? 'good' : 'bad'}">${icon('ui:board')} ${msg}</div>`;
   }
   return `<div class="boardroom">
-    <div class="step">${icon('ui:board')} BOARD MEETING</div>
-    <p>${b.lastChance ? `That's strike ${s.strikes}/${s.maxStrikes}. <b class="bad">Convince the board or you're fired.</b>` : `You beat the target. Ask the board to wipe one of your ${s.strikes} strike${s.strikes > 1 ? 's' : ''}.`}</p>
+    <div class="step">${icon('ui:board')} ${t`BOARD MEETING`}</div>
+    <p>${b.lastChance ? `${t`That's strike ${s.strikes}/${s.maxStrikes}.`} <b class="bad">${t`Convince the board or you're fired.`}</b>` : s.strikes > 1 ? t`You beat the target. Ask the board to wipe one of your ${s.strikes} strikes.` : t`You beat the target. Ask the board to wipe your strike.`}</p>
     <div class="cards">${game.boardOptions().map((o) => card({ id: `board:${o.id}`, name: o.name, side: `${Math.round(o.odds * 100)}%`, text: o.desc, data: { act: 'board', id: o.id } })).join('')}</div>
-    <button class="btn wide center" data-act="board" data-id="skip">${b.lastChance ? 'ACCEPT YOUR FATE' : 'SKIP (keep the strike)'}</button>
+    <button class="btn wide center" data-act="board" data-id="skip">${b.lastChance ? t`ACCEPT YOUR FATE` : t`SKIP (keep the strike)`}</button>
   </div>`;
 }
 
@@ -575,17 +595,17 @@ function overPanel() {
   const s = game.s;
   return `<div class="box over">
     <div class="portrait big ${s.over.win ? '' : 'dead'}">${portrait(s.classId)}</div>
-    <div class="verdict ${s.over.win ? 'good' : 'bad'}">${s.over.win ? 'IPO!!' : 'GAME OVER'}</div>
-    <p>${esc(s.over.reason)}</p>
+    <div class="verdict ${s.over.win ? 'good' : 'bad'}">${s.over.win ? t`IPO!!` : t`GAME OVER`}</div>
+    <p>${esc(t(s.over.reason))}</p>
     <div class="kpis">
-      <div class="kpi"><small>SCORE</small><b>${fmt(game.score())}</b></div>
-      <div class="kpi"><small>QUARTERS</small><b>${s.history.length}</b></div>
-      <div class="kpi"><small>PROFIT</small><b>${fmt(s.totalProfit)}</b></div>
-      <div class="kpi"><small>YOUR PAY</small><b class="good">${fmt(s.comp)}</b></div>
+      <div class="kpi"><small>${t`SCORE`}</small><b>${fmt(game.score())}</b></div>
+      <div class="kpi"><small>${t`QUARTERS`}</small><b>${s.history.length}</b></div>
+      <div class="kpi"><small>${t`PROFIT`}</small><b>${fmt(s.totalProfit)}</b></div>
+      <div class="kpi"><small>${t`YOUR PAY`}</small><b class="good">${fmt(s.comp)}</b></div>
     </div>
-    <p class="muted">Golden Parachute Immunity: no matter how this went, you got paid.</p>
-    <button class="btn primary wide" data-act="quit">PLAY AGAIN</button>
-    <button class="btn wide mt" data-act="share">CHALLENGE A FRIEND</button>
+    <p class="muted">${t`Golden Parachute Immunity: no matter how this went, you got paid.`}</p>
+    <button class="btn primary wide" data-act="quit">${t`PLAY AGAIN`}</button>
+    <button class="btn wide mt" data-act="share">${t`CHALLENGE A FRIEND`}</button>
   </div>
   <div class="box">${chart()}</div>`;
 }
@@ -599,36 +619,37 @@ function statsTab() {
   const row = (k, v, kls = '') => `<div class="stat"><span>${k}</span><b class="${kls}">${v}</b></div>`;
   let extra = '';
   if (s.classId === 'pivot') {
-    extra = row('Investor pool', `${Math.round(c.investorPool * 100)}%`) + row('Due Diligence Clock', c.ddClock ? `${c.ddClock}q left` : 'idle', c.ddClock === 1 ? 'bad' : '') + row('Pivots', c.pivots) + row('Whistleblower odds', '??', 'muted');
+    extra = row(t`Investor pool`, `${Math.round(c.investorPool * 100)}%`) + row(t`Due Diligence Clock`, c.ddClock ? t`${c.ddClock}q left` : t`idle`, c.ddClock === 1 ? 'bad' : '') + row(t`Pivots`, c.pivots) + row(t`Whistleblower odds`, '??', 'muted');
   } else if (s.classId === 'emperor') {
-    extra = row('Board', `<span class="board">${'■'.repeat(Math.min(9, c.hostile))}<span>${'□'.repeat(Math.max(0, 9 - c.hostile))}</span></span>`) + row('Institutional Trust', 'hidden', 'muted') + row('Overrides used', c.overrides) + (c.zombies.length ? row('Zombie projects', c.zombies.length, 'bad') : '') + (c.ousted ? row('Status', `OUSTED ${c.ousted}q`, 'bad') : '') + row('Return Arc', c.returned ? 'used' : 'ready');
+    extra = row(t`Board`, `<span class="board">${'■'.repeat(Math.min(9, c.hostile))}<span>${'□'.repeat(Math.max(0, 9 - c.hostile))}</span></span>`) + row(t`Institutional Trust`, t`hidden`, 'muted') + row(t`Overrides used`, c.overrides) + (c.zombies.length ? row(t`Zombie projects`, c.zombies.length, 'bad') : '') + (c.ousted ? row(t`Status`, t`OUSTED ${c.ousted}q`, 'bad') : '') + row(t`Return Arc`, c.returned ? t`used` : t`ready`);
   } else if (s.classId === 'technoking') {
-    extra = row('Next mass layoff', `${c.layoffTimer}q`, c.layoffTimer <= 1 ? 'bad' : '') + row('Moonshots', c.moonshots) + row('Announced this Q', s.announced ? 'yes' : 'not yet', s.announced ? 'good' : 'bad');
+    extra = row(t`Next mass layoff`, t`${c.layoffTimer}q`, c.layoffTimer <= 1 ? 'bad' : '') + row(t`Moonshots`, c.moonshots) + row(t`Announced this Q`, s.announced ? t`yes` : t`not yet`, s.announced ? 'good' : 'bad');
   } else if (s.classId === 'patriarch') {
-    extra = row('Market share', `${c.share.toFixed(1)}%`) + row('Next "Tell"', `${c.tellTimer}q`, c.tellTimer <= 1 ? 'bad' : '');
+    extra = row(t`Market share`, `${c.share.toFixed(1)}%`) + row(t`Next "Tell"`, t`${c.tellTimer}q`, c.tellTimer <= 1 ? 'bad' : '');
   }
   return `<div class="box">
-      <div class="ceo-line"><div class="portrait">${portrait(s.classId)}</div><div><b>${esc(cls.name)}</b><small>CEO of ${esc(s.company)}</small></div></div>
-      ${row('Cash', fmt(s.cash), s.cash < 3 ? 'bad' : '')}
-      ${row('Revenue / quarter', fmt(s.revenue))}
-      ${row('Recurring costs / q', fmt(s.costs))}
-      ${row('Growth next quarter', pct(projGrowth), projGrowth >= 0 ? 'good' : 'bad')}
-      ${row('Skeleton risk', `${Math.round(s.skeletons)}%`, s.skeletons > 15 ? 'bad' : '')}
-      ${row('Total profit', fmt(s.totalProfit))}
-      ${row('Your compensation', fmt(s.comp), 'good')}
-      ${row('Seed', esc(s.seed))}
+      <div class="ceo-line"><div class="portrait">${portrait(s.classId)}</div><div><b>${esc(t(cls.name))}</b><small>${t`CEO of ${esc(s.company)}`}</small></div></div>
+      ${row(t`Cash`, fmt(s.cash), s.cash < 3 ? 'bad' : '')}
+      ${row(t`Revenue / quarter`, fmt(s.revenue))}
+      ${row(t`Recurring costs / q`, fmt(s.costs))}
+      ${row(t`Growth next quarter`, pct(projGrowth), projGrowth >= 0 ? 'good' : 'bad')}
+      ${row(t`Skeleton risk`, `${Math.round(s.skeletons)}%`, s.skeletons > 15 ? 'bad' : '')}
+      ${row(t`Total profit`, fmt(s.totalProfit))}
+      ${row(t`Your compensation`, fmt(s.comp), 'good')}
+      ${row(t`Seed`, esc(s.seed))}
       ${extra}
     </div>
     <div class="box">
-      <div class="step">STAFF</div>
-      ${s.staff.map((e) => `<div class="mini-emp"><span class="mini-av">${employee(e)}</span><span class="grow">${esc(e.name)}${e.rarity === 'legend' ? ' ★' : e.rarity === 'rare' ? ' ◆' : ''}<small>${e.unit ? UNITS[e.unit].name : 'Bench'} · ${e.tenure || 0}q${e.trait ? ` · ${TRAITS[e.trait].name}` : ''}</small></span>${statLine(e, e.unit)}</div>`).join('')}
+      <div class="step">${t`STAFF`}</div>
+      ${s.staff.map((e) => `<div class="mini-emp"><span class="mini-av">${employee(e)}</span><span class="grow">${esc(t(e.name))}${e.rarity === 'legend' ? ' ★' : e.rarity === 'rare' ? ' ◆' : ''}<small>${e.unit ? t(UNITS[e.unit].name) : t`Bench`} · ${t`${e.tenure || 0}q`}${e.trait ? ` · ${t(TRAITS[e.trait].name)}` : ''}</small></span>${statLine(e, e.unit)}</div>`).join('')}
     </div>
     <div class="box">
-      <div class="step">ALL CEO POWERS</div>
+      <div class="step">${t`ALL CEO POWERS`}</div>
       <div class="cards">${(cls.abilities || []).map((ab) => card({ id: `power:${ab.id}`, name: ab.name, text: powerText(ab) })).join('')}</div>
     </div>
-    ${s.perks.length ? `<div class="box"><div class="step">PERKS</div><div class="cards">${s.perks.map((p) => perkCard(p)).join('')}</div></div>` : ''}
-    <div class="box">${chart()}</div>`;
+    ${s.perks.length ? `<div class="box"><div class="step">${t`PERKS`}</div><div class="cards">${s.perks.map((p) => perkCard(p)).join('')}</div></div>` : ''}
+    <div class="box">${chart()}</div>
+    <div class="box"><div class="step">${t`LANGUAGE`}</div>${languagePicker()}</div>`;
 }
 
 function chart() {
@@ -641,23 +662,23 @@ function chart() {
   const min = Math.min(...vals);
   const x = (q) => Math.round(P + ((q - 1) / (MAX_QUARTERS - 1)) * (W - P * 2));
   const y = (v) => Math.round(H - P - ((v - min) / (max - min || 1)) * (H - P * 2));
-  const tDots = targets.map((t, i) => `<rect x="${x(i + 1) - 2}" y="${y(t) - 2}" width="4" height="4" class="c-target"/>`).join('');
+  const tDots = targets.map((v, i) => `<rect x="${x(i + 1) - 2}" y="${y(v) - 2}" width="4" height="4" class="c-target"/>`).join('');
   const pLine = pts.map((p) => `${x(p.q)},${y(p.profit)}`).join(' ');
-  return `<div class="step"><span class="c-profit-key">■</span> PROFIT vs <span class="c-target">■</span> TARGET</div>
+  return `<div class="step"><span class="c-profit-key">■</span> ${t`PROFIT vs ${'<span class="c-target">■</span>'} TARGET`}</div>
     <svg class="chart" viewBox="0 0 ${W} ${H}" shape-rendering="crispEdges">
       <line x1="${P}" x2="${W - P}" y1="${y(0)}" y2="${y(0)}" class="c-axis" stroke-width="2"/>
       ${tDots}
       ${pts.length > 1 ? `<polyline points="${pLine}" class="c-profit" stroke-width="3" shape-rendering="auto"/>` : ''}
       ${pts.map((p) => `<rect x="${x(p.q) - 4}" y="${y(p.profit) - 4}" width="8" height="8" class="${p.hit ? 'c-hit' : 'c-miss'}"/>`).join('')}
-      ${targets.map((_, i) => (i % 2 === 0 ? `<text x="${x(i + 1)}" y="${H - 3}" class="c-label" font-size="12" text-anchor="middle">Q${i + 1}</text>` : '')).join('')}
+      ${targets.map((_, i) => (i % 2 === 0 ? `<text x="${x(i + 1)}" y="${H - 3}" class="c-label" font-size="12" text-anchor="middle">${t`Q${i + 1}`}</text>` : '')).join('')}
     </svg>`;
 }
 
 // ---------------------------------------------------------------- FEED tab
 function feedTab() {
   const s = game.s;
-  return `<div class="box"><div class="step">COMPANY FEED</div><div class="log">
-    ${s.log.slice().reverse().map((e) => `<div class="entry ${e.kind}"><span class="q">Q${e.q}</span>${icon(e.id)} ${esc(e.msg)}</div>`).join('')}
+  return `<div class="box"><div class="step">${t`COMPANY FEED`}</div><div class="log">
+    ${s.log.slice().reverse().map((e) => `<div class="entry ${e.kind}"><span class="q">${t`Q${e.q}`}</span>${icon(e.id)} ${esc(t(e.msg))}</div>`).join('')}
   </div></div>`;
 }
 
@@ -671,43 +692,44 @@ function renderSelect() {
     ${topbar()}
     <main class="screen select">
       <div class="title-card">
-        <div class="logo">CEO<br><span>SIMULATOR</span></div>
-        <p>A business roguelike. Survive ${MAX_QUARTERS} quarters. Beat Wall Street's profit target every quarter. It goes up every quarter. 3 misses and you're fired.</p>
-        ${seed ? `<div class="challenge">${icon('ui:challenge')} CHALLENGE: seed <b>${esc(seed)}</b>${forced && CEOS[forced] ? ` as <b>${esc(CEOS[forced].name)}</b>` : ''}</div>` : ''}
+        <div class="logo">CEO<br><span>${t`SIMULATOR`}</span></div>
+        ${languagePicker()}
+        <p>${t`A business roguelike. Survive ${MAX_QUARTERS} quarters. Beat Wall Street's profit target every quarter. It goes up every quarter. 3 misses and you're fired.`}</p>
+        ${seed ? `<div class="challenge">${icon('ui:challenge')} ${forced && CEOS[forced] ? t`CHALLENGE: seed ${`<b>${esc(seed)}</b>`} as ${`<b>${esc(t(CEOS[forced].name))}</b>`}` : t`CHALLENGE: seed ${`<b>${esc(seed)}</b>`}`}</div>` : ''}
       </div>
-      <div class="step center">SELECT YOUR CEO</div>
+      <div class="step center">${t`SELECT YOUR CEO`}</div>
       ${Object.values(CEOS).map((c) => `
         <div class="box ceo-card ${forced && CEOS[forced] && forced !== c.id ? 'dim' : ''}">
           <div class="ceo-top">
             <div class="portrait big">${portrait(c.id)}</div>
             <div>
-              <h2>${esc(c.name)}</h2>
-              <div class="diff">${esc(c.difficulty)}</div>
+              <h2>${esc(t(c.name))}</h2>
+              <div class="diff">${esc(t(c.difficulty))}</div>
             </div>
           </div>
-          <p class="quote">${esc(c.quote)}</p>
-          <p>${esc(c.summary)}</p>
-          <details><summary>▸ STRENGTHS & WEAKNESSES</summary>
-            <div class="good small-h">+ STRENGTHS</div>
-            <ul>${c.pros.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
-            <div class="bad small-h">- WEAKNESSES</div>
-            <ul>${c.cons.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
+          <p class="quote">${esc(t(c.quote))}</p>
+          <p>${esc(t(c.summary))}</p>
+          <details><summary>${t`▸ STRENGTHS & WEAKNESSES`}</summary>
+            <div class="good small-h">${t`+ STRENGTHS`}</div>
+            <ul>${c.pros.map((p) => `<li>${esc(t(p))}</li>`).join('')}</ul>
+            <div class="bad small-h">${t`- WEAKNESSES`}</div>
+            <ul>${c.cons.map((p) => `<li>${esc(t(p))}</li>`).join('')}</ul>
           </details>
-          <button class="btn primary wide" data-act="start" data-cls="${c.id}">PLAY AS ${esc(c.name.replace('The ', '').toUpperCase())}</button>
+          <button class="btn primary wide" data-act="start" data-cls="${c.id}">${t`PLAY AS ${esc(t(c.name).replace('The ', '').toUpperCase())}`}</button>
         </div>`).join('')}
       <div class="box">
-        <label class="step" for="seed">SEED (OPTIONAL)</label>
-        <input id="seed" placeholder="random" value="${esc(seed)}" autocomplete="off" />
-        <p class="muted">Same seed, same run. Share it to race a friend.</p>
+        <label class="step" for="seed">${t`SEED (OPTIONAL)`}</label>
+        <input id="seed" placeholder="${t`random`}" value="${esc(seed)}" autocomplete="off" />
+        <p class="muted">${t`Same seed, same run. Share it to race a friend.`}</p>
       </div>
       <div class="box">
-        <div class="step">HIGH SCORES</div>
-        ${list.length ? list.map((r, i) => `<div class="score-row"><span>${i + 1}.</span><span class="mini-portrait">${portrait(r.cls)}</span><span class="grow">${esc(r.company || '')}<small>${r.win ? 'IPO' : `fired Q${r.q}`} · seed ${esc(r.seed)}</small></span><b>${fmt(r.score)}</b></div>`).join('')
-          : '<p class="muted">No runs yet. Score = total profit (x1.5 if you IPO).</p>'}
+        <div class="step">${t`HIGH SCORES`}</div>
+        ${list.length ? list.map((r, i) => `<div class="score-row"><span>${i + 1}.</span><span class="mini-portrait">${portrait(r.cls)}</span><span class="grow">${esc(r.company || '')}<small>${r.win ? t`IPO` : t`fired Q${r.q}`} · ${t`seed ${esc(r.seed)}`}</small></span><b>${fmt(r.score)}</b></div>`).join('')
+          : `<p class="muted">${t`No runs yet. Score = total profit (x1.5 if you IPO).`}</p>`}
       </div>
-      <details class="box"><summary class="step">▸ HOW TO PLAY</summary>
-        <p>Pick a Perk, then play up to ${MAX_QUARTERS} quarters. Each quarter: <b>1)</b> <b>Staff Up</b>: settle any Staff Drama, then fill your four departments (buy seats, hire, fire) using Intel about what's coming. <b>2)</b> a <b>Curveball</b> hits: pick a response, or use a CEO Power. <b>3)</b> play up to 2 <b>Moves</b>. <b>4)</b> <b>Results</b>: watch the quarter play out, and tap to lead. Each tap earns $1,000. Every quarter you finish, pick another Perk to keep for the run. Miss the target and you also get a strike. After a good quarter you can pitch the board to wipe a strike. On your last strike you get one final pitch to keep your job.</p>
-        <p>Profit = revenue − cost of goods (35%) − recurring costs − one-off spending. Growth fades over time, so keep investing. Blow past a target and Wall Street raises the next one part of the way toward what you made.</p>
+      <details class="box"><summary class="step">${t`▸ HOW TO PLAY`}</summary>
+        <p>${t`Pick a Perk, then play up to ${MAX_QUARTERS} quarters. Each quarter: <b>1)</b> <b>Staff Up</b>: settle any Staff Drama, then fill your four departments (buy seats, hire, fire) using Intel about what's coming. <b>2)</b> a <b>Curveball</b> hits: pick a response, or use a CEO Power. <b>3)</b> play up to 2 <b>Moves</b>. <b>4)</b> <b>Results</b>: watch the quarter play out, and tap to lead. Each tap earns $1,000. Every quarter you finish, pick another Perk to keep for the run. Miss the target and you also get a strike. After a good quarter you can pitch the board to wipe a strike. On your last strike you get one final pitch to keep your job.`}</p>
+        <p>${t`Profit = revenue − cost of goods (35%) − recurring costs − one-off spending. Growth fades over time, so keep investing. Blow past a target and Wall Street raises the next one part of the way toward what you made.`}</p>
       </details>
     </main>`;
 }
@@ -731,6 +753,10 @@ app.addEventListener('click', (e) => {
     toggleMusic();
     return render();
   }
+  if (act === 'language') {
+    chooseLanguage(el.dataset.id);
+    return render();
+  }
   if (act === 'start') {
     const input = document.getElementById('seed');
     const seed = (input && input.value.trim()) || randomSeed();
@@ -742,7 +768,7 @@ app.addEventListener('click', (e) => {
     return window.scrollTo(0, 0);
   }
   if (act === 'quit') {
-    if (game && game.s.phase !== 'over' && !confirm('Abandon this run?')) return;
+    if (game && game.s.phase !== 'over' && !confirm(t`Abandon this run?`)) return;
     game = null;
     save();
     render();
@@ -825,8 +851,9 @@ function scrollToStep() {
 // ---------------------------------------------------------------- boot
 const params = new URLSearchParams(location.search);
 function boot() {
-  if (params.has('test')) {
-    testing = true; // before anything can throw or render
+  testing = params.has('test'); // before anything can throw or render
+  startLanguage();
+  if (testing) {
     const view = openTestLink(params);
     ({ game, tab, sheet } = view);
   } else game = params.get('seed') ? null : load();

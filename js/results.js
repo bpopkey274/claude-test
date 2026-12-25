@@ -8,6 +8,7 @@ import { playout, mergePerks, isBig, WEEKS, INTRO_MS, VERDICT_MS } from './playo
 import { TAP_VALUE, TAP_MAX, tapMoney, workLine, review, dollars, savedIt, ABSENT } from './contribution.js';
 import { icon, portrait, employee, desk } from '../art/index.js';
 import { esc } from './ui.js';
+import { t } from './i18n.js';
 
 const LABELS = {
   bills: ['ui:pay', 'The bills', 'Payroll and overhead'],
@@ -15,7 +16,7 @@ const LABELS = {
   deals: ['ui:growth', 'One-offs', 'This quarter only'],
 };
 const signed = (v) => `${v >= 0 ? '+' : ''}${fmt(v)}`;
-const deptText = (d) => (d.id === 'legal' ? d.text.replace('skeletons', 'Skeleton\u00a0risk') : d.text);
+const deptText = (d) => t(d.id === 'legal' ? d.text.replace('skeletons', 'Skeleton\u00a0risk') : d.text);
 
 // ---------------------------------------------------------------- after the quarter: the same story, standing still
 function row(step) {
@@ -23,11 +24,11 @@ function row(step) {
   const [glyph, name, sub] = dept ? [`dept:${step.id}`, UNITS[step.id].name, deptText(step)]
     : step.kind === 'perk' ? [`perk:${step.id}`, PERKS[step.id].name, 'Perk'] : LABELS[step.kind];
   return `<div class="step-row">${icon(glyph)}
-    <span class="grow"><b>${esc(name)}</b>${esc(sub)}${dept ? mergePerks(step.perks).map((p) => ` <i class="perk-add">+${p.add} ${esc(PERKS[p.id].name)}</i>`).join('') : ''}</span>
+    <span class="grow"><b>${esc(t(name))}</b>${esc(t(sub))}${dept ? mergePerks(step.perks).map((p) => ` <i class="perk-add">+${p.add} ${esc(t(PERKS[p.id].name))}</i>`).join('') : ''}</span>
     ${dept ? `<span class="step-score">${step.score}</span>` : ''}
     <b class="step-amount ${step.amount < 0 ? 'bad' : 'good'}">${dept && !step.amount ? '' : signed(step.amount)}</b></div>`;
 }
-export const stepsHtml = (r) => `<details class="ledger"><summary>▸ WHO MADE WHAT</summary>${r.steps.filter((x) => x.kind !== 'you').map(row).join('')}</details>`;
+export const stepsHtml = (r) => `<details class="ledger"><summary>${t`▸ WHO MADE WHAT`}</summary>${r.steps.filter((x) => x.kind !== 'you').map(row).join('')}</details>`;
 
 /** Your contribution, next to everybody else's, at the same scale. */
 export function contributionHtml(r, s) {
@@ -37,11 +38,11 @@ export function contributionHtml(r, s) {
   return `<div class="you-card">
     <div class="portrait">${portrait(s.classId)}</div>
     <div class="grow">
-      <div class="you-title">${r.earned ? 'TOP PERFORMER: YOU' : 'ON THE ORG CHART: YOU'}</div>
-      ${bar('STAFF', revenue, fmt(revenue), 'them')}
-      ${bar('YOU', r.earned, dollars(r.earned), 'me')}
+      <div class="you-title">${r.earned ? t`TOP PERFORMER: YOU` : t`ON THE ORG CHART: YOU`}</div>
+      ${bar(t`STAFF`, revenue, fmt(revenue), 'them')}
+      ${bar(t`YOU`, r.earned, dollars(r.earned), 'me')}
     </div>
-    <p>${esc(review(r, s.quarter))}</p>
+    <p>${esc(t(review(r, s.quarter)))}</p>
   </div>`;
 }
 
@@ -51,7 +52,7 @@ function floor(g, step) {
   const people = s.staff.filter((e) => e.unit === step.id);
   const seats = Array.from({ length: Math.max(s.slots[step.id], people.length) }, (_, i) => people[i]);
   return `<div class="floor" data-floor="${step.id}">
-    <div class="floor-info"><b>${icon(`dept:${step.id}`)} ${UNITS[step.id].name}</b><span class="floor-money">${step.id === 'legal' ? esc(deptText(step)) : '+$0.0M'}</span></div>
+    <div class="floor-info"><b>${icon(`dept:${step.id}`)} ${t(UNITS[step.id].name)}</b><span class="floor-money">${step.id === 'legal' ? esc(deptText(step)) : '+$0.0M'}</span></div>
     <div class="desks">${seats.map((e, i) => `<div class="desk ${!e ? 'vacant' : g.isOut(e) ? 'out' : ''}" ${e ? `data-emp="${e.id}"` : ''}>${e ? `<span class="worker" style="animation-delay:-${(i * 0.13).toFixed(2)}s">${employee(e)}</span>` : ''}${desk(!!e && !g.isOut(e))}</div>`).join('')}</div>
   </div>`;
 }
@@ -62,20 +63,20 @@ export function stageHtml(g, r, { canTap }) {
   const bubble = canTap ? workLine(s.quarter, 0) : ABSENT;
   return `<div class="stage">
     <div class="race">
-      <div class="race-head"><span class="step">STEP 4/4 · WEEK <span class="race-week">1</span> OF ${WEEKS}</span><button class="skip" data-act="skip">SKIP ▸▸</button></div>
+      <div class="race-head"><span class="step">${t`STEP 4/4 · WEEK ${'<span class="race-week">1</span>'} OF ${WEEKS}`}</span><button class="skip" data-act="skip">${t`SKIP ▸▸`}</button></div>
       <div class="race-score"><b class="stage-total">$0.0M</b><span class="race-gap"></span></div>
       <div class="lanes">
         <div class="lane"><div class="run us"><span class="runner">${portrait(s.classId)}</span></div></div>
         <div class="lane"><div class="run them"><span class="runner">${icon('ui:wallstreet')}</span></div></div>
         <div class="goal"></div>
       </div>
-      <div class="race-key"><span>You vs. Wall Street's expectations</span><b>TARGET ${fmt(r.target)}</b></div>
+      <div class="race-key"><span>${t`You vs. Wall Street's expectations`}</span><b>${t`TARGET`} ${fmt(r.target)}</b></div>
     </div>
     <div class="office">${depts.map((d) => floor(g, d)).join('')}${canTap ? `<div class="loom">${portrait(s.classId)}</div>` : ''}<div class="stage-verdict" role="status"></div></div>
     <div class="lead">
       <div class="lead-top"><div class="portrait">${portrait(s.classId)}</div>
-      <div class="bubble"><small class="did">${esc(bubble.did)}</small><span class="says">"${esc(bubble.says)}"</span></div></div>
-      ${canTap ? `<button class="btn primary wide tap-btn">TAP TO LEAD<span class="tap-sub">${dollars(TAP_VALUE)} a tap</span></button>` : ''}
+      <div class="bubble"><small class="did">${esc(t(bubble.did))}</small><span class="says">"${esc(t(bubble.says))}"</span></div></div>
+      ${canTap ? `<button class="btn primary wide tap-btn">${t`TAP TO LEAD`}<span class="tap-sub">${t`${dollars(TAP_VALUE)} a tap`}</span></button>` : ''}
     </div>
   </div>`;
 }
@@ -106,7 +107,7 @@ export function playResults(root, g, r, { canTap, sfx, rush, commit, verdict, do
     us.style.width = at(v);
     them.style.width = at(wall);
     us.classList.toggle('ahead', v >= wall);
-    gapEl.textContent = Math.abs(v - wall) < 0.05 ? 'neck and neck' : `${fmt(Math.abs(v - wall))} ${v >= wall ? 'ahead' : 'behind'}`;
+    gapEl.textContent = Math.abs(v - wall) < 0.05 ? t`neck and neck` : v >= wall ? t`${fmt(v - wall)} ahead` : t`${fmt(wall - v)} behind`;
     gapEl.className = `race-gap ${v >= wall ? 'good' : 'bad'}`;
     week.textContent = Math.min(WEEKS, Math.floor(k * WEEKS) + 1);
     Object.entries(money).forEach(([id, d]) => { if (id !== 'legal') d.el.querySelector('.floor-money').textContent = signed(d.amount * k); });
@@ -146,23 +147,23 @@ export function playResults(root, g, r, { canTap, sfx, rush, commit, verdict, do
   const events = [
     ...plan.bills.filter((b) => b.amount < 0).map((b) => ({ at: b.at, run: () => {
       fly(icon('ui:bill'), 'bill', btn || $('.lead'), totalEl, 420);
-      pop($('.race-score'), `${fmt(b.amount)} BILLS`, 'bad');
+      pop($('.race-score'), t`${fmt(b.amount)} BILLS`, 'bad');
       kick($('.race'), 'hit-by'); sfx('step', 0);
     } })),
     ...plan.perkScores.map((p) => ({ at: p.at, run: () => {
       kick(money[p.unit].el, 'glow'); light(p.id); sfx('lit', lit++);
-      pop(money[p.unit].el, `+${p.add} ${PERKS[p.id].name}`, 'perk-pop');
+      pop(money[p.unit].el, `+${p.add} ${t(PERKS[p.id].name)}`, 'perk-pop');
       if (p.unit !== 'legal') coin(p.unit, 2);
     } })),
     ...plan.perkMoney.map((p) => ({ at: p.at, run: () => {
       light(p.id); sfx('lit', lit++);
-      pop($('.race-score'), `${signed(p.amount)} ${PERKS[p.id].name}`, p.amount < 0 ? 'bad' : 'good', 1200);
+      pop($('.race-score'), `${signed(p.amount)} ${t(PERKS[p.id].name)}`, p.amount < 0 ? 'bad' : 'good', 1200);
     } })),
     ...plan.moments.map((m) => ({ at: m.at, run: () => {
       const { el } = money[m.unit];
       const banner = document.createElement('div');
       banner.className = `moment ${m.ok ? 'ok' : 'no'}`;
-      banner.innerHTML = `${icon(m.id)}<span class="grow"><b>${esc(m.title)}</b>${esc(m.line)}</span>${Math.abs(m.amount) >= 0.05 ? `<strong>${signed(m.amount)}</strong>` : ''}`;
+      banner.innerHTML = `${icon(m.id)}<span class="grow"><b>${esc(t(m.title))}</b>${esc(t(m.line))}</span>${Math.abs(m.amount) >= 0.05 ? `<strong>${signed(m.amount)}</strong>` : ''}`;
       el.append(banner);
       setTimeout(() => banner.remove(), 1700);
       kick(el, m.ok ? 'party' : 'alarm');
@@ -184,8 +185,8 @@ export function playResults(root, g, r, { canTap, sfx, rush, commit, verdict, do
     if (!canTap || state !== 'running') return;
     taps++;
     const line = workLine(quarter, taps);
-    if ($('.did').textContent !== line.did) { $('.did').textContent = line.did; $('.says').textContent = `"${line.says}"`; if (!calm) { kick($('.bubble'), 'says-new'); rise(); } }
-    $('.tap-sub').textContent = taps >= TAP_MAX ? `${dollars(tapMoney(taps))}. You have peaked.` : `You: ${dollars(tapMoney(taps))}`;
+    if ($('.did').textContent !== t(line.did)) { $('.did').textContent = t(line.did); $('.says').textContent = `"${t(line.says)}"`; if (!calm) { kick($('.bubble'), 'says-new'); rise(); } }
+    $('.tap-sub').textContent = taps >= TAP_MAX ? t`${dollars(tapMoney(taps))}. You have peaked.` : t`You: ${dollars(tapMoney(taps))}`;
     if (!calm) { pop(btn, `+${dollars(TAP_VALUE)}`, `tap-pop p${taps % 5}`, 600); kick(btn, 'tapped'); }
     sfx('tap', taps);
   };
@@ -209,8 +210,8 @@ export function playResults(root, g, r, { canTap, sfx, rush, commit, verdict, do
     loom?.classList.remove('up');
     stage.classList.add(final.hit ? 'won' : 'lost');
     $('.stage-verdict').className = `stage-verdict on ${final.hit ? 'good' : 'bad'}`;
-    $('.stage-verdict').textContent = final.hit ? (savedIt(final) ? 'TARGET BEAT. BY YOU.' : 'TARGET BEAT') : 'TARGET MISSED';
-    if (btn) { btn.disabled = true; btn.firstChild.textContent = 'YOUR WORK HERE IS DONE'; $('.tap-sub').textContent = `You: ${dollars(final.earned)}. Company: ${fmt(final.profit)}.`; }
+    $('.stage-verdict').textContent = final.hit ? (savedIt(final) ? t`TARGET BEAT. BY YOU.` : t`TARGET BEAT`) : t`TARGET MISSED`;
+    if (btn) { btn.disabled = true; btn.firstChild.textContent = t`YOUR WORK HERE IS DONE`; $('.tap-sub').textContent = t`You: ${dollars(final.earned)}. Company: ${fmt(final.profit)}.`; }
     if (final.hit && !calm) {
       stage.insertAdjacentHTML('beforeend', `<div class="confetti">${Array.from({ length: 36 }, (_, i) => `<i class="c${i % 4}" style="left:${Math.random() * 100}%;animation-delay:${(Math.random() * 0.7).toFixed(2)}s"></i>`).join('')}</div>`);
     }
