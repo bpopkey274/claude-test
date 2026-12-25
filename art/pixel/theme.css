@@ -77,4 +77,9 @@
   --logo-shadow: 4px 4px 0 #7a4ac2;
   --logo-shadow-2: 3px 3px 0 #000;
   --legend-shadow: 2px 2px 0 #000;
+
+  /* the one button that moves the run forward */
+  --primary: var(--gold);
+  --on-primary: var(--on-gold);
+  --loom: none; /* block: the CEO rises over the office when you lead */
 }
