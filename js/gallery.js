@@ -65,7 +65,7 @@ function basics() {
     + section('colors', 'Colors', `<div class="g-colors">${COLORS.map((c) => `<div><i style="background:var(${c})"></i><code>${c}</code></div>`).join('')}</div>`)
     + section('glyphs', 'Interface glyphs', `<div class="g-colors">${UI_ICONS.map((k) => `<div><b class="g-glyph">${icon(k)}</b><code>${k}</code></div>`).join('')}</div>`)
     + section('people', 'CEOs and faces', `<div class="g-faces">${byType('ceo').map((c) => `<div><span class="portrait big">${portrait(c.id)}</span></div>`).join('')}</div>
-      <div class="g-faces small">${byType('person').map(({ def }) => `<div><span class="face">${employee({ ...def, level: 2, mood: 0 })}</span><small>${esc(def.name.split(' ')[0])}</small></div>`).join('')}
+      <div class="g-faces small">${byType('person').map(({ def }) => `<div><span class="face">${employee({ ...def, level: 2, face: def.mood, mood: 0 })}</span><small>${esc(def.name.split(' ')[0])}</small></div>`).join('')}
       ${looks.map((look, i) => `<div><span class="face">${employee({ look, name: `Someone ${i}`, job: JOB_IDS[i % 4], level: 1, mood: 0 })}</span></div>`).join('')}</div>
       <p>Unhappy, fine, Happy, out</p><div class="g-faces small">${[{ mood: -1 }, { mood: 0 }, { mood: 1 }, { mood: 0, out: true }].map((x) => `<div><span class="face">${employee({ ...byType('person')[0].def, level: 2, ...x })}</span></div>`).join('')}</div>`);
 }
