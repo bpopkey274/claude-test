@@ -62,4 +62,9 @@
   --logo-shadow: none;
   --logo-shadow-2: none;
   --legend-shadow: none;
+
+  /* the one button that moves the run forward */
+  --primary: var(--gold);
+  --on-primary: var(--on-gold);
+  --loom: none; /* block: the CEO rises over the office when you lead */
 }

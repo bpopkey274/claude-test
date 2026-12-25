@@ -1,0 +1,188 @@
+/* Paper style: every color, font, text size and border size in the game, then the paper shapes. css/style.css only uses the names.
+   Scoped to [data-style] so the gallery can show two styles side by side. Fonts are SIL OFL, see fonts/. */
+@font-face { font-family: 'Anton'; src: url('../../fonts/anton-latin-400-normal.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Barlow'; src: url('../../fonts/barlow-latin-500-normal.woff2') format('woff2'); font-weight: 400 500; font-display: swap; }
+@font-face { font-family: 'Barlow'; src: url('../../fonts/barlow-latin-700-normal.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+
+[data-style='paper'] {
+  /* fonts */
+  --logo: 'Anton', Impact, 'Arial Narrow', sans-serif;
+  --head: 'Anton', Impact, 'Arial Narrow', sans-serif; /* headings, labels, numbers */
+  --body: 'Barlow', 'Helvetica Neue', Arial, sans-serif; /* everything you actually read */
+
+  /* text sizes, small to large. Both fonts are narrow, so they run a little bigger than in the other styles. */
+  --t1: 13px; --t2: 15px; --t3: 16px; --t4: 17px; --t5: 19px; --t6: 21px; --t7: 24px; --t8: 31px; --t9: 44px;
+
+  /* borders */
+  --bw: 4px;
+  --bw-thin: 2px;
+  --dash: solid;
+
+  /* surfaces */
+  --bg: #120b22;
+  --page: #07040e;
+  --overlay: none;
+  --cabinet: 0 0 60px rgba(192, 122, 255, .25);
+  --well: #0c0818;
+  --panel: #1e1636;
+  --panel-2: #2f2752;
+  --panel-dim: #281f48;
+  --panel-move: #2f2752;
+  --panel-perk: #2f2752;
+  --panel-power: #2f2752;
+  --panel-board: #281f48;
+  --panel-curveball: #1e1636;
+  --panel-drama: #1e1636;
+  --buy: #1c3a34;
+  --pin-bg: rgba(12, 8, 24, .95);
+  --backdrop: rgba(7, 4, 14, .72);
+  --shadow: rgba(7, 4, 14, .7);
+  --press: rgba(7, 4, 14, .45);
+  --notch: rgba(7, 4, 14, .3);
+
+  /* edges */
+  --outline: transparent;
+  --edge: #4a3f7a;
+  --edge-cand: #4a3f7a;
+  --edge-empty: #6a5fa0;
+  --buy-edge: #27c4bc;
+  --rule: #3a3064;
+  --rule-dim: #2a2148;
+
+  /* ink */
+  --ink: #fff8ec;
+  --ink-2: #ddd2f4;
+  --muted: #b3a5d8;
+  --on-gold: #1c1830;
+  --on-bad: #fff8ec;
+  --on-good: #1c1830;
+
+  /* meaning */
+  --good: #6fe89a;
+  --bad: #ff7a68;
+  --accent: #6fe0f0;
+  --gold: #ffc42b;
+  --gold-dim: #7a5c1c;
+  --class: #d0a0ff;
+  --violet: #8a5ae0;
+
+  /* the one button that moves the run forward */
+  --primary: #ff4a35;
+  --on-primary: #1c1830;
+  --loom: block; /* the CEO rises over the office when you lead */
+
+  /* CEO Meters */
+  --meter-pivot: #ff6ad5;
+  --meter-emperor: #ffc42b;
+  --meter-technoking: #27c4bc;
+  --meter-patriarch: #c07aff;
+
+  --logo-shadow: 5px 5px 0 #ff4a35;
+  --logo-shadow-2: 4px 4px 0 #b01e34;
+  --legend-shadow: 2px 2px 0 #7a3a1e;
+}
+
+/* ---------- paper shapes: what names alone can't say. Nothing is quite square, and nothing has an outline. ---------- */
+[data-style='paper'] {
+  --slant: polygon(0 5px, 100% 0, calc(100% - 4px) 100%, 3px calc(100% - 3px));
+  --label: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 2px 100%);
+}
+[data-style='paper'] #app, [data-style='paper'] .g-col { background: linear-gradient(#0c0818, #241838 1200px); }
+[data-style='paper'] .box, [data-style='paper'] .hud, [data-style='paper'] .btn, [data-style='paper'] .card, [data-style='paper'] .chip, [data-style='paper'] .icon-btn,
+[data-style='paper'] .ticker, [data-style='paper'] .portrait, [data-style='paper'] input { box-shadow: none; }
+[data-style='paper'] .box { clip-path: polygon(0 8px, 100% 0, 100% calc(100% - 5px), 0 100%); padding-top: 20px; padding-bottom: 18px; margin: 14px 8px; }
+[data-style='paper'] .hud, [data-style='paper'] .ticker { margin-left: 8px; margin-right: 8px; clip-path: polygon(0 0, 100% 5px, 100% 100%, 0 calc(100% - 5px)); }
+[data-style='paper'] .ticker { background: #1e1636; padding: 12px; }
+
+/* labels */
+[data-style='paper'] .step { font-size: var(--t6); line-height: 1.25; letter-spacing: .02em; }
+[data-style='paper'] :is(h2, .card-name, .btn b, .btn.primary, .btn.danger, .verdict, .emp-name) { letter-spacing: .01em; }
+[data-style='paper'] :is(.card-tag, .tag, .perk-add, .chip) { clip-path: var(--label); }
+[data-style='paper'] .card-tag { background: #8fdcd0; color: #1c1830; padding: 3px 13px 3px 8px; }
+[data-style='paper'] .tag { background: #3d3270; padding: 2px 10px 2px 7px; }
+[data-style='paper'] .tag.quirk { background: var(--class); }
+[data-style='paper'] .chip { background: var(--gold); color: var(--on-gold); padding: 5px 14px 5px 9px; }
+[data-style='paper'] .card-joke, [data-style='paper'] .quote, [data-style='paper'] .emp-title { font-style: normal; color: #c9b8f0; }
+[data-style='paper'] .card-text { font-weight: 700; color: var(--ink); }
+
+/* buttons */
+[data-style='paper'] .btn { clip-path: var(--slant); padding: 13px 14px; border-bottom: 0; }
+[data-style='paper'] .btn:active:not(:disabled) { margin-bottom: 4px; }
+[data-style='paper'] .btn.primary { padding: 16px 12px 15px; font-size: var(--t6); clip-path: polygon(7px 3px, 100% 0, calc(100% - 6px) 100%, 0 calc(100% - 3px)); }
+[data-style='paper'] .btn.danger { background: #b01e34; }
+[data-style='paper'] .btn.choice { border-left: 10px solid #ff4a35; margin: 0 0 10px; width: 100%; }
+[data-style='paper'] .btn.choice b { color: var(--ink); font-size: var(--t5); }
+[data-style='paper'] .btn.choice span { color: #ffd76a; font-weight: 700; }
+[data-style='paper'] .plan-bar .btn { box-shadow: none; }
+[data-style='paper'] :is(.seg button, .seat, .skip, .sheet-x) { clip-path: var(--slant); }
+[data-style='paper'] :is(.seat, .seg button) { border-bottom: 0; }
+[data-style='paper'] .seat.empty { background: #1e1636; border: 0; }
+[data-style='paper'] .seat.buy { border: 0; }
+
+/* cards: the picture runs to the edge of the paper */
+[data-style='paper'] .hand { gap: 10px; padding: 0; }
+[data-style='paper'] .cards { gap: 11px; padding: 0; }
+[data-style='paper'] .card:not(.hero) { clip-path: var(--slant); padding: 0; gap: 0; border-bottom: 0; }
+[data-style='paper'] .card.row { align-items: stretch; }
+[data-style='paper'] .card.row .pic { width: 128px; align-self: center; padding: 8px 0 8px 8px; }
+[data-style='paper'] .card.row .card-main { padding: 12px 14px 13px 12px; align-self: center; }
+[data-style='paper'] .card.tile .card-main { padding: 0 10px 13px; }
+[data-style='paper'] .card.tile .card-tag { position: relative; top: auto; right: auto; margin: -10px 0 5px -2px; }
+[data-style='paper'] .card-name { color: var(--ink); font-size: var(--t5); line-height: 1.2; }
+[data-style='paper'] .card.hero .pic { margin: 0 -12px; }
+[data-style='paper'] .card.hero .pic svg { clip-path: polygon(0 0, 100% 0, 100% 94%, 0 100%); }
+[data-style='paper'] .card.hero .card-name { font-size: var(--t8); line-height: 1.12; margin-top: 10px; }
+[data-style='paper'] .card.hero .card-tag { margin-top: 10px; }
+[data-style='paper'] .curveball .card-text { font-weight: 400; color: var(--ink-2); font-size: var(--t5); }
+[data-style='paper'] .perk-chip { width: 72px; min-height: 0; border-color: #4a3f7a; }
+[data-style='paper'] :is(.perk-chip.ready, .perk-chip.lit) { border-color: var(--gold); }
+
+/* faces */
+[data-style='paper'] :is(.portrait, .emp-av, .news-pic .pic) { clip-path: polygon(0 3px, 100% 0, 98% 100%, 2px 97%); overflow: hidden; }
+[data-style='paper'] .hud .portrait { width: 82px; height: 82px; }
+[data-style='paper'] .portrait.big { width: 128px; height: 128px; }
+[data-style='paper'] .over .portrait.big { width: 230px; height: 230px; }
+[data-style='paper'] .emp-av { width: 68px; height: 68px; }
+[data-style='paper'] .ceo-card .ceo-top { margin: -20px -12px 10px; background: #281f48; }
+[data-style='paper'] .ceo-card .portrait.big { width: 150px; height: 150px; clip-path: polygon(0 0, 100% 0, 90% 100%, 0 100%); }
+[data-style='paper'] .ceo-card h2 { font-size: var(--t8); line-height: 1.1; }
+
+/* big lettering */
+[data-style='paper'] .logo { font-size: 84px; line-height: .98; letter-spacing: .01em; }
+[data-style='paper'] .logo span { font-size: 52px; }
+[data-style='paper'] .brand { font-size: var(--t5); }
+[data-style='paper'] .verdict { font-size: 46px; line-height: 1.1; text-shadow: 3px 3px 0 #0c0818; }
+[data-style='paper'] :is(.stage-total, .money-result b, .kpi b, .step-score, .step-row .step-amount, .floor-money, .pop) { font-family: var(--head); font-weight: 400; }
+[data-style='paper'] .kpi b { font-size: var(--t7); line-height: 1.3; }
+
+/* the quarter */
+[data-style='paper'] .floor { background: linear-gradient(90deg, #2f2752, #1e1636); }
+[data-style='paper'] .floor:nth-child(even) { background: linear-gradient(90deg, #281f48, #191130); }
+[data-style='paper'] .worker { clip-path: polygon(0 6%, 100% 0, 96% 100%, 4% 100%); }
+[data-style='paper'] .loom { clip-path: polygon(12% 4%, 100% 0, 100% 100%, 0 100%); }
+[data-style='paper'] .bubble { clip-path: polygon(8px 0, 100% 3px, 100% 100%, 8px calc(100% - 3px), 8px 60%, 0 50%, 8px 40%); padding-left: 18px; }
+[data-style='paper'] .moment { clip-path: polygon(0 4px, 100% 0, 99% 100%, 1% 96%); border-width: 0 0 0 10px; }
+[data-style='paper'] .stage-verdict.on { font-size: 40px; clip-path: polygon(0 12%, 100% 0, 100% 88%, 0 100%); height: 84px; margin-top: -42px; }
+[data-style='paper'] .stage-verdict.good { background: var(--good); color: var(--on-good); }
+[data-style='paper'] .stage-verdict.bad { background: #ff4a35; color: #1c1830; }
+[data-style='paper'] .sheet { box-shadow: none; clip-path: polygon(0 10px, 100% 0, 100% 100%, 0 100%); padding-top: 26px; }
+[data-style='paper'] .sheet-x { top: 20px; z-index: 2; }
+[data-style='paper'] .tabs { border-top-color: #ff4a35; }
+[data-style='paper'] .topbar { border-bottom-color: #ff4a35; }
+
+/* small corrections for these fonts */
+[data-style='paper'] .icon-btn { font-size: 18px; line-height: 34px; clip-path: var(--slant); }
+[data-style='paper'] .icon-btn .ico svg { vertical-align: -.22em; }
+[data-style='paper'] .logo span { display: block; line-height: 1.1; margin-top: 4px; }
+[data-style='paper'] .btn:not(.choice, .primary, .danger) { background: #4a3d86; }
+[data-style='paper'] .btn:not(.choice, .primary) { font: var(--t5)/1.3 var(--head); letter-spacing: .01em; text-align: center; }
+[data-style='paper'] .btn:disabled:not(.choice, .tap-btn) { opacity: 1; filter: none; background: #332a5c; color: #b3a5d8; }
+[data-style='paper'] .moment { z-index: 5; }
+[data-style='paper'] .floor:has(.moment) .perk-pop { visibility: hidden; } /* an announcement beats a Perk's label; the Perk lights up anyway */
+[data-style='paper'] .tap-pop { background: none; color: var(--on-primary); font-size: var(--t4); padding: 0; }
+[data-style='paper'] .p0 { left: 73%; top: 46px; } [data-style='paper'] .p1 { left: 8%; top: 14px; } [data-style='paper'] .p2 { left: 76%; top: 14px; } [data-style='paper'] .p3 { left: 6%; top: 46px; } [data-style='paper'] .p4 { left: 72%; top: 30px; }
+@media (max-height: 600px) {
+  [data-style='paper'] .loom { width: 116px; height: 116px; }
+  [data-style='paper'] .moment { font-size: var(--t1); }
+  [data-style='paper'] .moment .ico { display: none; }
+}

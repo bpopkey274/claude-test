@@ -1,9 +1,10 @@
 // Looks art up by catalog id ("perk:fixer"). Content never imports from here; only the UI does.
+import paper from './paper/index.js';
 import pixel from './pixel/index.js';
 import memo from './memo/index.js';
 
-export const STYLES = { pixel, memo };
-export const DEFAULT_STYLE = 'pixel';
+export const STYLES = { paper, pixel, memo };
+export const DEFAULT_STYLE = 'paper';
 let current = DEFAULT_STYLE;
 
 export const currentStyle = () => current;

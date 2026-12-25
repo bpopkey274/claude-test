@@ -81,13 +81,14 @@ function column(style) {
 
 function render() {
   setStyle(view.style);
+  if (view.compare) delete document.documentElement.dataset.style; // or one style's shapes would reach into the other's column
   const opts = (sel, none) => `${none ? `<option value="">${none}</option>` : ''}${Object.values(STYLES).map((s) => `<option value="${s.id}" ${s.id === sel ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}`;
-  root.innerHTML = `<header class="g-bar">
+  root.innerHTML = `<header class="g-bar" data-style="${view.style}">
       <label>Style <select data-k="style">${opts(view.style)}</select></label>
       <label>Next to <select data-k="compare">${opts(view.compare, 'nothing')}</select></label>
       <label>Show <select data-k="only"><option value="">everything</option>${Object.entries(TYPES).map(([k, n]) => `<option value="${k}" ${k === view.only ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
     </header>
-    <details class="g-links"><summary>Open a game screen (${Object.keys(SCREENS).length} test links)</summary>${Object.keys(SCREENS).map((s) => `<a href="index.html?test=${s}&ceo=technoking&q=5&style=${view.style}">${s}</a>`).join(' ')}</details>
+    <details class="g-links" data-style="${view.style}"><summary>Open a game screen (${Object.keys(SCREENS).length} test links)</summary>${Object.keys(SCREENS).map((s) => `<a href="index.html?test=${s}&ceo=technoking&q=5&style=${view.style}">${s}</a>`).join(' ')}</details>
     <div class="g-cols ${view.compare ? 'split' : ''}">${column(view.style)}${view.compare ? column(view.compare) : ''}</div>`;
   const q = new URLSearchParams(Object.entries(view).filter(([k, v]) => v && !(k === 'style' && v === DEFAULT_STYLE)));
   history.replaceState(null, '', `${location.pathname}${q.size ? `?${q}` : ''}${location.hash}`);

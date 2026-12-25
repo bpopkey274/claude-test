@@ -3,7 +3,7 @@ import { Game, MAX_QUARTERS, SAVE_VERSION, fmt, randomSeed } from './engine.js';
 import { CEOS } from './ceos.js';
 import { ACTIONS } from './content.js';
 import { PERKS, STYLES as PLAYSTYLES } from './perks.js';
-import { STYLES, icon, portrait, employee, setStyle } from '../art/index.js';
+import { STYLES, icon, portrait, employee, pictureSvg, setStyle } from '../art/index.js';
 import { esc, card, picture, choiceButton, quirkBadge } from './ui.js';
 import { openTestLink } from './testlinks.js';
 import { stageHtml, playResults, stepsHtml, contributionHtml } from './results.js';
@@ -337,7 +337,9 @@ function dramaPanel() {
       if (n.done !== undefined) return `<div class="news-done">${icon(`drama:${n.id}`)} ${e ? esc(firstName(e)) : 'Gone'} → ${esc(def.choices[n.done].label)} ✓</div>`;
       if (!e) return `<div class="news-item"><p>They already left.</p><button class="btn" data-act="news" data-i="${i}" data-c="0">OK</button></div>`;
       return `<div class="news-item">
-        <div class="row gap"><span class="mini-av">${employee(e)}</span><p class="grow">${icon(`drama:${n.id}`)} ${esc(def.text(e))}</p></div>
+        <div class="row gap">${pictureSvg(`drama:${n.id}`)
+    ? `<span class="news-pic">${picture(`drama:${n.id}`)}<span class="mini-av">${employee(e)}</span></span><p class="grow">`
+    : `<span class="mini-av">${employee(e)}</span><p class="grow">${icon(`drama:${n.id}`)} `}${esc(def.text(e))}</p></div>
         ${def.choices.map((c, ci) => choiceButton({ label: c.label, desc: c.desc, data: { act: 'news', i, c: ci }, disabled: c.cost && !game.canAfford(c.cost) })).join('')}
       </div>`;
     }).join('')}

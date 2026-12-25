@@ -71,7 +71,7 @@ export function stageHtml(g, r, { canTap }) {
       </div>
       <div class="race-key"><span>You vs. Wall Street's expectations</span><b>TARGET ${fmt(r.target)}</b></div>
     </div>
-    <div class="office">${depts.map((d) => floor(g, d)).join('')}<div class="stage-verdict" role="status"></div></div>
+    <div class="office">${depts.map((d) => floor(g, d)).join('')}${canTap ? `<div class="loom">${portrait(s.classId)}</div>` : ''}<div class="stage-verdict" role="status"></div></div>
     <div class="lead">
       <div class="lead-top"><div class="portrait">${portrait(s.classId)}</div>
       <div class="bubble"><small class="did">${esc(bubble.did)}</small><span class="says">"${esc(bubble.says)}"</span></div></div>
@@ -94,7 +94,8 @@ export function playResults(root, g, r, { canTap, sfx, rush, commit, verdict, do
   const money = Object.fromEntries(r.steps.filter((x) => x.kind === 'dept').map((d) => [d.id, { el: $(`[data-floor="${d.id}"]`), amount: d.amount }]));
   const room = Math.max(plan.max, r.target) * 1.08 - plan.min || 1;
   const at = (v) => `${Math.max(0, Math.min(100, ((v - plan.min) / room) * 100))}%`;
-  let taps = 0; let shown = 0; let raf = 0; let timer = 0; let clock = -INTRO_MS; let last = 0; let coinAt = 0; let state = 'running';
+  const loom = $('.loom');
+  let taps = 0; let shown = 0; let sink = 0; let rested = 0; let raf = 0; let timer = 0; let clock = -INTRO_MS; let last = 0; let coinAt = 0; let state = 'running';
 
   $('.goal').style.left = at(r.target);
 
@@ -172,11 +173,18 @@ export function playResults(root, g, r, { canTap, sfx, rush, commit, verdict, do
   ].sort((a, b) => a.at - b.at);
 
   // ---------- you
+  const rise = () => { // for a moment only, and not again right away: the Departments have to stay readable
+    if (performance.now() < rested) return;
+    rested = performance.now() + 4000;
+    loom.classList.add('up');
+    clearTimeout(sink);
+    sink = setTimeout(() => loom.classList.remove('up'), 1200);
+  };
   const tap = () => {
     if (!canTap || state !== 'running') return;
     taps++;
     const line = workLine(quarter, taps);
-    if ($('.did').textContent !== line.did) { $('.did').textContent = line.did; $('.says').textContent = `"${line.says}"`; if (!calm) kick($('.bubble'), 'says-new'); }
+    if ($('.did').textContent !== line.did) { $('.did').textContent = line.did; $('.says').textContent = `"${line.says}"`; if (!calm) { kick($('.bubble'), 'says-new'); rise(); } }
     $('.tap-sub').textContent = taps >= TAP_MAX ? `${dollars(tapMoney(taps))}. You have peaked.` : `You: ${dollars(tapMoney(taps))}`;
     if (!calm) { pop(btn, `+${dollars(TAP_VALUE)}`, `tap-pop p${taps % 5}`, 600); kick(btn, 'tapped'); }
     sfx('tap', taps);
@@ -198,6 +206,7 @@ export function playResults(root, g, r, { canTap, sfx, rush, commit, verdict, do
     const final = settle();
     paint(1, final.profit);
     events.splice(0);
+    loom?.classList.remove('up');
     stage.classList.add(final.hit ? 'won' : 'lost');
     $('.stage-verdict').className = `stage-verdict on ${final.hit ? 'good' : 'bad'}`;
     $('.stage-verdict').textContent = final.hit ? (savedIt(final) ? 'TARGET BEAT. BY YOU.' : 'TARGET BEAT') : 'TARGET MISSED';

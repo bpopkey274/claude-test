@@ -2,7 +2,7 @@
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { CATALOG, TYPES, UI_ICONS, byType } from '../js/catalog.js';
-import { STYLES } from '../art/index.js';
+import { STYLES, DEFAULT_STYLE } from '../art/index.js';
 import { CEOS } from '../js/ceos.js';
 import { SCREENS, openTestLink } from '../js/testlinks.js';
 
@@ -91,7 +91,7 @@ export function artChecks({ fail: report, ok, listPictures }) {
   for (const [id, style] of Object.entries(STYLES)) {
     const todo = PICTURED.map((t) => [t, byType(t).filter((i) => !style.pictures[i.key]), byType(t).length]);
     console.log(`  · ${id}: pictures drawn: ${todo.map(([t, m, n]) => `${TYPES[t]} ${n - m.length}/${n}`).join(', ')}`);
-    if (listPictures && id === 'pixel') todo.forEach(([, m]) => m.forEach((i) => console.log(`      ${i.key}: ${i.scene}`)));
+    if (listPictures && id === DEFAULT_STYLE) todo.forEach(([, m]) => m.forEach((i) => console.log(`      ${i.key}: ${i.scene}`)));
   }
   if (!listPictures) console.log('    (--pictures lists what is missing)');
 }

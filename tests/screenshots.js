@@ -23,9 +23,12 @@ const SHOTS = [
   ['board', 'index.html?test=board&ceo=patriarch&q=5', true],
   ['stats', 'index.html?test=stats&ceo=patriarch&q=8', true],
   ['won', 'index.html?test=won&ceo=pivot'],
+  ['staff-drama', 'index.html?test=staff&ceo=technoking&q=5&id=jetski', true],
+  ['pixel-style', 'index.html?test=perk&ceo=emperor&q=5&style=pixel'],
   ['memo-style', 'index.html?test=moves&ceo=emperor&q=5&style=memo'],
   ['gallery-basics', 'gallery.html'],
   ['gallery-perks', 'gallery.html?only=perk', true],
+  ['gallery-moves', 'gallery.html?only=move', true],
   ['gallery-curveballs', 'gallery.html?only=curveball', true],
   ['gallery-compare', 'gallery.html?only=power&compare=memo'],
 ];

@@ -30,7 +30,7 @@ Plain HTML + CSS + JavaScript modules. No build step, no dependencies.
 | `css/style.css` | Layout only, phone-sized |
 | `art/<style>/` | Everything visual: colors, fonts, icons, portraits, pictures |
 | `gallery.html` | Every card, button, color and employee on one page |
-| `fonts/` | Pixelify Sans (headings), Atkinson Hyperlegible Mono (body), Press Start 2P (logo), all SIL OFL |
+| `fonts/` | Anton (headlines) and Barlow (text) for the paper style. Pixelify Sans, Atkinson Hyperlegible Mono and Press Start 2P for the pixel style. All SIL OFL |
 | `tests/` | The evals, the bots they use, the saved baseline, phone screenshots |
 
 Working on the game? Start with [CLAUDE.md](CLAUDE.md). It says which of the docs to read when: [glossary](docs/glossary.md), [voice](docs/voice.md), [art](docs/art.md), [UI](docs/ui.md), [design](docs/design.md).
@@ -52,7 +52,7 @@ node tests/playthrough.js            # full runs by tapping real buttons (needs 
 
 ### Test links
 
-Open any screen without playing to it: `index.html?test=perk&ceo=technoking&q=5`. Add `&id=whale` to pick a specific Curveball, Move or Perk, and `&style=memo` for another art style. They never touch a saved run or your scores. `gallery.html` links to all of them.
+Open any screen without playing to it: `index.html?test=perk&ceo=technoking&q=5`. Add `&id=whale` to pick a specific Curveball, Move or Perk, and `&style=pixel` or `&style=memo` for another art style. They never touch a saved run or your scores. `gallery.html` links to all of them.
 
 Every pull request gets a comment with phone-sized screenshots.
 
