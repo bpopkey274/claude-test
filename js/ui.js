@@ -1,7 +1,8 @@
 // Shared building blocks for the game screens and the gallery. Returns HTML strings; no game state in here.
 // Hand these the text as the rules wrote it: they translate it.
-import { icon, pictureSvg, hasIcon } from '../art/index.js';
+import { icon, pictureSvg, hasIcon, employee } from '../art/index.js';
 import { sceneOf } from './catalog.js';
+import { firstName, JOBS } from './people.js';
 import { t } from './i18n.js';
 
 export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -18,9 +19,9 @@ export function picture(key, { small = false } = {}) {
 const attrs = (data) => Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
 
 /**
- * The one card used for Moves, Perks, Curveballs, CEO Powers and board pitches.
- *   id:     catalog id ("move:launch"); picks the picture and, from its type, the color
- *   layout: 'tile' (two per row), 'row' (picture on the left) or 'hero' (big picture on top)
+ * The one card used for Products, Perks, Curveballs, CEO Powers and board pitches.
+ *   id:     catalog id ("perk:fixer"); picks the picture and, from its type, the color
+ *   layout: 'row' (picture on the left) or 'hero' (big picture on top)
  *   data:   data-* attributes that make it tappable. Leave out for a card that is only shown.
  *   joke:   the memo line, above the plain effect in `text`
  *   tag:    small label, side: something on the right of the name (board odds), note: a last line (why it's locked)
@@ -44,5 +45,21 @@ export function card({ id, layout = 'row', name, joke, text, tag, side, note, bo
 export const choiceButton = ({ label, desc, data, disabled = false }) =>
   `<button class="btn choice"${attrs(data)}${disabled ? ' disabled' : ''}><b>▸ ${esc(t(label))}</b><span>${esc(t(desc))}</span></button>`;
 
-/** A Quirk is always a labelled badge, never loose text. */
-export const quirkBadge = (id, name) => `<i class="tag quirk">${icon(`quirk:${id}`)} ${t`QUIRK: ${esc(t(name))}`}</i>`;
+/** A Quirk or a Promotion is always a labelled badge, never loose text. */
+export const quirkBadge = (id, name) => `<i class="tag quirk">${esc(t(name))}</i>`;
+
+/** What a person is called on a small label. */
+export const shortName = (e) => (e.founder ? t`YOU` : t(firstName(e)));
+export const jobTag = (e, { level = true } = {}) => `<span class="job job-${e.job}">${icon(`job:${e.job}`)} ${t(JOBS[e.job].name)}${level ? ` ${e.level}` : ''}</span>`;
+export const pips = (n, of, cls = '') => `<span class="pips ${cls}">${Array.from({ length: of }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
+/** A face with whatever is wrong with it: out for the quarter, unhappy, happy. `out` comes from the rules. */
+export const face = (e, out = false) => `<span class="face ${out ? 'out' : ''}">${employee({ ...e, out })}</span>`;
+
+// ---------- the life of a product: up, over the top, and down, with a dot where it is now
+const curveY = (x) => 44 - 38 * Math.sin(Math.PI * x ** 0.72) ** 1.25;
+const path = (a, b) => Array.from({ length: 25 }, (_, i) => { const x = a + ((b - a) * i) / 24; return `${i ? 'L' : 'M'}${(x * 190 + 5).toFixed(1)} ${curveY(x).toFixed(1)}`; }).join('');
+/** `where`: 0 to 1, or null for something that never changes. */
+export function lifeCurve(where) {
+  const [all, now, x, y] = where === null ? ['M5 28H195', 'M5 28H195', 100, 28] : [path(0, 1), path(0, where), where * 190 + 5, curveY(where)];
+  return `<svg class="life" viewBox="0 0 200 52" preserveAspectRatio="none" aria-hidden="true"><path d="${all}" class="life-all"/><path d="${now}" class="life-now"/><ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="8" ry="7" class="life-dot"/></svg>`;
+}

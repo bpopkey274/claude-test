@@ -1,21 +1,25 @@
 // One flat list of everything in the game that has a name and a picture, keyed "type:id" ("perk:fixer").
 // The art folder, the gallery and the evals all look things up here.
 import { CEOS } from './ceos.js';
-import { ACTIONS, EVENTS, SCANDAL_EVENT } from './content.js';
+import { ACTIONS } from './actions.js';
+import { EVENTS, SCANDAL_EVENT } from './content.js';
+import { STAFF_NEWS } from './dramas.js';
 import { PERKS } from './perks.js';
-import { STAFF_NEWS, TRAITS, LEGENDS, UNITS, INTEL } from './staff.js';
-import { BOARD_APPROACHES } from './board.js';
+import { PRODUCTS } from './products.js';
+import { CHARACTERS, JOBS, QUIRKS, PROMOTIONS } from './people.js';
+import { PITCHES, DIRECTORS } from './board.js';
 
 export const TYPES = {
-  ceo: 'CEOs', power: 'CEO Powers', move: 'Moves', perk: 'Perks', curveball: 'Curveballs', drama: 'Staff Drama',
-  quirk: 'Quirks', board: 'Board pitches', hire: 'Legendary hires', dept: 'Departments', intel: 'Intel',
+  ceo: 'CEOs', product: 'Products', person: 'People', power: 'CEO Powers', action: 'Actions', perk: 'Perks', curveball: 'Curveballs', drama: 'Staff Drama',
+  job: 'Jobs', quirk: 'Quirks and Promotions', director: 'Directors', board: 'Board pitches',
 };
+/** Types that need a small icon but never a picture, and never a scene. */
+export const ICON_ONLY = ['job', 'quirk'];
 
 /** Interface glyphs and log-entry marks. They need an icon, never a picture. */
 export const UI_ICONS = [
-  'music-on', 'music-off', 'share', 'close', 'play', 'stats', 'feed', 'opportunity', 'threat', 'seat', 'armed', 'board', 'challenge',
-  'believer', 'devoted', 'hit', 'miss', 'pay', 'quit', 'hire', 'fired', 'growth', 'missing',
-  'coin', 'bill', 'wallstreet',
+  'music-on', 'music-off', 'share', 'close', 'stats', 'feed', 'board', 'challenge', 'hit', 'miss', 'quit', 'hire', 'growth', 'missing',
+  'coin', 'bill', 'wallstreet', 'love', 'hate', 'someone',
 ].map((id) => `ui:${id}`);
 
 export const CATALOG = {};
@@ -30,15 +34,16 @@ Object.entries(CEOS).forEach(([id, c]) => {
   c.abilities.forEach((a) => add('power', a.id, a));
   c.events.forEach((e) => add('curveball', e.id, e));
 });
-Object.entries(ACTIONS).forEach(([id, a]) => add('move', id, a));
+Object.entries(PRODUCTS).forEach(([id, p]) => add('product', id, p));
+CHARACTERS.forEach((c) => add('person', c.key, c));
+Object.entries(ACTIONS).forEach(([id, a]) => add('action', id, a));
 Object.entries(PERKS).forEach(([id, p]) => add('perk', id, p));
 [...EVENTS, SCANDAL_EVENT].forEach((e) => add('curveball', e.id, e));
-Object.entries(STAFF_NEWS).forEach(([id, n]) => add('drama', id, n, n.name));
-Object.entries(TRAITS).forEach(([id, t]) => add('quirk', id, t));
-BOARD_APPROACHES.forEach((b) => add('board', b.id, b));
-LEGENDS.forEach((l) => add('hire', l.key, l));
-Object.entries(UNITS).forEach(([id, u]) => add('dept', id, u));
-INTEL.forEach((i) => add('intel', i.id, i));
+Object.entries(STAFF_NEWS).forEach(([id, n]) => add('drama', id, n));
+Object.entries(JOBS).forEach(([id, j]) => add('job', id, j));
+Object.entries({ ...QUIRKS, ...PROMOTIONS }).forEach(([id, q]) => add('quirk', id, q));
+Object.entries(DIRECTORS).forEach(([id, d]) => add('director', id, d));
+Object.entries(PITCHES).forEach(([id, b]) => add('board', id, b));
 
 export const byType = (type) => Object.values(CATALOG).filter((i) => i.type === type);
 export const sceneOf = (key) => CATALOG[key]?.scene || '';

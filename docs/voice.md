@@ -11,7 +11,7 @@ How to get there:
 - Two or three short sentences. The last one turns. Cut whatever comes after it.
 - One specific detail beats three adjectives: "a 4.8 performance rating", "since March".
 - Don't explain the picture. The text and the picture should each know something the other doesn't.
-- A Move or a Perk has a `joke` and a `desc`. The joke is the memo, the `desc` is only the effect.
+- An Action, a product or a Perk has a `joke` and a `desc`. The joke is the memo, the `desc` is only the effect.
 - The CEO is very proud of very little. What they did ("Approved a font.") is a flat fact, what they say about it is the joke.
 - Never hide a number in a joke. If it changes the run, it's in the effect line.
 

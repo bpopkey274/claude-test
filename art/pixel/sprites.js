@@ -138,7 +138,7 @@ export const SHIRTS = {
   navy: '#2a2a40', white: '#dddddd', brown: '#8a4a2a', coral: '#ff4d6d', slate: '#3a3a52', steel: '#3a6ea5', green: '#4a7a3a',
   maroon: '#8a3a3a', violet: '#5a4a8a', olive: '#7a6a3a', teal: '#3a7a7a', dusk: '#555570',
 };
-const FRAME = { common: '#2c2c48', rare: '#1c3f6e', legend: '#6e5310' };
+const FRAME = { maker: '#1c3f6e', seller: '#6e5310', keeper: '#1f5a3a', talker: '#6a2a50' };
 const FACE = [
   '....HHHH....',
   '...HHHHHH...',
@@ -183,7 +183,7 @@ const RAT = [
   '.TTTTRRTTTT.',
 ];
 export function renderEmployee(e, cls = 'avatar') {
-  const key = `emp|${JSON.stringify(e.look)}|${e.rarity}|${cls}`;
+  const key = `emp|${JSON.stringify(e.look)}|${e.job}|${cls}`;
   if (cache[key]) return cache[key];
   const look = e.look || {};
   const pal = { H: HAIR[look.hair] || HAIR.black, S: SKINS[look.skin] || SKINS.light, E: '#111', M: '#7a2a2a', T: SHIRTS[look.shirt] || SHIRTS.grey };
@@ -194,8 +194,7 @@ export function renderEmployee(e, cls = 'avatar') {
       if (ch !== '.' && pal[ch]) rects += `<rect x="${x}" y="${y}" width="1" height="1" fill="${pal[ch]}"/>`;
     });
   });
-  const border = e.rarity === 'legend' ? '<rect x="-1" y="-1" width="14" height="14" fill="none" stroke="#f5c542" stroke-width="1"/>' : '';
-  const svg = `<svg class="${cls}" viewBox="-1 -1 14 14" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="-1" y="-1" width="14" height="14" fill="${FRAME[e.rarity] || FRAME.common}"/>${rects}${border}</svg>`;
+  const svg = `<svg class="${cls}" viewBox="-1 -1 14 14" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="-1" y="-1" width="14" height="14" fill="${FRAME[e.job] || '#2c2c48'}"/>${rects}</svg>`;
   cache[key] = svg;
   return svg;
 }

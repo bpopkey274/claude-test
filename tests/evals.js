@@ -14,12 +14,12 @@
 // Balance runs are spread over CPU cores (--jobs N to change); the numbers don't depend on how many.
 //
 // Five kinds of checks:
-//   1. CONTENT: every card, curveball, staff news, board approach and ability can be shown and used without crashing.
+//   1. CONTENT: every Action, Curveball, Staff Drama, promotion, Perk, CEO Power and Board pitch can be shown and used.
 //   2. ART (tests/art-checks.js): every item has a scene, no style draws an unknown id, no color, emoji, font or border
 //      size outside art/, every test link opens.
 //   3. LANGUAGES (tests/language-checks.js): every language covers every text a player can see.
 //   4. INVARIANTS (always fail the run): no exceptions, no NaN, JSON save/load works, same seed => same game,
-//      every run ends by Q12, stats stay in range.
+//      every run ends by Q8, stats stay in range.
 //   5. BALANCE BANDS (warnings unless --strict): win rates per CEO, gap between CEOs, early deaths,
 //      skill vs. luck (smart bot vs. random bot), runaway economies.
 import { writeFileSync, readFileSync, existsSync } from 'node:fs';
@@ -27,14 +27,17 @@ import { fileURLToPath } from 'node:url';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { availableParallelism } from 'node:os';
 import { dirname, join } from 'node:path';
-import { Game, MAX_QUARTERS } from '../js/engine.js';
+import { Game, MAX_QUARTERS, WEEKS } from '../js/engine.js';
 import { CEOS } from '../js/ceos.js';
-import { ACTIONS, EVENTS, SCANDAL_EVENT, PENDING } from '../js/content.js';
+import { ACTIONS } from '../js/actions.js';
+import { EVENTS, SCANDAL_EVENT } from '../js/content.js';
+import { STAFF_NEWS } from '../js/dramas.js';
 import { PERKS, STYLES } from '../js/perks.js';
-import { STAFF_NEWS, INTEL, UNIT_IDS, payroll } from '../js/staff.js';
-import { BOARD_APPROACHES } from '../js/board.js';
-import { TAP_MAX, tapMoney, countTaps, WORK, IDLE, ABSENT, REVIEWS } from '../js/contribution.js';
-import { playout, playoutMs } from '../js/playout.js';
+import { PRODUCTS, stageOf } from '../js/products.js';
+import { CHARACTERS, PROMOTIONS, ORIGINS, TOPIC_IDS, QUIRKS, JOB_IDS, MAX_PEOPLE, TEAM, MAX_LEVEL, makeCharacter } from '../js/people.js';
+import { PITCHES, DIRECTORS, openBoard } from '../js/board.js';
+import { TAP_MAX, tapMoney, countTaps, WORK, IDLE, REVIEWS } from '../js/contribution.js';
+import { playout, WEEK_MS } from '../js/playout.js';
 import { artChecks } from './art-checks.js';
 import { languageChecks } from './language-checks.js';
 import { POLICIES, playRun, continueRun } from './policies.js';
@@ -51,20 +54,22 @@ const CLASSES = Object.keys(CEOS);
 
 // Balance bands: what "healthy" looks like. Tweak these as the design evolves.
 const BANDS = {
-  greedyWinMin: 25, // a reasonable player should win at least this often with every CEO...
-  greedyWinMax: 75, // ...but it shouldn't be a formality
+  greedyWinMin: 40, // a reasonable player should win at least this often with every CEO, give or take the noise of this many runs...
+  greedyWinMax: 50, // ...but it shouldn't be a formality
   classGapMax: 30, // max spread between best and worst CEO win rate (smart bot)
   earlyDeathMax: 35, // % of smart-bot runs that die before Q5
   randomWinMax: 15, // random clicking shouldn't win
   skillGapMin: 20, // smart bot should beat random bot by this many points
   idleWinMax: 10, // doing nothing shouldn't win
-  medianRatioMax: 3.5, // final-quarter profit / target: above this the economy is running away
-  finalGrowthMax: 0.15, // revenue growth in the final quarter
+  medianRatioMax: 2.5, // final-quarter profit / target: above this the economy is running away
+  boardWinMin: 40, // the Board should lose some and win some
+  boardWinMax: 85,
   perkLeadMax: 25, // a run that opens with one Perk shouldn't win this many points more than the average opening
   styleWinMin: 15, // opening with two Perks of the same playstyle should win at least this often...
-  styleWinMax: 80, // ...but not nearly always (this covers Lone Wolf + The 10x Engineer too)
-  loopMax: 1.6, // $M a quarter that hiring and firing people, and nothing else, may earn with every Axe Perk
-  cardShareMax: 0.12, // no single card should be more than 12% of all cards the smart bot plays
+  styleWinMax: 85, // ...but not nearly always
+  loopMax: 0.35, // laying everybody off, and nothing else, may earn this share of a quarter with every Axe Perk
+  cardShareMax: 0.12, // no single random Action should be more than 12% of everything the smart bot does...
+  relaunchShareMax: { pivot: 0.4 }, // ...and the one that's always there may be 0.3, or more for a CEO who is about that: Pivot King's products fade twice as fast
 };
 
 let failures = 0;
@@ -76,225 +81,293 @@ const ok = (msg) => console.log(`  ✓ ${msg}`);
 /** docs/voice.md, the parts a computer can check: deadpan text, and a joke on everything you pick. */
 function voiceChecks() {
   const lines = [];
+  const g = Game.newRun('pivot', 'voice');
+  const at = { p: g.s.products[0], e: g.s.people[0] };
   const add = (where, v) => {
-    if (typeof v === 'function') { try { v = v({ name: 'Greg', trait: null, stats: {}, salary: 1 }); } catch { return; } } // needs a real game: skip
-    if (typeof v === 'string') lines.push([where, v]);
+    const text = typeof v === 'function' ? v(g, at) : v;
+    if (typeof text !== 'string' || !text) fail(`${where} has a text missing`); else lines.push([where, text]);
   };
-  for (const [id, p] of [...Object.entries(PERKS), ...Object.entries(ACTIONS)]) {
-    if (!p.joke) fail(`${id} has no joke`);
-    add(id, p.joke); add(id, p.desc);
-  }
+  for (const [id, p] of [...Object.entries(PERKS), ...Object.entries(ACTIONS), ...Object.entries(PRODUCTS)]) { add(`${id} (joke)`, p.joke); add(id, p.desc); }
   for (const e of [...EVENTS, SCANDAL_EVENT, ...CLASSES.flatMap((c) => CEOS[c].events), ...Object.entries(STAFF_NEWS).map(([id, n]) => ({ id, ...n }))]) {
     add(e.id, e.text);
+    if (e.choices.length < 2) fail(`${e.id} needs at least two choices`);
     e.choices.forEach((c) => { add(e.id, c.label); add(e.id, c.desc); });
   }
-  for (const i of INTEL) { if (!i.yes || !i.no) fail(`intel ${i.id} needs a yes and a no line`); add(`intel ${i.id}`, i.yes); add(`intel ${i.id}`, i.no); }
-  [...WORK, IDLE, ABSENT].forEach((w) => { add('contribution', w.did); add('contribution', w.says); });
+  CHARACTERS.forEach((c) => add(c.name, c.joke));
+  ORIGINS.forEach((x) => add('origin', x.joke));
+  Object.entries({ ...QUIRKS, ...PROMOTIONS }).forEach(([id, q]) => add(id, q.desc));
+  Object.entries(DIRECTORS).forEach(([id, d]) => add(id, d.says));
+  Object.entries(PITCHES).forEach(([id, p]) => add(id, p.desc));
+  [...WORK, IDLE].forEach((w) => { add('contribution', w.did); add('contribution', w.says); });
   Object.values(REVIEWS).flat().forEach((x) => add('contribution', x));
   for (const [where, line] of lines) if (line.includes('!')) fail(`${where} has an exclamation mark: "${line}"`);
+}
+
+/** People, topics and products that fit together: nobody loves something no Action does. */
+function castChecks() {
+  const used = new Set([...Object.values(ACTIONS), ...CLASSES.flatMap((c) => CEOS[c].abilities)].flatMap((a) => a.tags || []));
+  for (const t of used) if (!TOPIC_IDS.includes(t)) fail(`an Action is tagged "${t}", which nobody can love or hate`);
+  for (const t of TOPIC_IDS) if (!used.has(t)) fail(`no Action is about "${t}"`);
+  for (const c of CHARACTERS) {
+    for (const t of [c.loves, c.hates]) if (!TOPIC_IDS.includes(t)) fail(`${c.name} feels something about "${t}", which isn't a topic`);
+    if (c.loves === c.hates) fail(`${c.name} loves and hates ${c.loves}`);
+    if (!QUIRKS[c.quirk]) fail(`${c.name} has the unknown Quirk "${c.quirk}"`);
+  }
+  for (const job of JOB_IDS) {
+    if (CHARACTERS.filter((c) => c.job === job).length < 3) fail(`there are fewer than 3 ${job}s to hire`);
+    if (Object.values(PROMOTIONS).filter((p) => p.job === job).length < 4) fail(`a ${job} needs at least 4 promotions to choose from`);
+  }
+  for (const kind of ['product', 'people', 'company']) { const n = Object.values(ACTIONS).filter((a) => a.kind === kind && !a.cls).length; if (n < 12) fail(`only ${n} Actions about ${kind}: they'd repeat too often`); }
 }
 
 function contentChecks() {
   console.log('\nCONTENT');
   voiceChecks();
+  castChecks();
   let n = 0;
+  const text = (v, ...a) => { const x = typeof v === 'function' ? v(...a) : v; if (typeof x !== 'string' || !x || /undefined|NaN|\[object/.test(x)) throw new Error(`text reads "${x}"`); };
+  const attempt = (what, fn) => { try { if (fn() !== false) n++; } catch (e) { fail(`${what} threw: ${e.message}`); } };
   for (const cls of CLASSES) {
-    // A fresh game in the actions phase, staffed and with cash, is the sandbox for each card.
+    // A run in Q3 with everything in it is the sandbox: products of every age, people of every job and mood, plenty of cash.
     const base = Game.newRun(cls, `content-${cls}`);
     base.choosePerk(base.s.perkChoices[0]);
-    base.s.staffNews.forEach((x, i) => base.resolveNews(i, 0) || base.resolveNews(i, 1));
-    base.autoStaff();
-    base.confirmPlan();
-    if (base.s.phase === 'event') base.chooseEvent(0);
-    base.s.cash = 60;
+    Object.assign(base.s, { quarter: 3, cash: 90, skeletons: 40, fired: 80 });
     base.s.c.meter = 60;
+    base.startQuarter();
+    base.s.products[0].age = 0; base.s.products[1].age = 6;
+    base.addProduct('lamp', { age: 1 });
+    JOB_IDS.forEach((job) => { if (!base.s.people.some((e) => e.job === job)) base.join(makeCharacter(base, CHARACTERS.find((c) => c.job === job).key, 2)); });
+    [-1, 0, 1].forEach((mood, i) => { base.s.people.filter((e) => !e.founder)[i].mood = mood; });
+    base.s.graveyard.push({ id: 'pager', version: 2, q: 2 });
     const snap = JSON.stringify(base.s);
     const fresh = () => new Game(JSON.parse(snap));
+    /** Plays the quarter to its end, answering whatever comes up. */
+    const finish = (g) => {
+      if (g.s.phase === 'plan') g.run();
+      while (g.s.stop) if (!g.answer(g.choices().findIndex((c) => !c.locked))) throw new Error(`no answer fits ${g.s.stop.id}`);
+      if (g.s.phase === 'run' && !g.endQuarter(0)) throw new Error('the quarter does not end');
+      return g;
+    };
 
     for (const [id, a] of Object.entries(ACTIONS)) {
-      if (a.cls && !CEOS[a.cls]) fail(`card ${id} is for unknown CEO "${a.cls}"`);
+      if (a.cls && !CEOS[a.cls]) fail(`Action ${id} is for unknown CEO "${a.cls}"`);
       if (a.cls && a.cls !== cls) continue;
-      try {
-        const g = fresh();
-        if (typeof a.desc(g) !== 'string' || !a.name) throw new Error('missing name/desc');
-        if (a.cond && !a.cond(g)) continue;
-        g.s.hand = [id];
-        g.s.ap = 3;
-        if (!g.canPlay(id)) continue;
-        g.playCard(0);
-        g.endQuarter();
-        checkState(g, `card ${id}`);
-        n++;
-      } catch (e) { fail(`${cls}: card ${id} threw: ${e.message}`); }
-    }
-    for (const ab of CEOS[cls].abilities || []) {
-      try {
-        const g = fresh();
-        if (ab.phases.includes('event')) {
-          const h = Game.newRun(cls, `ab-${ab.id}`);
-          h.choosePerk(h.s.perkChoices[0]);
-          h.s.c.meter = 80; h.s.cash = 60;
-          h.s.staffNews.forEach((x, i) => h.resolveNews(i, 0) || h.resolveNews(i, 1));
-          h.confirmPlan();
-          ab.desc(h);
-          h.useAbility(ab.id);
-          checkState(h, `ability ${ab.id}`);
-        } else {
-          ab.desc(g);
-          g.useAbility(ab.id);
-          g.endQuarter();
-          checkState(g, `ability ${ab.id}`);
+      attempt(`${cls}: Action ${id}`, () => {
+        const g0 = fresh();
+        g0.s.offers = [{ id, ...(id === 'hire' ? { who: makeCharacter(g0, g0.s.cast[0], 2) } : {}) }];
+        text(a.desc, g0);
+        const why = g0.whyNotOffer(0);
+        if (why && !a.can && !a.target) throw new Error(`can't be taken in a normal quarter: ${why}`);
+        const targets = a.target ? g0.targetsOf(a).map((x) => x.uid || x.id) : [null];
+        for (const to of why ? [] : targets) {
+          const g = new Game(JSON.parse(JSON.stringify(g0.s)));
+          const { ap } = g.s;
+          if (!g.take(0, to)) throw new Error(`refused for ${to}`);
+          if (g.s.ap !== ap - (a.free ? 0 : 1)) throw new Error('did not cost an Action');
+          if (g.take(0, to)) throw new Error('could be taken twice');
+          checkState(g, `Action ${id}`);
+          finish(g);
+          checkState(g, `the quarter after ${id}`);
         }
-        n++;
-      } catch (e) { fail(`${cls}: ability ${ab.id} threw: ${e.message}`); }
-    }
-    for (const ev of [...EVENTS, SCANDAL_EVENT, ...(CEOS[cls].events || [])]) {
-      ev.choices.forEach((c, ci) => {
-        try {
-          const g = fresh();
-          if (ev.cond && !ev.cond(g)) return;
-          if (typeof ev.text === 'function') ev.text(g);
-          if (c.cond && !c.cond(g)) return;
-          c.effect(g);
-          checkState(g, `event ${ev.id}`);
-          n++;
-        } catch (e) { fail(`${cls}: event ${ev.id} choice ${ci} threw: ${e.message}`); }
+        if (a.later) for (const roll of [1, 2, 3, 4]) { const g = fresh(); g.s.rngState = roll * 9999; a.later(g, { id: `action:${id}`, emp: g.s.people.at(-1).id, on: g.s.products[0].uid, uid: g.s.products[0].uid }); checkState(g, `${id}, later`); }
       });
     }
-    for (const [id, def] of Object.entries(STAFF_NEWS)) {
-      def.choices.forEach((c, ci) => {
-        try {
-          const g = fresh();
-          g.s.phase = 'plan';
-          const e = g.s.staff.find((x) => !x.founder && (!def.cond || def.cond(x)));
-          if (!e) return;
-          def.text(e);
-          g.s.staffNews = [{ id, emp: e.id }];
-          if (!g.resolveNews(0, ci)) throw new Error('could not resolve');
-          if (g.resolveNews(0, ci)) throw new Error('resolved the same news twice');
-          checkState(g, `news ${id}`);
-          n++;
-        } catch (e) { fail(`${cls}: staff news ${id} choice ${ci} threw: ${e.message}`); }
-      });
-    }
-    for (const a of BOARD_APPROACHES) {
-      if (a.cls && a.cls !== cls) continue;
-      [true, false].forEach((won) => {
-        try {
-          const g = fresh();
-          a.desc(g);
-          const p = a.odds(g);
-          if (!(p >= 0 && p <= 1)) throw new Error(`odds out of range: ${p}`);
-          a.apply(g, won);
-          checkState(g, `board ${a.id}`);
-          n++;
-        } catch (e) { fail(`${cls}: board approach ${a.id} threw: ${e.message}`); }
-      });
-    }
-    for (const [id, p] of Object.entries(PERKS)) {
-      if (p.cls && p.cls !== cls) continue;
-      try {
-        const g = fresh();
-        if (!g.has(id)) g.s.perks.push(id);
-        p.apply?.(g);
-        if (typeof p.desc !== 'string' || !p.joke) throw new Error('missing desc/joke');
-        g.s.skeletons = 40;
-        p.status?.(g);
-        if (p.use) { g.s.perkUsed = {}; if (!g.usePerk(id)) throw new Error(`button refused: ${g.perkState(id).why}`); if (g.usePerk(id)) throw new Error('button worked twice in a quarter'); }
-        g.endQuarter();
-        checkState(g, `perk ${id}`);
-        n++;
-      } catch (e) { fail(`${cls}: perk ${id} threw: ${e.message}`); }
-    }
-    for (const id of Object.keys(PENDING)) {
-      try { const g = fresh(); PENDING[id](g, { id }); checkState(g, `pending ${id}`); n++; } catch (e) { fail(`${cls}: pending effect ${id} threw: ${e.message}`); }
-    }
-    if (!CEOS[cls].org || !UNIT_IDS.every((u) => CEOS[cls].org.slots[u] >= 1)) fail(`${cls}: org.slots must give every unit at least 1 seat`);
+    for (const a of CEOS[cls].abilities) attempt(`${cls}: CEO Power ${a.id}`, () => {
+      const g = fresh();
+      text(a.desc, g);
+      g.s.c.meter = 100;
+      if (a.when.includes('plan')) { if (!g.usePower(a.id, g.targetsOf(a)[0]?.uid)) throw new Error(`refused: ${g.whyNotPower(a)}`); if (g.usePower(a.id, g.targetsOf(a)[0]?.uid) && a.cooldown) throw new Error('worked twice in a quarter'); }
+      checkState(g, a.id);
+      if (a.when.includes('stop')) {
+        const h = fresh();
+        h.s.c.meter = 100;
+        h.run();
+        if (!h.usePower(a.id)) throw new Error(`refused during a Curveball: ${h.whyNotPower(a)}`);
+        checkState(finish(h), a.id);
+      }
+      finish(g);
+    });
+    for (const ev of [...EVENTS, SCANDAL_EVENT, ...CEOS[cls].events]) ev.choices.forEach((c, ci) => attempt(`${cls}: Curveball ${ev.id}, choice ${ci + 1}`, () => {
+      const g = fresh();
+      if ((ev.cond && !ev.cond(g)) || (ev.on && !g.eventProduct(ev))) return false;
+      g.run();
+      Object.assign(g.s, { stop: { kind: 'curveball', id: ev.id, on: ev.on ? g.eventProduct(ev).uid : null }, stops: [], cash: 90 });
+      text(g.stopNow().text);
+      const i = g.choices().findIndex((x) => x.c === c);
+      if (i < 0) return false;
+      text(g.choices()[i].label); text(g.choices()[i].desc);
+      if (!g.answer(i)) throw new Error('refused');
+      checkState(finish(g), ev.id);
+      return true;
+    }));
+    for (const [id, d] of Object.entries(STAFF_NEWS)) for (const who of base.s.people.filter((e) => !e.founder && (!d.cond || d.cond(base, e)))) d.choices.forEach((c, ci) => attempt(`${cls}: Staff Drama ${id}, choice ${ci + 1}`, () => {
+      const g = fresh();
+      g.run();
+      Object.assign(g.s, { stop: { kind: 'drama', id, emp: who.id, on: who.on }, stops: [], cash: 90 });
+      text(g.stopNow().text);
+      const i = g.choices().findIndex((x) => x.c === c);
+      if (i < 0) return false;
+      text(g.choices()[i].label); text(g.choices()[i].desc);
+      if (!g.answer(i)) throw new Error('refused');
+      checkState(finish(g), id);
+      return true;
+    }));
+    for (const id of Object.keys(PRODUCTS)) attempt(`${cls}: product ${id}`, () => {
+      const g = fresh();
+      g.s.products.filter((p) => p.id === id).forEach((p) => g.bury(p.uid));
+      g.s.launchable = [id];
+      if (!g.launch(id)) throw new Error(`can't be launched: ${g.whyNotLaunch(id)}`);
+      const p = g.s.products.at(-1);
+      if (!(g.earns(p) > 0)) throw new Error(`earns ${g.earns(p)}`);
+      p.age = 1;
+      if (!g.squeeze(p.uid) || !g.doRelaunch(p.uid)) throw new Error("can't be squeezed or relaunched");
+      checkState(finish(g), id);
+      while (g.now) skip(g);
+      if (!g.bury(p.uid)) throw new Error("can't be killed");
+      checkState(g, id);
+    });
+    for (const id of [...Object.keys(QUIRKS), ...Object.keys(PROMOTIONS)]) attempt(`${cls}: Quirk ${id}`, () => {
+      const g = fresh();
+      if (QUIRKS[id]) g.s.people.at(-1).quirk = id; else g.s.people.at(-1).promos.push(id);
+      checkState(finish(g), id);
+      while (g.now) skip(g);
+      checkState(g, id);
+    });
+    for (const id of Object.keys(PITCHES)) if (!PITCHES[id].cls || PITCHES[id].cls === cls) attempt(`${cls}: Board pitch ${id}`, () => {
+      const g = fresh();
+      openBoard(g);
+      g.s.board.pitches = [id];
+      if (!g.pitch(id, 0)) throw new Error('refused');
+      checkState(g, id);
+    });
+    for (const [id, p] of Object.entries(PERKS)) if (!p.cls || p.cls === cls) attempt(`${cls}: Perk ${id}`, () => {
+      const g = fresh();
+      if (!g.has(id)) { g.s.perks.push(id); p.apply?.(g); }
+      if (p.status) text(p.status(g));
+      if (p.use) {
+        const why = g.whyNotPerk(id);
+        if (why) throw new Error(`button refused: ${why}`);
+        const to = p.use.target ? g.targetsOf(p.use)[0].uid : null;
+        if (!g.usePerk(id, to)) throw new Error('button did nothing');
+        if (g.usePerk(id, to)) throw new Error('button worked twice in a quarter');
+      }
+      checkState(finish(g), id);
+    });
   }
-  INTEL.forEach((i) => { if (!UNIT_IDS.includes(i.unit)) fail(`intel ${i.id} has unknown unit ${i.unit}`); });
-  // every scheduled id needs a handler
-  const src = Object.values(ACTIONS).map((a) => a.play.toString()).join('\n');
-  for (const m of src.matchAll(/schedule\('([a-z_]+)'/g)) if (!PENDING[m[1]]) fail(`card schedules "${m[1]}" but PENDING has no handler`);
-  if (!failures) ok(`${n} cards/abilities/curveballs/news/board/perk effects ran cleanly for every CEO`);
+  if (!failures) ok(`${n} Actions, Curveballs, Staff Dramas, products, Quirks, Perks, Powers and pitches ran cleanly for every CEO`);
+}
+/** Clicks through one piece of good news, without caring. */
+function skip(g) {
+  const { kind } = g.now;
+  if (kind === 'promote') g.promote(0); else if (kind === 'stepup') g.welcome(false); else if (kind === 'perk') g.choosePerk(g.s.perkChoices[0]); else { g.concede(); g.leaveBoard(); }
+  if (g.s.phase !== 'after') g.s.queue = [];
 }
 
 // ---------------------------------------------------------------- 2. invariants
-const NUMS = ['revenue', 'costs', 'cash', 'growth', 'morale', 'rep', 'skeletons', 'strikes', 'totalProfit', 'tempRev', 'tempCost'];
+const NUMS = ['cash', 'morale', 'rep', 'skeletons', 'headcount', 'strikes', 'totalProfit', 'banked', 'mult', 'qmult', 'bar', 'comp', 'ap'];
 function checkState(g, where) {
-  const s = g.s;
+  const { s } = g;
   for (const k of NUMS) if (typeof s[k] !== 'number' || !Number.isFinite(s[k])) throw new Error(`${where}: s.${k} is ${s[k]}`);
-  if (s.c.meter !== undefined && !Number.isFinite(s.c.meter)) throw new Error(`${where}: meter is ${s.c.meter}`);
-  if (s.morale < 0 || s.morale > 100) throw new Error(`${where}: morale ${s.morale} out of range`);
-  if (s.rep < 0 || s.rep > 100) throw new Error(`${where}: rep ${s.rep} out of range`);
-  for (const e of s.staff) {
-    for (const [k, v] of Object.entries(e.stats)) if (!Number.isFinite(v) || v < 0 || v > 13) throw new Error(`${where}: ${e.name}.${k} = ${v}`);
-    if (!Number.isFinite(e.salary) || e.salary < 0) throw new Error(`${where}: ${e.name} salary ${e.salary}`);
+  for (const k of ['morale', 'rep', 'skeletons']) if (s[k] < 0 || s[k] > 100) throw new Error(`${where}: ${k} is ${s[k]}`);
+  if (!Number.isFinite(s.c.meter)) throw new Error(`${where}: meter is ${s.c.meter}`);
+  if (s.ap < 0) throw new Error(`${where}: ${s.ap} Actions left`);
+  if (s.headcount < 20) throw new Error(`${where}: headcount is ${s.headcount}`);
+  if (s.people.length > MAX_PEOPLE) throw new Error(`${where}: ${s.people.length} people`);
+  if (s.products.length > s.floors) throw new Error(`${where}: ${s.products.length} products on ${s.floors} floors`);
+  if (!s.products.length) throw new Error(`${where}: no products left`);
+  for (const e of s.people) {
+    if (!(e.level >= 1 && e.level <= MAX_LEVEL) || !(e.xp >= 0 && e.xp <= 1) || Math.abs(e.mood) > 1) throw new Error(`${where}: ${e.name} is level ${e.level}, xp ${e.xp}, mood ${e.mood}`);
+    if (e.on && !g.product(e.on)) throw new Error(`${where}: ${e.name} works on a product that's gone`);
   }
-  for (const u of UNIT_IDS) {
-    const n = s.staff.filter((e) => e.unit === u).length;
-    if (n > s.slots[u]) throw new Error(`${where}: ${u} has ${n} people in ${s.slots[u]} seats`);
+  for (const p of s.products) {
+    if (g.team(p).length > TEAM) throw new Error(`${where}: ${g.team(p).length} people on ${p.id}`);
+    if (!Number.isFinite(g.earns(p)) || !(p.age >= 0) || !stageOf(g, p)) throw new Error(`${where}: ${p.id} earns ${g.earns(p)} at age ${p.age}`);
   }
-  if (new Set(s.staff.map((e) => e.id)).size !== s.staff.length) throw new Error(`${where}: duplicate employee ids`);
+  if (new Set(s.people.map((e) => e.id)).size !== s.people.length) throw new Error(`${where}: two people share an id`);
+  if (new Set(s.people.map((e) => e.name)).size !== s.people.length) throw new Error(`${where}: two people share a name`);
+  if (new Set(s.products.map((p) => p.id)).size !== s.products.length) throw new Error(`${where}: the same product twice`);
 }
 
-/** The results screen has to add up: the steps sum to the profit, whatever Perks are involved. */
+/** The results screen has to add up: what it lists is the profit. */
 function checkResults(g, where) {
-  if (g.s.phase === 'report' && !g.s.perkChoices) throw new Error(`${where}: a quarter ended without offering a Perk`);
-  const r = g.s.results;
-  if (!r) return;
-  const last = g.s.history[g.s.history.length - 1];
-  if (last.q !== g.s.quarter) return;
-  const sum = r.steps.reduce((a, x) => a + x.amount, 0);
-  if (Math.abs(sum - r.profit) > 0.1 || Math.abs(r.profit - last.profit) > 0.01) throw new Error(`${where}: results steps add up to ${sum.toFixed(2)}, profit is ${r.profit.toFixed(2)}`);
+  const r = g.s.report;
+  if (!r || g.s.phase !== 'after') return;
+  const total = [...r.products, ...r.flats, ...r.extras].reduce((a, x) => a + x.amount, 0) - r.pay + r.earned;
+  if (Math.abs(total - r.profit) > 0.15) throw new Error(`${where}: the results add up to ${total.toFixed(2)}, profit is ${r.profit.toFixed(2)}`);
 }
 
-/** Hire-and-fire: with all three Axe Perks, how much does churning every candidate earn in a quarter? */
+/** Letting people go on a loop: with all three Axe Perks, how much does laying off everybody earn in a quarter? */
 function moneyLoop() {
   let worst = 0;
-  for (const cls of CLASSES) for (let i = 0; i < 20; i++) {
+  for (const cls of CLASSES) for (let i = 0; i < 5; i++) {
     const g = Game.newRun(cls, `loop-${i}`);
+    g.choosePerk(g.s.perkChoices[0]);
     g.s.perks = ['scapegoat', 'severance', 'openfloor'];
-    g.s.phase = 'plan';
-    g.s.cash = 1000;
-    while (g.s.candidates.length) { const id = g.s.candidates[0].id; if (!g.hireCandidate(0)) break; g.fireStaff(id); }
-    worst = Math.max(worst, g.s.cash - 1000);
+    const quarter = g.s.products.reduce((a, p) => a + g.earns(p), 0);
+    for (let k = 0; k < 30; k++) { g.usePerk('openfloor'); g.layoff(20); }
+    worst = Math.max(worst, g.s.banked / quarter);
   }
   return worst;
 }
 
-/** The bars on the Play screen: looking must not change the run, in minus out must be profit, and every department gets a number. */
-function forecastChecks() {
-  for (const cls of CLASSES) {
-    const g = Game.newRun(cls, `forecast-${cls}`);
+/** The Plan and the Run have to cope with a company that has nothing to sell, and nobody to sell it. */
+function emptyCompanyChecks() {
+  for (const cls of CLASSES) for (let i = 0; i < 12; i++) {
+    const g = Game.newRun(cls, `empty-${i}`);
     g.choosePerk(g.s.perkChoices[0]);
-    const before = JSON.stringify(g.s);
-    const f = g.forecast();
-    if (JSON.stringify(g.s) !== before) fail(`${cls}: forecast() changed the run`);
-    if (Math.abs(f.in - f.out - f.profit) > 0.02) fail(`${cls}: money in minus money out is not the profit`);
-    for (const u of UNIT_IDS) if (!Number.isFinite(f.depts[u])) fail(`${cls}: no forecast for ${u}`);
+    g.s.products = []; g.s.cash = 50;
+    g.s.people = i % 3 ? g.s.people.map((e) => ({ ...e, on: null })) : [];
+    try {
+      g.forecast();
+      g.s.offers.forEach((_, n) => g.whyNotOffer(n));
+      g.powers('plan').forEach((a) => g.whyNotPower(a));
+      g.run();
+      while (g.s.stop) { const open = g.choices().flatMap((c, n) => (c.locked ? [] : [n])); g.answer(open[i % open.length]); }
+      g.endQuarter(10);
+    } catch (e) { fail(`${cls}/empty-${i}: ${e.message}`); }
   }
 }
 
-/** The quarter playing out: the rehearsal must tell the truth, and tapping may add its tiny amount and nothing else. */
+/** The number on the Plan screen: looking must not change the run, and nothing happening must end exactly there. */
+function forecastChecks() {
+  for (const cls of CLASSES) for (let i = 0; i < 5; i++) {
+    const g = Game.newRun(cls, `forecast-${i}`);
+    g.choosePerk(g.s.perkChoices[0]);
+    const before = JSON.stringify(g.s);
+    const { products, flats, pay, total } = g.rate();
+    g.forecast(); g.whatIf((x) => x.layoff(40)); g.s.products.forEach((p) => g.earns(p, {}));
+    if (JSON.stringify(g.s) !== before) fail(`${cls}: looking at the forecast changed the run`);
+    if (Math.abs([...products, ...flats].reduce((a, x) => a + x.amount, 0) - pay - total) > 0.02) fail(`${cls}: what comes in minus what goes out is not the forecast`);
+    const quiet = new Game(JSON.parse(before));
+    Object.assign(quiet.s, { phase: 'run', stops: [] });
+    quiet.goOn();
+    if (quiet.s.week !== WEEKS || Math.abs(quiet.s.banked - g.forecast()) > 0.05) fail(`${cls}: a quarter where nothing happens ends on ${quiet.s.banked}, the forecast said ${g.forecast()}`);
+  }
+}
+
+/** The quarter playing out: it ends on the real number, and tapping may add its tiny amount and nothing else. */
 function playoutChecks() {
   const MAX_SHARE = 0.07; // of the Target: what a full quarter of tapping may be worth, even in Q1
   for (const cls of CLASSES) for (let i = 0; i < 5; i++) {
+    let seen = null; let ms = 0;
     playRun(cls, `playout-${i}`, POLICIES.greedy, { onStep: (g) => {
-      if (g.s.phase !== 'actions') return;
-      const at = `${cls}/playout-${i} Q${g.s.quarter}`;
-      const before = JSON.stringify(g.s);
-      const r = g.rehearse();
-      if (JSON.stringify(g.s) !== before) fail(`${at}: rehearse() changed the run`);
-      const end = (taps) => { const h = new Game(JSON.parse(before)); h.endQuarter(taps); return h.s; };
-      const idle = end(0); const busy = end(60); const cheat = end(1e9);
-      if (JSON.stringify(idle.results) !== JSON.stringify(r)) fail(`${at}: the rehearsal and the real quarter differ`);
-      if (Math.abs(busy.results.profit - r.profit - tapMoney(60)) > 1e-6) fail(`${at}: 60 taps changed the profit by ${busy.results.profit - r.profit}`);
-      if (cheat.results.taps !== TAP_MAX || tapMoney(TAP_MAX) > r.target * MAX_SHARE) fail(`${at}: tapping is worth too much`);
-      for (const big of [false, true]) {
-        const p = playout(r, { big });
-        if (Math.abs(p.total(1) - r.profit) > 1e-6) fail(`${at}: the race ends on ${p.total(1)}, profit is ${r.profit}`);
-        if (playoutMs(p) < 8000 || playoutMs(p) > 15000) fail(`${at}: the quarter plays for ${playoutMs(p)} ms, want 8 to 15 seconds`);
+      const { s } = g;
+      const at = `${cls}/playout-${i} Q${s.quarter}`;
+      if (s.phase !== 'run' || !s.seg) return;
+      const id = `${s.quarter}|${s.seg.from}`;
+      if (id !== seen) {
+        seen = id;
+        const p = playout(s.seg, s.seg.pay);
+        if (s.seg.from === 0) ms = 0;
+        ms += p.run;
+        if (Math.abs(p.total(1) - s.seg.end) > 1e-6 || Math.abs(p.total(0) - s.seg.start) > 1e-6) fail(`${at}: the race runs from ${p.total(0)} to ${p.total(1)}, the money from ${s.seg.start} to ${s.seg.end}`);
+        if (s.week === WEEKS && !s.stop && (ms < 8000 || ms > 15000)) fail(`${at}: the quarter plays for ${ms} ms, want 8 to 15 seconds (a week is ${WEEK_MS} ms)`);
       }
+      if (s.stop || s.week < WEEKS) return;
+      const end = (taps) => { const h = new Game(JSON.parse(JSON.stringify(s))); h.endQuarter(taps); return h.s; };
+      const idle = end(0); const busy = end(60); const cheat = end(1e9);
+      if (Math.abs(busy.report.profit - idle.report.profit - tapMoney(60)) > 2e-3) fail(`${at}: 60 taps changed the profit by ${busy.report.profit - idle.report.profit}`);
+      if (cheat.report.taps !== TAP_MAX || tapMoney(TAP_MAX) > g.target() * MAX_SHARE) fail(`${at}: tapping is worth too much`);
     } });
   }
   for (const odd of [NaN, undefined, -5, 'x']) if (countTaps(odd) !== 0) fail(`${odd} taps should count as none`);
@@ -302,11 +375,14 @@ function playoutChecks() {
 
 /** Same seed, same game in every browser: a random sort comparator breaks that, and so does Math.random(). */
 function seedChecks() {
-  for (const f of ['engine.js', 'content.js', 'staff.js', 'ceos.js', 'board.js', 'perks.js', 'contribution.js', 'playout.js']) {
+  for (const f of ['engine.js', 'actions.js', 'content.js', 'dramas.js', 'products.js', 'people.js', 'ceos.js', 'board.js', 'perks.js', 'contribution.js', 'playout.js']) {
     const code = readFileSync(join(HERE, '../js', f), 'utf8');
     if (/sort\([^\n]*(rand|chance)\(/.test(code)) fail(`js/${f} shuffles with sort(): use g.shuffle()`);
     if (f !== 'engine.js' && code.includes('Math.random')) fail(`js/${f} uses Math.random(): use g.rand()`);
   }
+  // a shared seed is the same game for everyone, whoever made Vice President on your phone
+  const clean = Game.newRun('pivot', 'vp').s;
+  if (clean.vps.length) fail('a run without Vice Presidents has some');
 }
 
 function invariantChecks() {
@@ -331,7 +407,7 @@ function invariantChecks() {
     }
     // save/load mid-run: a game reloaded from JSON plays out exactly like the original
     try {
-      const a = playRun(cls, 'save-1', POLICIES.greedy, { stopAtQuarter: 5 }).g;
+      const a = playRun(cls, 'save-1', POLICIES.greedy, { stopAtQuarter: 4 }).g;
       if (!a.s.over) {
         const b = new Game(JSON.parse(JSON.stringify(a.s)));
         continueRun(a, POLICIES.greedy);
@@ -341,11 +417,12 @@ function invariantChecks() {
     } catch (e) { fail(`${cls}: save/load run threw: ${e.message}`); }
   }
   forecastChecks();
+  emptyCompanyChecks();
   playoutChecks();
   seedChecks();
   const loop = moneyLoop();
-  if (loop > BANDS.loopMax) fail(`The Axe is a money machine: hiring and firing alone earns $${loop.toFixed(2)}M a quarter (want ≤$${BANDS.loopMax}M)`);
-  if (failures === before) ok(`${CLASSES.length * 3} policy×CEO combos: no crashes, no NaN, deterministic, save/load safe, always ends by Q${MAX_QUARTERS}, results add up, best hire-and-fire loop $${loop.toFixed(2)}M/q`);
+  if (loop > BANDS.loopMax) fail(`The Axe is a money machine: laying people off, and nothing else, earns ${pct(loop)}% of a quarter (want ≤${pct(BANDS.loopMax)}%)`);
+  if (failures === before) ok(`${CLASSES.length * 3} policy×CEO combos: no crashes, no NaN, deterministic, save/load safe, always ends by Q${MAX_QUARTERS}, results add up, laying everybody off earns ${pct(loop)}% of a quarter at most`);
 }
 
 // ---------------------------------------------------------------- 3. balance
@@ -358,12 +435,12 @@ function play(cls, pname, from, to, perks) {
   const runs = [];
   const stats = {};
   for (let i = from; i < to; i++) {
-    let boardMeetings = 0; let strikesRemoved = 0; let seenBoard = -1;
+    let boards = 0; let boardsWon = 0; let seenBoard = -1;
     const { g } = playRun(cls, `bal-${i}`, policy, {
       stats, perks,
       onStep: (x) => {
         const b = x.s.board;
-        if (b && b.done && seenBoard !== x.s.quarter) { seenBoard = x.s.quarter; boardMeetings++; if (b.result === 'won') strikesRemoved++; }
+        if (b?.result && seenBoard !== b.quarter) { seenBoard = b.quarter; boards++; if (b.result === 'won') boardsWon++; }
       },
     });
     const s = g.s;
@@ -372,15 +449,15 @@ function play(cls, pname, from, to, perks) {
       win: !!s.over.win,
       quarter: s.quarter,
       score: g.score(),
-      cause: s.over.win ? 'won' : s.over.reason.split('.')[0].replace(/after \d+ strikes/, '').trim(),
+      cause: s.over.win ? 'won' : s.over.reason.split('.')[0].replace(/after \d+ missed Targets/, '').trim(),
       hitRate: s.history.filter((h) => h.hit).length / Math.max(1, s.history.length),
       ratio: last.profit / Math.max(0.1, last.target),
-      growth: last.growth || 0,
-      staff: s.staff.length,
-      payroll: payroll(g),
-      seats: UNIT_IDS.reduce((a, u) => a + s.slots[u], 0),
-      boardMeetings,
-      strikesRemoved,
+      people: s.people.length,
+      products: s.products.length,
+      level: mean(s.people.map((e) => e.level)),
+      cash: s.cash,
+      boards,
+      boardsWon,
       perks: s.perks,
     });
   }
@@ -388,7 +465,7 @@ function play(cls, pname, from, to, perks) {
 }
 
 function summarize(runs, stats) {
-  const cards = Object.entries(stats).filter(([k]) => k.startsWith('card:'));
+  const cards = Object.entries(stats).filter(([k]) => k.startsWith('action:') || ['launch', 'relaunch', 'squeeze'].includes(k));
   const totalCards = cards.reduce((a, [, v]) => a + v, 0);
   const causes = {};
   runs.forEach((r) => { causes[r.cause] = (causes[r.cause] || 0) + 1; });
@@ -399,17 +476,17 @@ function summarize(runs, stats) {
     medScore: +median(runs.map((r) => r.score)).toFixed(1),
     hitRate: pct(mean(runs.map((r) => r.hitRate))),
     medRatio: +median(runs.map((r) => r.ratio)).toFixed(2),
-    finalGrowth: +median(runs.map((r) => r.growth)).toFixed(3),
-    staff: +mean(runs.map((r) => r.staff)).toFixed(1),
-    seats: +mean(runs.map((r) => r.seats)).toFixed(1),
-    payroll: +mean(runs.map((r) => r.payroll)).toFixed(1),
-    board: `${runs.reduce((a, r) => a + r.strikesRemoved, 0)}/${runs.reduce((a, r) => a + r.boardMeetings, 0)}`,
+    people: +mean(runs.map((r) => r.people)).toFixed(1),
+    products: +mean(runs.map((r) => r.products)).toFixed(1),
+    level: +mean(runs.map((r) => r.level)).toFixed(1),
+    cash: +median(runs.map((r) => r.cash)).toFixed(0),
+    boardWin: pct(runs.reduce((a, r) => a + r.boardsWon, 0) / Math.max(1, runs.reduce((a, r) => a + r.boards, 0))),
+    board: `${runs.reduce((a, r) => a + r.boardsWon, 0)}/${runs.reduce((a, r) => a + r.boards, 0)}`,
     causes,
-    topCards: cards.sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => [k.slice(5), +(v / Math.max(1, totalCards)).toFixed(2)]),
-    abilities: Object.fromEntries(Object.entries(stats).filter(([k]) => k.startsWith('ability:')).map(([k, v]) => [k.slice(8), +(v / RUNS).toFixed(1)])),
-    hires: +((stats.hires || 0) / RUNS).toFixed(1),
-    seatBuys: +((stats.seats || 0) / RUNS).toFixed(1),
-    fires: +((stats.fires || 0) / RUNS).toFixed(1),
+    topCards: cards.sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => [k.replace('action:', ''), +(v / Math.max(1, totalCards)).toFixed(2)]),
+    abilities: Object.fromEntries(Object.entries(stats).filter(([k]) => /^(power|perk):/.test(k)).map(([k, v]) => [k.split(':')[1], +(v / RUNS).toFixed(1)])),
+    actions: +(totalCards / RUNS).toFixed(1),
+    variety: cards.length,
   };
 }
 
@@ -505,10 +582,10 @@ async function balance() {
   console.log('\n  Smart bot details:');
   for (const cls of CLASSES) {
     const g = out[cls].greedy;
-    console.log(`  ${pad(cls, 11)} staff ${g.staff} · seats ${g.seats} · payroll $${g.payroll}M · hires/run ${g.hires} · seats bought/run ${g.seatBuys} · fires/run ${g.fires} · final growth ${(g.finalGrowth * 100).toFixed(1)}%`);
+    console.log(`  ${pad(cls, 11)} ends with ${g.people} people at level ${g.level} · ${g.products} products · $${g.cash}M cash · ${g.actions} Actions a run, ${g.variety} different ones`);
     console.log(`  ${pad('', 11)} ends: ${Object.entries(g.causes).map(([k, v]) => `${k} ×${v}`).join(' · ')}`);
-    console.log(`  ${pad('', 11)} top cards: ${g.topCards.map(([k, v]) => `${k} ${pct(v)}%`).join(', ')}`);
-    console.log(`  ${pad('', 11)} abilities/run: ${Object.entries(g.abilities).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}`);
+    console.log(`  ${pad('', 11)} top Actions: ${g.topCards.map(([k, v]) => `${k} ${pct(v)}%`).join(', ')}`);
+    console.log(`  ${pad('', 11)} Powers and Perk buttons a run: ${Object.entries(g.abilities).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}`);
   }
 
   // bands
@@ -517,16 +594,19 @@ async function balance() {
   const wins = CLASSES.map((c) => out[c].greedy.win);
   for (const cls of CLASSES) {
     const g = out[cls].greedy; const r = out[cls].random; const i = out[cls].idle;
-    if (g.win < BANDS.greedyWinMin) warn(`${cls} looks UNDERPOWERED: smart bot wins ${g.win}% (want ≥${BANDS.greedyWinMin}%)`);
-    if (g.win > BANDS.greedyWinMax) warn(`${cls} looks OVERPOWERED: smart bot wins ${g.win}% (want ≤${BANDS.greedyWinMax}%)`);
+    const noise = 100 / Math.sqrt(RUNS); // two standard errors
+    if (g.win < BANDS.greedyWinMin - noise) warn(`${cls} looks UNDERPOWERED: smart bot wins ${g.win}% (want ≥${BANDS.greedyWinMin}%)`);
+    if (g.win > BANDS.greedyWinMax + noise) warn(`${cls} looks OVERPOWERED: smart bot wins ${g.win}% (want ≤${BANDS.greedyWinMax}%)`);
     if (g.earlyDeath > BANDS.earlyDeathMax) warn(`${cls}: ${g.earlyDeath}% of smart runs die by Q4 (want ≤${BANDS.earlyDeathMax}%): feels "randomly hard"`);
     if (r.win > BANDS.randomWinMax) warn(`${cls}: random clicking wins ${r.win}% (want ≤${BANDS.randomWinMax}%)`);
     if (i.win > BANDS.idleWinMax) warn(`${cls}: doing nothing wins ${i.win}% (want ≤${BANDS.idleWinMax}%)`);
     if (g.win - r.win < BANDS.skillGapMin) warn(`${cls}: skill barely matters (smart ${g.win}% vs random ${r.win}%, want a ${BANDS.skillGapMin}-point gap)`);
     if (g.medRatio > BANDS.medianRatioMax) warn(`${cls}: runaway economy, final profit is ${g.medRatio}× target (want ≤${BANDS.medianRatioMax})`);
-    if (g.finalGrowth > BANDS.finalGrowthMax) warn(`${cls}: final growth ${(g.finalGrowth * 100).toFixed(1)}% (want ≤${BANDS.finalGrowthMax * 100}%): compounding too hard`);
-    const top = g.topCards[0];
-    if (top && top[1] > BANDS.cardShareMax && RUNS >= 10) warn(`${cls}: "${top[0]}" is ${pct(top[1])}% of all cards played: may be a must-pick`);
+    if (g.boardWin < BANDS.boardWinMin || g.boardWin > BANDS.boardWinMax) warn(`${cls}: wins ${g.boardWin}% of Board Meetings (want ${BANDS.boardWinMin} to ${BANDS.boardWinMax}%)`);
+    const always = g.topCards.find(([k]) => k === 'relaunch');
+    if (always && always[1] > (BANDS.relaunchShareMax[cls] ?? 0.3) && RUNS >= 10) warn(`${cls}: relaunching is ${pct(always[1])}% of all Actions taken (want ≤${pct(BANDS.relaunchShareMax[cls] ?? 0.3)}%)`);
+    const top = g.topCards.find(([k]) => !['relaunch', 'launch', 'squeeze'].includes(k));
+    if (top && top[1] > BANDS.cardShareMax && RUNS >= 10) warn(`${cls}: "${top[0]}" is ${pct(top[1])}% of all Actions taken: may be a must-pick`);
   }
   if (Math.max(...wins) - Math.min(...wins) > BANDS.classGapMax) warn(`CEO gap: ${Math.max(...wins) - Math.min(...wins)} points between best and worst smart win rate (want ≤${BANDS.classGapMax})`);
 
@@ -552,7 +632,7 @@ async function main() {
     const seed = args[args.indexOf('--trace') + 2] || 'trace';
     const { g } = playRun(cls, seed, POLICIES.greedy);
     g.s.log.forEach((l) => console.log(`Q${l.q} ${l.msg}`));
-    g.s.history.forEach((h) => console.log(`Q${h.q} rev ${h.revenue} profit ${h.profit} target ${h.target} ${h.hit ? 'HIT' : 'MISS'}`));
+    g.s.history.forEach((h) => console.log(`Q${h.q} profit ${h.profit} target ${h.target} ${h.hit ? 'HIT' : 'MISS'}`));
     return;
   }
   const t0 = Date.now();

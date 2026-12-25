@@ -29,7 +29,7 @@
   --panel: #1a1a33;
   --panel-2: #26264a;
   --panel-dim: #12122a;
-  --panel-move: linear-gradient(180deg, #33336a, #26264a);
+  --panel-action: linear-gradient(180deg, #33336a, #26264a);
   --panel-perk: #12301f;
   --panel-power: #2a1f44;
   --panel-board: #1f1830;
@@ -77,6 +77,16 @@
   --logo-shadow: 4px 4px 0 #7a4ac2;
   --logo-shadow-2: 3px 3px 0 #000;
   --legend-shadow: 2px 2px 0 #000;
+
+  /* the four jobs, which also color the stage of a product each one is right for */
+  --job-maker: #5fd3ff;
+  --job-seller: #f5c542;
+  --job-keeper: #4cff7a;
+  --job-talker: #ff8fb0;
+  --speech: #f4f4ff;
+  --on-speech: #111122;
+  --slant: none;
+  --label: none;
 
   /* the one button that moves the run forward */
   --primary: var(--gold);

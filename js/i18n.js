@@ -51,24 +51,28 @@ function compiled(id) {
 
 const NOTHING_TO_SAY = /^(?:[^a-z]*|[+−-]?\$[\d.,]+[MB]?)$/i; // numbers and money read the same everywhere
 
-/** The translation, or null. `gaps` collects the parts that stayed English, for the evals. */
+/**
+ * The translation, or null. `gaps` collects the parts that stayed English, for the evals. It tries, in this order: the
+ * whole text, sentence by sentence ("+5 rep. −4 morale."), part by part ("Loves gadgets, stunts"), and patterns with a gap.
+ */
 export function translate(text, id, gaps = []) {
   const { ui, text: messages, names = {}, finish = same } = LANGUAGES[id];
   if (NOTHING_TO_SAY.test(text)) return text;
   const plain = text.replace(/\u00a0/g, ' ');
-  const one = (s) => {
-    if (Object.hasOwn(messages, s)) return messages[s];
-    if (Object.hasOwn(ui, s)) return ui[s];
-    const words = s.split(' ');
-    if (words.every((w) => Object.hasOwn(names, w))) return words.map((w) => names[w]).join(' ');
-    const [, what, plus] = s.match(/^(.+)( \+\d+)$/) || []; // "Sales +4"
-    const known = what && one(what);
-    return known ? known + plus : null;
+  if (Object.hasOwn(messages, plain)) return finish(messages[plain]);
+  if (Object.hasOwn(ui, plain)) return finish(ui[plain]);
+  const words = plain.split(' ');
+  if (words.every((w) => Object.hasOwn(names, w))) return words.map((w) => names[w]).join(' ');
+  const [, what, number] = plain.match(/^(.+)( \+?\d+)$/) || []; // "Smart Toaster 2"
+  if (what && Object.hasOwn(messages, what)) return messages[what] + number;
+  /** All of them translated in full, or nothing. */
+  const each = (parts, glue) => {
+    if (parts.length < 2) return null;
+    const out = parts.map((x) => { const missed = []; const got = translate(x, id, missed); return missed.length ? null : got; });
+    return out.includes(null) ? null : out.join(glue);
   };
-  const whole = one(plain);
-  if (whole !== null) return finish(whole);
-  const list = plain.split(/, | and /).map(one);
-  if (list.length > 1 && list.every((x) => x !== null)) return list.join(', ');
+  const pieces = each(plain.split(/(?<=[.?]"?) (?=\S)/), ' ') ?? each(plain.split(/, | and /), ', ');
+  if (pieces !== null) return pieces;
   for (const { re, to, vague } of compiled(id).patterns) {
     const m = plain.match(re);
     if (!m) continue;
@@ -83,5 +87,5 @@ export function translate(text, id, gaps = []) {
     gaps.push(...missed);
     return finish(fill(to, values));
   }
-  return null;
+  return /^[a-z]/.test(plain) ? translate(plain[0].toUpperCase() + plain.slice(1), id, gaps) : null; // "50%: they leave."
 }

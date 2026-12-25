@@ -6,8 +6,9 @@ The page starts in the language the player picked. If they never picked one, it 
 
 ## When you write or change English text
 
-- **In a screen** (`main.js`, `results.js`, `ui.js`): wrap it, `` t`Fire ${name}` ``. The key becomes `Fire {0}`. Keep a whole sentence in one `t`, because other languages have another word order. Translate names before they go in: `t(e.name)`.
+- **In a screen** (`main.js`, `screens.js`, `results.js`, `ui.js`): wrap it, `` t`Fire ${name}` ``. The key becomes `Fire {0}`. Keep a whole sentence in one `t`, because other languages have another word order. Translate names before they go in: `t(e.name)`.
 - **In the rules**: just write it. The screen that shows it calls `t(text)`, which finds the sentence it was made from and translates what was filled in too.
+- **Effects are translated sentence by sentence**: "+5 rep. −4 morale." needs only "+{0} rep." and "−{0} morale." So reuse the sentences that are there ("It earns {0}% more, all run."), and end each effect with a full stop. "Fine for 2 quarters, then −{0} rep" is a new sentence in every language.
 - **The same word with two meanings**: `tIn('money', 'OUT')`, with the key `money|OUT`.
 - Then add it to every file in `js/lang/`. `node tests/evals.js --quick` lists what's missing and what's no longer used. `node tests/screenshots.js` finds English left on a Korean screen.
 
@@ -24,18 +25,21 @@ A Korean company notice: -습니다, dry, and very polite to a CEO who hasn't ea
 
 | English | Korean | | English | Korean |
 |---|---|---|---|---|
-| Run | 런 | | Department | 부서 |
-| Quarter | 분기 | | Seat | 자리 |
-| Target | 목표 | | Bench | 대기석 |
-| Strike | 경고 | | Intel | 첩보 |
-| Board Meeting | 이사회 | | Opportunity / Threat | 기회 / 위협 |
-| Move | 결단 | | Morale / rep | 사기 / 평판 |
+| Run | 런 | | Product | 제품 |
+| Quarter | 분기 | | Launch / Boom / Fading | 출시 / 전성기 / 쇠퇴기 |
+| Plan / Run / After | 계획 / 실행 / 결산 | | Relaunch | 재출시 |
+| Target | 목표 | | Graveyard | 묘지 |
+| Forecast | 전망 | | Your people | 핵심 인력 |
+| Strike | 경고 | | Headcount | 인원, 일반 인원 |
+| Board Meeting | 이사회 | | Maker / Seller / Keeper / Talker | 개발 / 영업 / 운영 / 홍보 |
+| Director | 이사 | | Level | 레벨 |
+| Patience | 인내심 | | Vice President | 부사장 |
+| Action | 결단 | | Morale / rep | 사기 / 평판 |
 | CEO Power | CEO 권한 | | Skeleton risk | 해골 위험 |
-| Perk | 특전 | | Recurring costs | 고정비 |
-| Playstyle | 경영 스타일 | | Hype | 화제성 |
-| Curveball | 돌발 상황 | | Brand Loyalty | 브랜드 충성도 |
-| Staff Drama | 직원 사연 | | Regulatory Heat | 규제 압박 |
-| Quirk | 특이사항 | | Influence | 영향력 |
-| Burned out | 번아웃 | | Institutional Trust | 조직 신뢰 |
+| Perk | 특전 | | Hype | 화제성 |
+| Playstyle | 경영 스타일 | | Brand Loyalty | 브랜드 충성도 |
+| Curveball | 돌발 상황 | | Regulatory Heat | 규제 압박 |
+| Staff Drama | 직원 사연 | | Influence | 영향력 |
+| Quirk | 특이사항 | | Burned out | 번아웃 |
 
 Money stays "$1.5M", company names stay in English, and people's names are spelled in Hangul. Words inside the pictures ("ROOM 2") are part of the drawing and stay in English.

@@ -17,22 +17,24 @@ Every item has a `scene`: one plain sentence saying what's in the picture. It's 
 - Plain background behind the subject. Two or three background shapes at most.
 - The face and the joke object get the brightest colors, and something has to separate them from what's behind.
 - Text inside a picture: one short word, or none.
-- Check it at both sizes: 112 px on a Perk card and full width on a Curveball. `gallery.html` shows both.
+- Check it at every size: 74 px in the list of Actions, 112 px on a Perk card and full width on a Curveball. `gallery.html` shows both.
 
 ## The paper style (the default)
 
-Cut paper with an anime streak. The look in five rules:
+Cut paper with an anime streak. The look in a few rules:
 
-- **Whoever enjoys it gets villain eyes, whoever is stuck working gets tired eyes.** That's most of the comedy. CEOs, rats and shredders use `evilEyes()`. In a joke picture, overworked staff, hamsters and the whale use `tiredEyes()`. Legendary hires know what they're worth, so they get villain eyes too.
-- **Employees are individuals.** On screen each one has their own expression, from `EXPRESSIONS` in `paper.js`, and keeps it for the whole run. Not everybody is miserable. The brows and the mouth have to read at 34 px.
+- **A face shows how that one feels about it.** Pick from `EXPRESSIONS` in `paper.js`: happy, content, keen, calm, skeptical, focused, surprised, nervous, smug, wink, grumpy, sad, laugh, sleepy. `expression()` puts any of them on a toaster or a hamster too. Before you draw the fifth smug one in a row, look at the neighbours in the gallery.
+- **Villain eyes are rare.** `evilEyes()` is for the four CEOs, whoever sits in the middle of the web, and Otto the Cost Assassin. If everybody plots, nobody does.
+- **Tired eyes are rare too.** `tiredEyes()` only where being worn out is the joke.
+- **Your people are individuals.** Each has their own expression and keeps it for the whole run. It changes when something happens: happy, unhappy or burned out. The brows and the mouth have to read at 34 px.
 - **CEOs are vain and theatrical, never cruel.** Lit from below, one side of the mouth up.
 - **Facets, not curves.** Straight cuts, no outlines, no gradients. Each layer is `cut()`, which gives it a hard shadow. No blur filters: phones draw them slowly.
 - **Nothing is quite square.** Cards, labels and buttons are cut a few degrees off.
-- **The light means something on Perks.** Red for The Axe, violet for The Closet, teal for The Tiny Team, amber for The Candle, blue or green for the rest. Elsewhere, pick what makes the subject stand out.
+- **The light means something on Perks.** Red for The Axe, violet for The Closet, teal for The Tiny Team, amber for The Candle, blue or green for most others. Elsewhere, pick what makes the subject stand out.
 
 A picture is `scene('teal', () => ...)`: the background light, then shapes from back to front on a 300x200 sheet. Build from `person()`, `suit()`, `figure()`, `handshake()` and the props before drawing something new. Don't put `id="..."` in a picture: hundreds of them share one page.
 
-Lists and the feed show one glyph per type (a star for a Perk, a bolt for a Move), in the text's color where that works.
+Lists and the feed show one glyph per type (a star for a Perk, a bolt for an Action), in the text's color where that works.
 
 ## The pixel style
 
@@ -47,8 +49,8 @@ art/paper/icons.js      id -> small glyph
 art/paper/index.js      ties it together, including id -> picture
 art/paper/paper.js      the toolkit: colors, light, shapes, shadows, faces, hands, small props
 art/paper/props.js      bigger props that turn up in more than one picture
-art/paper/people.js     CEO portraits, employee faces, the desk
-art/paper/perks.js      the Perk pictures. Also curveballs.js, moves.js, dramas.js, and powers.js (with the board pitches)
+art/paper/people.js     CEO portraits, the faces of your people, the desk
+art/paper/perks.js      the Perk pictures. Also actions.js, products.js, curveballs.js, dramas.js, directors.js, and powers.js (with the Board pitches)
 art/pixel/              the original pixel style: Perks and Curveballs drawn, icons for the rest
 art/memo/               a third, much simpler style: no pictures at all
 ```

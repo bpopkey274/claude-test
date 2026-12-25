@@ -55,7 +55,7 @@ export const curveballs = {
     return c.svg();
   },
 
-  'curveball:poach': () => {
+  'drama:poach': () => {
     const c = room('#d9c08a', '#9a7a4a', 46);
     c.oval(40, 53, 28, 5, '#ff9a3d');
     c.layer(() => { [18, 30, 42, 54, 64].forEach((x, i) => flame(c, x, 52, i % 2 ? 0.55 : 0.7)); }, { shade: false });

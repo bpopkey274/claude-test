@@ -13,7 +13,6 @@
 .g-col h2 { border-bottom: var(--bw-thin) var(--dash) var(--rule); padding-top: 12px; }
 .g-col h2 small { display: inline; }
 .g-grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); padding: 4px; }
-.g-grid.two { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 .g-item { min-width: 0; }
 .g-item.todo { border-left: var(--bw) solid var(--bad); padding-left: 10px; }
 .g-meta { font-size: var(--t1); color: var(--muted); overflow-wrap: anywhere; }
@@ -23,7 +22,8 @@
 .g-colors code { font-size: var(--t1); overflow-wrap: anywhere; }
 .g-glyph { font-size: var(--t7); width: 34px; text-align: center; }
 .g-faces { display: flex; flex-wrap: wrap; gap: 14px; margin: 8px 4px; }
-.g-faces .portrait, .g-faces .emp-av { display: block; }
+.g-faces .portrait, .g-faces .face { display: block; }
+.g-faces .face { width: 52px; }
+.g-item .choices { margin-top: 10px; }
 .g-cols.split .card.row { flex-direction: column; }
 .g-cols.split .card.row .pic { width: 100%; text-align: left; }
-.g-cols.split .g-grid.two { grid-template-columns: 1fr; }

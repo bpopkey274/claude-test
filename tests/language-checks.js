@@ -2,16 +2,19 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { LANGUAGES, DEFAULT_LANGUAGE, setLanguage, translate, t } from '../js/i18n.js';
-import { CATALOG } from '../js/catalog.js';
+import { CATALOG, byType } from '../js/catalog.js';
 import { CEOS } from '../js/ceos.js';
+import { Game } from '../js/engine.js';
+import { ACTIONS, KINDS } from '../js/actions.js';
 import { PERKS, STYLES } from '../js/perks.js';
-import { UNITS, STAT_NAMES, STAT_SHORT, STAFF_NEWS, TRAITS, INTEL, intelDef } from '../js/staff.js';
-import { WORK, IDLE, ABSENT, REVIEWS, review } from '../js/contribution.js';
+import { STAGES } from '../js/products.js';
+import { TOPICS, JOBS, ORIGINS, PROMOTIONS, CHARACTERS, firstName } from '../js/people.js';
+import { WORK, IDLE, REVIEWS, review } from '../js/contribution.js';
 import { POLICIES, playRun } from './policies.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const read = (f) => readFileSync(ROOT + f, 'utf8');
-const SCREENS = ['js/main.js', 'js/results.js', 'js/ui.js'];
+const SCREENS = ['js/main.js', 'js/screens.js', 'js/results.js', 'js/ui.js'];
 
 /** Reads a template literal that starts at `i` (just after the opening backtick). Returns its key and where it ends. */
 function template(src, i) {
@@ -41,44 +44,57 @@ function screenKeys() {
   return keys;
 }
 
-/** Everything the rules can say that doesn't depend on a run. */
+/** English in plain quotes in a screen: it would stay English in every language. Returns what it finds. */
+function untranslated() {
+  return SCREENS.flatMap((f) => read(f).split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*|import )/.test(l))
+    .flatMap((l) => [...l.replace(/\btIn\(.+?\)/g, '').matchAll(/'([A-Z][A-Za-z]*(?: [^']+)+|[A-Z][a-z]+)'/g)].map((m) => `${f}: ${m[1]}`)));
+}
+
+/** Everything the rules can say, as far as one moment of a run can show it. Texts that depend on the run are asked for every CEO. */
 function fixedText() {
   const out = new Set();
-  const add = (...list) => list.forEach((x) => typeof x === 'string' && out.add(x));
-  for (const { def, name, scene } of Object.values(CATALOG)) {
-    add(name, scene, def.tag, def.joke, def.desc, def.text, def.title);
-    (def.choices || []).forEach((c) => add(c.label, c.desc));
+  const add = (...list) => list.forEach((x) => typeof x === 'string' && x && out.add(x));
+  for (const cls of Object.keys(CEOS)) {
+    const g = Game.newRun(cls, `text-${cls}`);
+    const at = { p: g.s.products[0], e: g.s.people.find((e) => !e.founder) };
+    const say = (...list) => list.forEach((x) => add(typeof x === 'function' ? x(g, at) : x));
+    const mine = (item) => (item.def.cls ? item.def.cls === cls : !byType('ceo').some((c) => c.id !== cls && [...c.def.abilities, ...c.def.events].includes(item.def)));
+    for (const item of Object.values(CATALOG)) {
+      if (!mine(item)) continue;
+      const { def } = item;
+      say(item.name, item.scene, def.tag, def.joke, def.desc, def.text, def.title, def.says, item.type === 'person' ? '' : def.hates, def.does); // what a person hates is a topic's id
+      (def.choices || []).forEach((c) => say(c.label, c.desc));
+    }
+    for (const p of Object.values(PERKS)) if (!p.cls || p.cls === cls) say(p.use?.label, p.status);
+    const c = CEOS[cls];
+    add(c.quote, c.summary, c.difficulty, ...c.pros, ...c.cons, c.meter.label, c.meter.label.split(' ').pop(), c.flatLabel);
   }
-  for (const c of Object.values(CEOS)) add(c.quote, c.summary, c.difficulty, ...c.pros, ...c.cons, c.meter.label.slice(0, 3).toUpperCase());
-  for (const p of Object.values(PERKS)) add(p.use?.label, p.use?.when);
-  for (const s of Object.values(STYLES)) add(s.name, s.idea);
-  for (const u of Object.values(UNITS)) add(u.name, u.short, u.does);
-  add(...Object.values(STAT_NAMES), ...Object.values(STAT_SHORT), ...Object.values(TRAITS).flatMap((x) => [x.name, x.desc]));
-  for (const n of Object.values(STAFF_NEWS)) add(n.text({ name: 'Alex Smith' }));
-  for (const i of INTEL) add(i.yes, i.no, i.win, i.lose);
-  for (const w of [...WORK, IDLE, ABSENT]) add(w.did, w.says);
+  for (const x of [STYLES, STAGES, TOPICS, JOBS]) for (const v of Object.values(x)) add(v.name, typeof v === 'string' ? v : '');
+  add(...CHARACTERS.map((e) => firstName(e)), ...Object.values(KINDS), ...ORIGINS.map((x) => x.joke), ...Object.values(PROMOTIONS).map((x) => x.name));
+  for (const w of [...WORK, IDLE]) add(w.did, w.says);
   add(...Object.values(REVIEWS).flat());
   return out;
 }
 
 /** Everything on offer or just said, at one moment of a run. */
 function liveText(g, add) {
-  const s = g.s;
+  const { s } = g;
   s.log.slice(-25).forEach((e) => add(e.msg));
-  s.breakdown.forEach((b) => add(b.label));
-  s.staff.concat(s.candidates).forEach((e) => { add(e.name); add(e.title); });
-  s.perks.forEach((id) => { add(PERKS[id].status?.(g)); add(g.perkState(id).why); });
-  s.hand.forEach((id) => add(CATALOG[`move:${id}`].def.desc(g)));
-  g.cls.abilities.forEach((a) => { add(typeof a.desc === 'function' ? a.desc(g) : a.desc); add(g.abilityState(a).why); });
-  const ev = g.currentEvent();
-  if (ev) add(typeof ev.text === 'function' ? ev.text(g) : ev.text);
-  g.boardOptions().forEach((o) => add(o.desc));
-  s.forecasts.forEach((f) => add(intelDef(f.id).title));
-  if (s.results) { s.results.moments.forEach((m) => { add(m.title); add(m.line); }); s.results.steps.forEach((x) => add(x.text?.replace('skeletons', 'Skeleton risk'))); add(review({ ...s.results, earned: 0.1 }, s.quarter)); }
+  s.people.forEach((e) => { add(e.name); add(firstName(e)); add(e.title); add(e.joke); });
+  s.perks.forEach((id) => { add(PERKS[id].status?.(g)); add(g.whyNotPerk(id)); });
+  if (s.phase === 'plan') s.offers.forEach((o, i) => { const { desc } = ACTIONS[o.id]; add(typeof desc === 'function' ? desc(g) : desc); add(g.whyNotOffer(i)); if (o.who) { add(o.who.title); add(o.who.joke); } });
+  g.powers('plan').concat(g.powers('stop')).forEach((a) => { add(typeof a.desc === 'function' ? a.desc(g) : a.desc); add(g.whyNotPower(a)); });
+  s.products.forEach((p) => { add(g.whyNotRelaunch(p)); add(g.whyNotSqueeze(p)); });
+  s.launchable.forEach((id) => add(g.whyNotLaunch(id)));
+  if (s.stop) { add(g.stopNow().text); g.choices().forEach((c) => { add(c.label); add(c.desc); }); }
+  if (g.now?.kind === 'stepup') { add(g.now.who.title); add(g.now.who.joke); }
+  if (s.board?.last) add(s.board.last.name);
+  add(s.board?.lost);
+  if (s.report) { [...s.report.products, ...s.report.flats, ...s.report.extras].forEach((x) => { add(x.label); add(x.name); }); add(review(s.report, s.quarter)); add(review({ ...s.report, hit: true, profit: s.report.target + 0.01, earned: 0.1 }, s.quarter)); }
   add(s.over?.reason);
 }
 
-export function languageChecks({ fail: report, ok }, runs = 4) {
+export function languageChecks({ fail: report, ok }, runs = 8) {
   console.log('\nLANGUAGES');
   let bad = 0;
   const fail = (m) => { bad++; report(m); };
@@ -90,6 +106,7 @@ export function languageChecks({ fail: report, ok }, runs = 4) {
       playRun(ceo, `language-${i}`, i % 2 ? POLICIES.random : POLICIES.greedy, { onStep: (g) => { companies.add(g.s.company); liveText(g, (x) => { if (typeof x === 'string' && x) said.add(x); }); } });
     }
   }
+  for (const x of untranslated()) fail(`${x} is written in plain quotes. Write t\`...\``);
   const rules = readdirSync(`${ROOT}js`).filter((f) => f.endsWith('.js')).map((f) => read(`js/${f}`)).join('\n').replace(/\\(['"])/g, '$1').toLowerCase();
 
   for (const [id, lang] of Object.entries(LANGUAGES)) {
@@ -118,8 +135,8 @@ export function languageChecks({ fail: report, ok }, runs = 4) {
   setLanguage('ko');
   const particles = [['{0}이/가', '모건', '모건이'], ['{0}이/가', '케이시', '케이시가'], ['{0}으로/로', '서울', '서울로'], ['{0}은/는', '"글"', '"글"은']];
   for (const [form, word, want] of particles) { const got = LANGUAGES.ko.finish(form.replace('{0}', word)); if (got !== want) fail(`ko: "${form}" with ${word} gives ${got}, not ${want}`); }
-  if (t('Hired Alex Smith.') !== '알렉스 스미스 님을 채용했습니다.') fail(`ko: a filled-in sentence comes out as "${t('Hired Alex Smith.')}"`);
+  for (const [en, want] of [['Alex Smith has joined.', '알렉스 스미스 님이 합류했습니다.'], ['+5 rep. −4 morale.', '평판 +5. 사기 −4.'], ['Smart Toaster 2', '스마트 토스터 2']]) if (t(en) !== want) fail(`ko: "${en}" comes out as "${t(en)}"`);
   setLanguage(DEFAULT_LANGUAGE);
-  if (t('Hired Alex Smith.') !== 'Hired Alex Smith.') fail('English text changes on its way to the screen');
+  if (t('Alex Smith has joined.') !== 'Alex Smith has joined.') fail('English text changes on its way to the screen');
   if (!bad) ok(`${Object.values(LANGUAGES).map((l) => l.name).join(', ')}: ${keys.size} screen texts and ${said.size} lines from the rules, all translated`);
 }

@@ -1,7 +1,7 @@
 // Checks that keep content and art apart, plus the test links. Run as part of tests/evals.js.
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { CATALOG, TYPES, UI_ICONS, byType } from '../js/catalog.js';
+import { CATALOG, TYPES, ICON_ONLY, UI_ICONS, byType } from '../js/catalog.js';
 import { STYLES, DEFAULT_STYLE } from '../art/index.js';
 import { CEOS } from '../js/ceos.js';
 import { SCREENS, openTestLink } from '../js/testlinks.js';
@@ -9,7 +9,7 @@ import { SCREENS, openTestLink } from '../js/testlinks.js';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const read = (f) => readFileSync(ROOT + f, 'utf8');
 const list = (dir, ext) => readdirSync(ROOT + dir).filter((f) => f.endsWith(ext)).map((f) => `${dir}/${f}`);
-const PICTURED = ['perk', 'curveball', 'move', 'drama']; // types that should end up with a picture
+const PICTURED = Object.keys(TYPES).filter((t) => !ICON_ONLY.includes(t) && !['ceo', 'person'].includes(t)); // CEOs and people have a drawing of their own
 
 export function artChecks({ fail: report, ok, listPictures }) {
   console.log('\nART');
@@ -17,8 +17,9 @@ export function artChecks({ fail: report, ok, listPictures }) {
   const fail = (m) => { bad++; report(m); };
 
   // 1. every item says what its picture shows, in one plain sentence
-  for (const { key, scene, name } of Object.values(CATALOG)) {
+  for (const { key, type, scene, name } of Object.values(CATALOG)) {
     if (!name) fail(`${key} has no name`);
+    if (ICON_ONLY.includes(type)) continue;
     if (!scene) fail(`${key} has no scene`);
     else if (/\b(pixel|8-bit|drawn in|watercolou?r|cartoon)\b/i.test(scene)) fail(`${key}: the scene says how it's drawn ("${scene}")`);
   }
@@ -34,10 +35,12 @@ export function artChecks({ fail: report, ok, listPictures }) {
     for (const [k, draw] of Object.entries(style.pictures)) {
       try { if (!/^<svg[\s\S]*<\/svg>$/.test(draw())) throw new Error('is not an SVG'); } catch (e) { fail(`style "${id}" picture ${k} ${e.message}`); }
     }
-    for (const { def } of byType('hire')) if (!/<svg/.test(style.employee({ look: def.look, rarity: 'legend' }))) fail(`style "${id}" can't draw ${def.name}`);
+    for (const { def } of byType('person')) for (const mood of [-1, 0, 1]) if (!/<svg/.test(style.employee({ ...def, level: 2, mood }))) fail(`style "${id}" can't draw ${def.name}`);
+    for (const { key } of byType('job')) if (!style.icons[key]) fail(`style "${id}" has no icon for ${key}`);
+    for (const k of UI_ICONS) if (!style.icons[k]) fail(`style "${id}" has no icon for ${k}`);
   }
   const defined = new Set([...wanted, ...(read('css/style.css').match(/--[\w-]+(?=:)/g) || [])]);
-  for (const f of [...list('css', '.css'), 'js/main.js']) {
+  for (const f of [...list('css', '.css'), 'js/main.js', 'js/screens.js', 'js/results.js', 'js/ui.js']) {
     for (const m of read(f).matchAll(/var\((--[\w-]+)[),]/g)) if (!defined.has(m[1])) fail(`${f} uses ${m[1]}, which no theme sets`);
   }
 
@@ -51,7 +54,7 @@ export function artChecks({ fail: report, ok, listPictures }) {
       if (emoji) fail(`${at} has an emoji outside art/: ${emoji[0]}`);
       if (/\d+px (?:solid|dashed|dotted)/.test(line)) fail(`${at} has a border size outside art/: ${line.trim()}`);
       if (/@font-face|font-family: ?['"]|font(?:-size)?:[^;]*\d+px/.test(line)) fail(`${at} sets a font outside art/: ${line.trim()}`);
-      if (/^js\/(?!main|ui|gallery|results)/.test(f) && /from '\.\.\/art/.test(line)) fail(`${at} imports art; only the UI may`);
+      if (/^js\/(?!main|ui|gallery|results|screens)/.test(f) && /from '\.\.\/art/.test(line)) fail(`${at} imports art; only the UI may`);
     });
   }
 
@@ -66,21 +69,27 @@ export function artChecks({ fail: report, ok, listPictures }) {
   }
 
   // 5. every test link opens on the right screen
-  const PHASE = { draft: 'draft', owned: 'actions', results_play: 'actions', staff: 'plan', seat: 'plan', employee: 'plan', curveball: 'event', moves: 'actions', results: 'report', missed: 'report', board: 'report', lastchance: 'report', perk: 'report', won: 'over', lost: 'over' };
+  const PHASE = { draft: 'draft', plan: 'plan', product: 'plan', person: 'plan', place: 'plan', launch: 'plan', actions: 'plan', action: 'plan', hire: 'plan', owned: 'plan', stats: 'plan', feed: 'plan', run: 'plan', curveball: 'run', drama: 'run', results: 'after', missed: 'after', promote: 'after', stepup: 'after', board: 'after', boardwon: 'after', boardlost: 'after', perk: 'after', won: 'over', lost: 'over' };
+  const NEWS = { promote: 'promote', stepup: 'stepup', board: 'board', boardwon: 'board', boardlost: 'board', perk: 'perk' };
+  const FIXED = { start: 1, draft: 1, won: 8 };
   let links = 0;
   const open = (query) => { links++; try { return openTestLink(new URLSearchParams(query)); } catch (e) { fail(`test link ?${query} broke: ${e.message}`); return null; } };
+  for (const test of Object.keys(SCREENS)) if (test !== 'start' && !PHASE[test]) fail(`test link ?test=${test} isn't in the PHASE list of art-checks.js`);
   for (const ceo of Object.keys(CEOS)) {
-    for (const test of Object.keys(SCREENS)) for (const q of [1, 5, 12]) {
-      const v = open(`test=${test}&ceo=${ceo}&q=${q}`);
+    for (const test of Object.keys(SCREENS)) for (const q of [1, 4, 8]) {
+      const at = `test link ?test=${test}&ceo=${ceo}&q=${q}`;
+      const v = open(at.split('?')[1]);
       if (!v || test === 'start') continue;
-      if (PHASE[test] && v.game.s.phase !== PHASE[test]) fail(`test link ?test=${test}&ceo=${ceo}&q=${q} lands on "${v.game.s.phase}"`);
-      const want = ['results', 'missed', 'perk'].includes(test) ? Math.min(q, 11) : q;
-      if (!['won', 'draft'].includes(test) && v.game.s.quarter !== want) fail(`test link ?test=${test}&ceo=${ceo}&q=${q} lands on Q${v.game.s.quarter}`);
-      if (test === 'perk' && !v.game.s.perkChoices) fail(`test link ?test=perk&ceo=${ceo}&q=${q} offers no Perks`);
-      if (['board', 'lastchance'].includes(test) && !v.game.s.board) fail(`test link ?test=${test}&ceo=${ceo}&q=${q} has no Board Meeting`);
+      const { s } = v.game;
+      if (s.phase !== PHASE[test]) fail(`${at} lands on "${s.phase}"`);
+      const board = ['board', 'boardwon', 'boardlost'].includes(test);
+      const want = FIXED[test] || (board ? (q > 4 ? 8 : 4) : ['promote', 'stepup', 'perk', 'results', 'missed'].includes(test) ? Math.min(q, 7) : q);
+      if (s.quarter !== want) fail(`${at} lands on Q${s.quarter}, not Q${want}`);
+      if (NEWS[test] && v.game.now?.kind !== NEWS[test]) fail(`${at} shows "${v.game.now?.kind}"`);
+      if (['curveball', 'drama'].includes(test) && s.stop?.kind !== test) fail(`${at} stops for "${s.stop?.kind}"`);
     }
   }
-  for (const wrong of ['test=nope', 'test=perk&ceo=nope', 'test=perk&q=99', 'test=perk&id=nope']) {
+  for (const wrong of ['test=nope', 'test=perk&ceo=nope', 'test=plan&q=99', 'test=perk&id=nope']) {
     let threw = false;
     try { openTestLink(new URLSearchParams(wrong)); } catch { threw = true; }
     if (!threw) fail(`bad test link ?${wrong} should explain itself, but opened`);
