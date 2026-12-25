@@ -20,6 +20,6 @@ export default {
     const l = e.look || {};
     if (l.species === 'rat') return svg('<rect width="24" height="24" fill="#f4f1e8"/><circle cx="6" cy="7" r="4" fill="#999" stroke="#111"/><circle cx="18" cy="7" r="4" fill="#999" stroke="#111"/><path d="M5 9h14l-7 11z" fill="#999" stroke="#111"/>');
     const long = l.style === 'long' ? `<rect x="6" y="8" width="12" height="9" fill="${HAIR[l.hair] || '#111'}"/>` : '';
-    return svg(`<rect width="24" height="24" fill="${e.rarity === 'legend' ? '#f3e3b0' : '#f4f1e8'}"/>${long}<path d="M4 24c0-6 16-6 16 0z" fill="#333"/><circle cx="12" cy="11" r="5" fill="${SKIN[l.skin] || '#fff'}" stroke="#111"/><path d="M7 10a5 5 0 0 1 10 0z" fill="${HAIR[l.hair] || '#111'}"/>`);
+    return svg(`<rect width="24" height="24" fill="${e.level > 3 ? '#f3e3b0' : '#f4f1e8'}"/>${long}<path d="M4 24c0-6 16-6 16 0z" fill="#333"/><circle cx="12" cy="11" r="5" fill="${SKIN[l.skin] || '#fff'}" stroke="#111"/><path d="M7 10a5 5 0 0 1 10 0z" fill="${HAIR[l.hair] || '#111'}"/>`);
   },
 };

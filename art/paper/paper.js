@@ -53,6 +53,12 @@ export const scene = (light, draw) => () => `<svg viewBox="0 0 300 200" xmlns="h
 export const evil = (x, y, side, iris, k = 1) => at(x, y, 1, `<g transform="scale(${side * k} ${k})">${F('M-14 6L18-8L15 5L-4 10Z', '#fff3e0')}${F('M-1 1L10-4L10 6L0 9Z', iris)}${F('M3 0L7-2L7 6L4 7Z', C.ink)}${F('M-18 7L-14 0L20-14L27-13L18-5L-12 8Z', C.ink)}</g>`);
 export const evilEyes = (x, y, gap, iris, k = 1) => evil(x - gap, y, -1, iris, k) + evil(x + gap, y, 1, iris, k);
 /** Someone who is stuck doing the work. */
+/** One eye that isn't up to anything, for animals and things. `side` -1 is the left one; the pupils look at you.
+ *  open, keen (brows up), worried (brows up in the middle), cross (brows down), sly (half shut), happy and shut (closed). */
+const EYES = { open: [-19, -19], keen: [-24, -25], worried: [-26, -17], cross: [-13, -21], sly: [-19, -23] };
+export const eyeOf = (kind, x, y, side, k = 1, lid = '#00000066', brow = C.ink) => at(x, y, 1, `<g transform="scale(${n1(side * k * 100) / 100} ${k})">${kind === 'happy' ? line('M-13 7L0-7L13 7', 5.5, C.ink) : kind === 'shut' ? line('M-13-3L0 7L13-3', 5.5, C.ink)
+  : F('M-14 0L-8-11H8L14 0L8 11H-8Z', '#fff') + F('M-8-7H3V7H-8Z', C.ink) + F('M-5-5H-1V-1H-5Z', '#fff') + (kind === 'sly' ? F('M-15-1L-9-13H9L15-1Z', lid) + line('M-15-1H15', 3.5, C.ink) : '') + line(`M-13 ${EYES[kind][0]}L14 ${EYES[kind][1]}`, 5, brow)}</g>`);
+export const eyes = (kind, x, y, gap, k = 1, lid, brow) => eyeOf(kind, x - gap, y, -1, k, lid, brow) + eyeOf(kind, x + gap, y, 1, k, lid, brow);
 export const tired = (x, y, k = 1, lid = '#6a3c34') => at(x, y, k, F('M-14-2H14L10 9L-8 10Z', '#fff') + F('M-5-2H6L4 7H-3Z', C.ink) + F('M-15-5L14-6L15-1L-15 0Z', lid) + F('M-13 13L10 13L14 8L11 18L-10 20Z', '#5a2c4a', 'opacity=".45"'));
 export const tiredEyes = (x, y, gap, k = 1, lid) => tired(x - gap, y, k, lid) + tired(x + gap, y, k, lid);
 export const smirk = (x, y, k = 1, c = '#5a0f24') => at(x, y, k, F('M-26 0L0 4L36-14L28 3L4 12L-18 6Z', c) + F('M-12 3L1 5L31-9L26-2L4 8Z', '#fff'));
@@ -81,31 +87,39 @@ const EXPRESSIONS = {
   keen: () => both2((x) => open(x, 43, 8, 8) + R(x, 39, 3, 3, '#fff')) + brows(30, 31) + grin(59, 13, 11),
   calm: () => both2((x) => open(x, 45, 7, 5)) + brows(36, 36) + line('M42 63H55L58 61', 2.6, LIP),
   skeptical: (lid) => open(39.5, 45, 7, 4) + F('M31 38H48V44H31Z', lid) + line('M32 43H47', 3, INK) + open(60.5, 43, 7, 7) + line('M53 33L60 28L68 31', 3, INK) + line('M42 66L52 63L60 63', 2.8, LIP),
-  focused: () => both2((x) => open(x, 45, 7, 4.5)) + brows(41, 35) + line('M44 64H56', 3, LIP),
+  focused: () => both2((x) => open(x, 45, 7, 5)) + brows(36.5, 35.5) + line('M44 64H56', 3, LIP),
   surprised: () => both2((x) => open(x, 44, 8, 9)) + brows(28, 30) + F('M46 60H54L57 65L54 72H46L43 65Z', LIP),
   nervous: () => both2((x) => open(x, 45, 7.5, 7, 3)) + brows(31, 36) + F('M39 61H61V68H39Z', LIP) + F('M41 62.5H45V66.5H41ZM46 62.5H50V66.5H46ZM51 62.5H55V66.5H51ZM56 62.5H59V66.5H56Z', '#fff') + F('M75 36L80 46L75 50L70 46Z', '#7fe0ff'),
   smug: (lid) => both2((x) => open(x, 45, 7, 5, 2)) + lids(lid) + brows(33, 31) + line('M42 65L52 65L62 58', 3, LIP),
   wink: () => open(39.5) + browAt(39.5, -1, 32, 32) + line('M54 41L66 46L54 49', 3, INK) + browAt(60.5, 1, 37, 36) + F('M42 60L62 58L57 68L48 69Z', LIP) + F('M44 61L60 59.5L58 63L46 64Z', '#fff'),
   grumpy: () => both2((x) => open(x, 46, 7, 4.5)) + brows(43, 34) + line('M42 67L46 64.5H54L58 67', 3, LIP),
 };
+/** What people look like when nobody has done anything to them yet. */
 export const MOODS = Object.keys(EXPRESSIONS);
-/** A person from the chest up, 100x100. `mood`: 'evil', 'tired' (the default: stuck in the joke), or one of MOODS. */
+Object.assign(EXPRESSIONS, { // these mean something has happened
+  sad: () => both2((x) => open(x, 46, 7, 5.5) + F(`M${x - 8} 39H${x + 8}V42H${x - 8}Z`, INK)) + brows(29, 36) + line('M41 68L46 63H54L59 68', 3, LIP),
+  laugh: () => both2((x) => line(`M${x - 7} 47L${x} 39L${x + 7} 47`, 3.4, INK)) + brows(31, 31) + grin(57, 14, 14),
+  sleepy: () => both2((x) => line(`M${x - 7} 43L${x} 48L${x + 7} 43`, 3, INK)) + brows(36, 36) + F('M47 61H54L56 65L54 69H47L45 65Z', LIP),
+});
+/** Any of those expressions on a thing or an animal, centred on (x, y). At k = 1 the eyes are 21 apart. */
+export const expression = (x, y, k, mood, lid = '#00000055') => at(x - 50 * k, y - 52 * k, k, EXPRESSIONS[mood](lid));
+/** A person from the chest up, 100x100. `mood`: one of the expressions, 'tired' (the default: stuck in the joke) or 'evil' (see docs/art.md: rarely). */
 export function person({ skin = 'light', hair = 'brown', style = 'short', shirt = 'blue', mood = 'tired', tie = '', shades = false, iris = C.gold } = {}) {
   const [s, sd] = SKIN[skin] || SKIN.light; const [h, hd] = HAIR[hair] || HAIR.brown; const top = SHIRT[shirt] || shirt;
   const cutOf = HAIRCUT[style] || HAIRCUT.short;
   const long = style === 'long';
   const face = 'M28 32L30 54L39 66L50 74L61 66L70 54L72 32L50 18Z';
-  const dark = mood === 'evil'; const own = !shades && EXPRESSIONS[mood];
+  const dark = mood === 'evil'; const own = EXPRESSIONS[mood];
   return (long ? cut(F(LONG, hd), 1) : '')
     + cut(F('M2 102L12 82L36 72H64L88 82L98 102Z', top), 1) + F('M2 102L12 82L36 72L30 102Z', '#00000033')
     + F('M41 62H59V76L50 84L41 76Z', sd)
     + (tie ? F('M38 72L50 88L62 72L64 78L52 94H48L36 78Z', '#fff') + F('M46 84H54L52 90L56 102H44L48 90Z', tie) : F('M38 72L50 84L62 72L66 77L50 92L34 77Z', '#ffffff40'))
     + cut(F(face, dark ? sd : s), 1)
     + (dark ? F('M31.6 56L42 57L46 67H56L60 57L68.4 56L61 66L50 74L39 66Z', s) + F('M30 48L43 53L39 58L31 55ZM70 48L57 53L61 58L69 55Z', s) : F('M72 32L70 54L61 66L50 74L57 60L63 48Z', sd, 'opacity=".6"'))
-    + (shades ? F('M26 38L50 42L74 38L71 52L55 53L50 47L45 53L29 52Z', C.ink) + F('M31 42L46 45L43 50L33 49ZM69 42L54 45L57 50L67 49Z', '#5cd8ec')
-      : dark ? evilEyes(50, 46, 11, iris, 0.5) : own ? '' : tiredEyes(50, 44, 10.5, 0.56, hd))
+    + (dark ? evilEyes(50, 46, 11, iris, 0.5) : own || shades ? '' : tiredEyes(50, 44, 10.5, 0.56, hd))
     + F('M50 50L53 57L48 57Z', dark ? s : sd)
     + (own ? own(sd) : dark ? smirk(49, 62, 0.4) : line('M43 65L50 63L58 65', 2, '#6a2438'))
+    + (shades ? F('M26 37L50 41L74 37L71 53L55 54L50 47L45 54L29 53Z', C.ink) + F('M31 41L46 44L43 51L33 50ZM69 41L54 44L57 51L67 50Z', '#5cd8ec') : '')
     + (long ? cut(F(FRINGE, h), 1) + F('M50 5L30 12L22 36L27 52L34 34L38 20Z', hd) : cut(F(cutOf[0], h), 1) + F(cutOf[1], hd));
 }
 /** A whole small person, 100 tall, standing on (0,0). Hands go where `l` and `r` say. */

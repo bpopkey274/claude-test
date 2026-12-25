@@ -1,97 +1,66 @@
-// End-of-quarter board meeting. Held whenever you have strikes; win it to remove one.
-// If a strike would get you fired, this is your last chance.
-import { fmt } from './engine.js';
-import { isOut, dismissed } from './staff.js';
+// The Board Meeting, in Q4 and Q8. Three directors, each with patience you have to talk down. Three rounds, one of your
+// people a round, plus one pitch of your own. Convince two of the three.
+//   hates   what makes a director start with more patience. count(g) says how much more, 0 to 2.
+//   likes   the job they listen to: counts double
+//   says    what they open with
+import { stageOf } from './products.js';
+import { clamp } from './util.js';
 
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+export const BOARD_QUARTERS = [4, 8];
+export const ROUNDS = 3;
+export const NEEDED = 2;
+export const PATIENCE = { 4: 5, 8: 7 };
 
-function bestPresenter(g, stat) {
-  const pool = g.s.staff.filter((e) => !isOut(g, e));
-  if (!pool.length) return null;
-  return pool.reduce((a, b) => (b.stats[stat] > a.stats[stat] ? b : a));
-}
-
-function priciest(g) {
-  const pool = g.s.staff.filter((e) => !e.founder);
-  if (!pool.length) return null;
-  return pool.reduce((a, b) => (b.salary > a.salary ? b : a));
-}
-
-const lastResult = (g) => {
-  if (g.s.board) return g.s.board;
-  const h = g.s.history[g.s.history.length - 1];
-  return h ? { profit: h.profit, target: h.target } : { profit: 0, target: g.target() };
+export const DIRECTORS = {
+  finch: { name: 'Mr. Finch', scene: 'A thin old director with round glasses, checking a pocket watch', hates: 'Missed Targets', likes: 'keeper', count: (g) => g.s.strikes, says: 'I read the numbers on the way up. It is a short elevator.', look: { skin: 'pale', hair: 'grey', style: 'bald', shirt: 'navy' }, mood: 'skeptical' },
+  okoro: { name: 'Ms. Okoro', scene: 'A composed director with a folder of newspaper clippings', hates: 'Stunts', likes: 'maker', count: (g) => Math.floor((g.s.did.stunts || 0) / 2), says: 'I saw the video. So did my mother. She has shares.', look: { skin: 'brown', hair: 'black', style: 'long', shirt: 'maroon' }, mood: 'calm' },
+  todd: { name: 'Todd', scene: 'A young director in a vest, holding a product upside down', hates: 'Old products', likes: 'seller', count: (g) => g.s.products.filter((p) => ['fading', 'steady'].includes(stageOf(g, p))).length, says: 'We make a thing. It was the same thing last quarter.', look: { skin: 'light', hair: 'red', style: 'spiky', shirt: 'black' }, mood: 'smug' },
+  vander: { name: 'Mrs. Vanderpool', scene: 'A grand old director in pearls with a very small dog', hates: 'Layoffs', likes: 'talker', count: (g) => Math.floor(g.s.fired / 40), says: 'You let my nephew go. I do not have a nephew. It is the principle.', look: { skin: 'light', hair: 'grey', style: 'long', shirt: 'violet' }, mood: 'grumpy' },
+  lindqvist: { name: 'Dr. Lindqvist', scene: 'A director with a magnifying glass and a stack of invoices', hates: 'Skeletons', likes: 'talker', count: (g) => Math.floor(g.s.skeletons / 15), says: 'There is a closet in the annual report. Page nine. It is locked.', look: { skin: 'tan', hair: 'blond', style: 'short', shirt: 'steel' }, mood: 'focused' },
+  gerald: { name: 'Gerald', scene: 'A director in a cardigan covering his eyes', hates: 'New things', likes: 'keeper', count: (g) => g.s.products.filter((p) => stageOf(g, p) === 'launch').length, says: 'I liked the old one. I also liked the one before it.', look: { skin: 'dark', hair: 'grey', style: 'bald', shirt: 'brown' }, mood: 'nervous' },
+  tran: { name: 'Ms. Tran', scene: 'A director holding up a survey with one word on it', hates: 'Low morale', likes: 'seller', count: (g) => (g.s.morale < 30 ? 2 : g.s.morale < 50 ? 1 : 0), says: 'I asked your receptionist how it is going. We are both still sad.', look: { skin: 'light', hair: 'black', style: 'short', shirt: 'coral' }, mood: 'surprised' },
+  pip: { name: 'Pip', scene: 'A 24-year-old heir in a hoodie looking at a phone', hates: 'Being boring', likes: 'maker', count: (g) => (g.s.rep < 25 ? 2 : g.s.rep < 45 ? 1 : 0), says: 'I inherited this seat. I would like to inherit a better one.', look: { skin: 'pale', hair: 'pink', style: 'spiky', shirt: 'teal' }, mood: 'happy' },
 };
 
-export const BOARD_APPROACHES = [
-  {
-    id: 'numbers', scene: 'A chart that goes up, with a hand holding up the end of the line', name: 'Walk them through the numbers',
-    desc: (g) => {
-      const b = lastResult(g);
-      return `Odds depend on this quarter's profit vs. target (${fmt(b.profit)} vs ${fmt(b.target)}) and your growth.`;
-    },
-    odds: (g) => {
-      const b = lastResult(g);
-      const h = g.s.history[g.s.history.length - 1];
-      const ratio = b.target > 0 ? b.profit / b.target : 0;
-      return clamp(0.1 + ratio * 0.45 + (h ? h.growth : 0) * 2, 0.05, 0.85);
-    },
-    apply: () => {},
-  },
-  {
-    id: 'charm', scene: 'An employee so charming that the board members have hearts for eyes', name: 'Send your most charming person',
-    desc: (g) => {
-      const p = bestPresenter(g, 'cha');
-      return p ? `${p.founder ? `You (Charm ${p.stats.cha}) present` : `${p.name} (Charm ${p.stats.cha}) presents`}. Reputation helps. Failing costs 3 rep.` : 'Nobody available to present.';
-    },
-    cond: (g) => !!bestPresenter(g, 'cha'),
-    odds: (g) => {
-      const p = bestPresenter(g, 'cha');
-      return clamp(0.05 + p.stats.cha * 0.06 + (g.s.rep - 50) / 200, 0.05, 0.85);
-    },
-    apply: (g, ok) => { if (!ok) g.rep(-3); },
-  },
-  {
-    id: 'scapegoat', scene: 'A goat in a suit standing in the doorway with a box of desk things', name: 'Sacrifice an executive',
-    desc: (g) => {
-      const p = priciest(g);
-      return p ? `Fire ${p.name}, your highest-paid person, and blame them. −12 morale either way.` : 'Nobody left to blame.';
-    },
-    cond: (g) => !!priciest(g),
-    odds: () => 0.55,
-    apply: (g) => {
-      const p = priciest(g);
-      g.s.staff = g.s.staff.filter((e) => e !== p);
-      dismissed(g, [p], 12, { layoff: true });
-      g.log(`${p.name} "resigns to pursue other opportunities." Everyone knows.`, 'bad');
-    },
-  },
-  // ---- class-specific ----
-  {
-    id: 'vision_deck', cls: 'pivot', scene: 'A slide with a sunrise on it and nothing else', name: 'The vision deck (no numbers)',
-    desc: (g) => `Odds scale with Hype (${Math.round(g.s.c.meter)}). Costs 15 Hype either way.`,
-    odds: (g) => clamp(g.s.c.meter / 110, 0.05, 0.9),
-    apply: (g) => g.meter(-15),
-  },
-  {
-    id: 'override_board', cls: 'emperor', scene: 'A single enormous finger pressing a red button', name: 'Founder Override the board',
-    desc: () => 'Guaranteed. Costs hidden Institutional Trust and a new hostile director joins.',
-    cond: (g) => !g.s.c.ousted,
-    odds: () => 1,
-    apply: (g) => { g.s.c.trust -= 1; g.s.c.hostile += 1; g.s.c.overrides += 1; },
-  },
-  {
-    id: 'livestream', cls: 'technoking', scene: 'A boardroom full of directors, and a phone on a tripod', name: 'Livestream the board meeting',
-    desc: () => '50/50. Win: +5 rep. Lose: +15 Heat, −8 rep.',
-    odds: () => 0.5,
-    apply: (g, ok) => { if (ok) g.rep(5); else { g.meter(15); g.rep(-8); } },
-  },
-  {
-    id: 'favor', cls: 'patriarch', scene: 'An envelope sealed with black wax, sliding across a table', name: 'Call in a favor',
-    desc: (g) => `Guaranteed. Costs 60 Influence (you have ${Math.round(g.s.c.meter)}).`,
-    cond: (g) => g.s.c.meter >= 60,
-    odds: () => 1,
-    apply: (g) => g.meter(-60),
-  },
-];
+/** What you can do yourself, once a meeting. `cls`: only that CEO has it. The rest take turns. */
+export const PITCHES = {
+  numbers: { name: 'The Numbers', scene: 'A red line on a chart, with the last part in ink that is still wet', desc: 'If you beat the Target this quarter: −3 for one director. If not: +1.', run: (g, d) => g.sway(d, g.s.report?.hit ? 3 : -1) },
+  charm: { name: 'Charm Offensive', scene: 'A boardroom full of directors with hearts in their eyes', desc: '60%: −3 for one director. 40%: +1.', run: (g, d) => g.sway(d, g.chance(0.6) ? 3 : -1) },
+  scapegoat: { name: 'Blame Someone Who Left', scene: 'A framed portrait of a goat in a suit', desc: '−1 for one director, and −1 more for every 40 people you laid off. At most −4.', run: (g, d) => g.sway(d, clamp(1 + Math.floor(g.s.fired / 40), 1, 4)) },
+  vision_deck: { cls: 'pivot', name: 'The Vision Deck', scene: 'A slide of a sunrise with a mountain and no numbers on it', desc: '−1 for every director. −2 if you have 80 Hype.', all: true, run: (g) => g.s.board.directors.forEach((d) => g.sway(d, g.s.c.meter >= 80 ? 2 : 1)) },
+  override_board: { cls: 'emperor', name: 'Founder Override', scene: 'A large red button being pressed by a finger with a ring', desc: 'One director is convinced. −10 rep.', run: (g, d) => { g.sway(d, 9); g.rep(-10); } },
+  livestream: { cls: 'technoking', name: 'Livestream the Meeting', scene: 'A phone on a tripod pointed at a row of horrified directors', desc: '60%: −3 for every director. 40%: +1 for every director.', all: true, run: (g) => { const n = g.chance(0.6) ? 3 : -1; g.s.board.directors.forEach((d) => g.sway(d, n)); } },
+  favor: { cls: 'patriarch', name: 'Call In a Favor', scene: 'An unmarked envelope sliding across a table', desc: 'Costs 30 Influence. −3 for one director.', can: (g) => g.s.c.meter >= 30 || 'Needs 30 Influence', run: (g, d) => { g.meter(-30); g.sway(d, 3); } },
+};
 
+/** Who will be sitting there. Rolled a few quarters ahead, so you can plan for what they hate. */
+export function rollDirectors(g, quarter) {
+  const last = (g.s.nextBoard?.ids || []);
+  const pool = g.shuffle(Object.keys(DIRECTORS).filter((id) => !last.includes(id)));
+  g.s.nextBoard = { quarter, ids: pool.slice(0, 3) };
+}
+export const patienceOf = (g, id, quarter) => PATIENCE[quarter] + clamp(DIRECTORS[id].count(g), 0, 2) + (g.s.boardBonus || 0) + (g.cls.boardExtra?.(g) || 0);
+
+export function openBoard(g) {
+  const { quarter, ids } = g.s.nextBoard;
+  const generic = g.pick(Object.keys(PITCHES).filter((id) => !PITCHES[id].cls));
+  const mine = Object.keys(PITCHES).find((id) => PITCHES[id].cls === g.s.classId);
+  g.s.board = {
+    quarter, round: 1, spoke: [], pitched: false, result: null,
+    pitches: [mine, generic].filter(Boolean),
+    directors: ids.map((id) => { const n = patienceOf(g, id, quarter); return { id, left: Math.max(1, n), of: Math.max(1, n) }; }),
+  };
+  if (g.s.c.whisper) { g.s.c.whisper = false; g.s.board.directors[0].left = 0; }
+}
+
+/** How far one person gets with one director. Talkers are made for this. The job a director listens to counts double. */
+export function argument(g, e, d) {
+  if (g.isOut(e)) return 0;
+  const talks = e.job === 'talker' || g.can(e, 'showman') || g.can(e, 'elevator');
+  let n = talks ? 1 + Math.ceil(e.level / 2) : e.level >= 4 ? 2 : 1;
+  if (e.job === DIRECTORS[d.id].likes) n *= 2;
+  if (g.can(e, 'room')) n += 2;
+  if (e.mood > 0) n += 1;
+  if (e.mood < 0) n -= 1;
+  return Math.max(0, n);
+}

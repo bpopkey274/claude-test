@@ -1,28 +1,21 @@
-// When things happen while a quarter plays out. It takes s.results and spreads it over 13 weeks; the total always ends
-// on the profit. No DOM in here, so the evals can check that. js/results.js draws it.
-export const WEEKS = 13;
-export const INTRO_MS = 700;
-export const VERDICT_MS = 2300;
-const BILLS_AT = [0.08, 0.38, 0.68]; // payroll and overhead arrive in three envelopes
-const MAX_MOMENTS = 3;
+// When things happen while a stretch of the quarter plays out: from one stop to the next. It takes s.seg (engine.js) and
+// spreads the money over the weeks; the total always ends where the rules say. No DOM in here, so the evals can check
+// that. js/results.js draws it.
+import { WEEKS } from './engine.js';
 
-/** Several people can trigger the same Perk in one department: show it once. */
-export const mergePerks = (parts = []) => Object.values(parts.reduce((a, p) => ({ ...a, [p.id]: { id: p.id, add: (a[p.id]?.add || 0) + p.add } }), {})).filter((p) => p.add > 0);
-const spread = (list, from, to) => list.map((x, i) => ({ ...x, at: from + ((to - from) * (i + 0.5)) / list.length }));
+export { WEEKS };
+export const WEEK_MS = 780;
+export const INTRO_MS = 500;
+export const VERDICT_MS = 2200;
+const BILLS_AT = 0.62; // the bills arrive in one envelope per stretch
+const MAX_MOMENTS = 4;
 
-/** `big`: a quarter that deserves the long version (the first one, a close finish, your job on the line). */
-export function playout(r, { big = false } = {}) {
-  const moments = spread((r.moments || []).slice(0, MAX_MOMENTS), 0.14, 0.92);
-  const billSum = r.steps.filter((x) => x.kind === 'bills').reduce((a, x) => a + x.amount, 0);
-  const bills = BILLS_AT.map((at) => ({ at, amount: billSum / BILLS_AT.length }));
-  const perkMoney = spread(r.steps.filter((x) => x.kind === 'perk'), 0.2, 0.95);
-  const perkScores = spread(r.steps.filter((x) => x.kind === 'dept').flatMap((d) => mergePerks(d.perks).map((p) => ({ ...p, unit: d.id }))), 0.1, 0.9);
-  const jumps = [...moments, ...bills, ...perkMoney].filter((x) => x.amount);
-  const steady = r.profit - jumps.reduce((a, x) => a + x.amount, 0); // everything else comes in day by day
-  const total = (k) => steady * k + jumps.reduce((a, x) => a + (x.at <= k ? x.amount : 0), 0);
-  let min = 0; let max = Math.max(r.target, r.profit);
-  for (let i = 0; i <= 100; i++) { min = Math.min(min, total(i / 100)); max = Math.max(max, total(i / 100)); }
-  return { moments, bills, perkMoney, perkScores, total, min, max, run: 5300 + 800 * moments.length + (big ? 2400 : 0) };
+/** `pay`: what headcount and people cost in this stretch, `seg.moments`: one-offs, which land right at the start. */
+export function playout(seg, pay = 0) {
+  const change = seg.end - seg.start;
+  const moments = seg.moments.slice(0, MAX_MOMENTS).map((m, i) => ({ ...m, at: 0.05 + 0.1 * i }));
+  const extra = moments.reduce((a, m) => a + m.amount, 0);
+  const steady = change - extra + pay; // everything else comes in day by day
+  const total = (k) => seg.start + steady * k + moments.reduce((a, m) => a + (m.at <= k ? m.amount : 0), 0) - (k >= BILLS_AT ? pay : 0);
+  return { moments, bills: pay > 0 ? [{ at: BILLS_AT, amount: -pay }] : [], total, run: Math.max(1200, (seg.to - seg.from) * WEEK_MS) };
 }
-export const playoutMs = (p) => INTRO_MS + p.run + VERDICT_MS;
-export const isBig = (s, r) => s.quarter === 1 || Math.abs(r.profit - r.target) < r.target * 0.12 || s.strikes >= s.maxStrikes - 1;

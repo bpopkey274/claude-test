@@ -1,713 +1,805 @@
-// Core game engine. No DOM access here so it can be run headless (see tests/evals.js).
+// The rules. A run is 8 quarters; a quarter is Plan (place people, take Actions), Run (13 weeks that stop for a Curveball
+// and a Staff Drama) and After (results, good news, a Perk). No DOM. Everything in `g.s` survives JSON, and every bit of
+// luck goes through g.rand(), so the same seed plays the same game.
+//
+// How a product earns (g.earns): its size x its stage x the people on it x headcount x morale x rep x its odd rule x Perks.
+// Profit is what the products earn, minus pay, plus one-offs. Actions are paid for in cash, never out of profit.
 import { CEOS } from './ceos.js';
-import { ACTIONS, EVENTS, SCANDAL_EVENT, PENDING, companyName } from './content.js';
+import { ACTIONS, dealActions } from './actions.js';
+import { EVENTS, SCANDAL_EVENT, companyName } from './content.js';
+import { STAFF_NEWS, pickDrama } from './dramas.js';
 import { PERKS } from './perks.js';
-import { BOARD_APPROACHES } from './board.js';
+import { PRODUCTS, MAX_PRODUCTS, RELAUNCH, def, stageOf, stageMult, productName } from './products.js';
+import {
+  MAX_PEOPLE, TEAM, MAX_LEVEL, JOB_IDS, CHARACTERS, PROMOTIONS, QUIRKS, makeCharacter, makeOwn, stepUp, payOf, power, teamPower, rightJob, feelsAbout, canLeave, levelUp,
+} from './people.js';
+import { BOARD_QUARTERS, ROUNDS, NEEDED, DIRECTORS, PITCHES, rollDirectors, openBoard, argument } from './board.js';
 import { countTaps, tapMoney } from './contribution.js';
-import * as Staff from './staff.js';
+import { r1, r2, clamp, sum, fmt } from './util.js';
 
-export const MAX_QUARTERS = 12;
-/** Bump when old saves can't load into the new rules. */
-export const SAVE_VERSION = 5;
-const BASE_TARGET = 1.5;     // $M profit expected in Q1
-const TARGET_GROWTH = 1.17;  // Wall Street wants 17% more profit every quarter
-const COST_CREEP = 0.02;     // bloat: recurring costs creep up every quarter
-const GROWTH_FLOOR = 0.01;   // growth drifts back toward this every quarter (market saturation)
-const GROWTH_DECAY = 0.2;
-const GROWTH_SOFTCAP = 0.06;  // growth above this only counts at half strength (markets saturate)
-const SAME_STYLE_WEIGHT = 1.8;  // Perks from a playstyle you already have show up this much more often
-const RATCHET = 0.4;         // after a big quarter, Wall Street raises the bar 40% of the way toward what you just made
+export { fmt };
+export const SAVE_VERSION = 6;
+export const MAX_QUARTERS = 8;
+export const WEEKS = 13;
+export const HEADS = 240;       // headcount on day one
+const SCALE = 0.62;             // $M: how big one unit of product size is
+const HEAD_PAY = 0.005;         // $M a quarter for one person of headcount
+const BASE_TARGET = 4.6;        // Q1
+const CLIMB = 1.4;             // each quarter's Target is this much higher
+const RATCHET = 0.45;           // blow past a Target and Wall Street closes this much of the gap
+const PRICE_RISE = 0.38;         // everything costs this much more every quarter
+const PAY_RISE = 0.2;           // and so does everybody
+const KEEP = 0.5;               // how much of a profit you may spend; shareholders get the rest. Losses are all yours.
+const LEARN = 0.4;              // levels a quarter in the right job; half as much in the wrong one
+const STEP_UP = 0.65;           // chance that someone steps out of the headcount after a quarter
 
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-const r2 = (v) => Math.round(v * 100) / 100;
-
-export function randomSeed() {
-  return Math.floor(Math.random() * 1e9).toString(36);
-}
-
+// ---------------------------------------------------------------- seeded randomness (mulberry32)
 function hashSeed(str) {
   let h = 1779033703 ^ str.length;
-  for (let i = 0; i < str.length; i++) {
-    h = Math.imul(h ^ str.charCodeAt(i), 3432918353);
-    h = (h << 13) | (h >>> 19);
-  }
+  for (let i = 0; i < str.length; i++) { h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
   return h >>> 0;
 }
+export const randomSeed = () => Math.random().toString(36).slice(2, 8);
 
 export class Game {
-  constructor(state) {
-    this.s = state;
-    this.src = null; // catalog id of whatever is happening right now, so log entries know their picture
-  }
+  constructor(state) { this.s = state; }
 
-  static newRun(classId, seed = randomSeed()) {
-    const cls = CEOS[classId];
-    const s = {
-      version: SAVE_VERSION,
-      seed,
-      rngState: hashSeed(seed + ':' + classId),
-      classId,
-      company: '',
-      quarter: 1,
-      cash: 20,
-      revenue: 10,
-      growth: 0.01,
-      costs: 4,
-      varCost: 0.35,
-      morale: 60,
-      rep: 50,
-      skeletons: 0,
-      strikes: 0,
-      maxStrikes: cls.maxStrikes || 3,
-      targetMult: 1,
-      apMax: 2,
-      ap: 2,
-      handSize: 5,
-      hand: [],
-      perks: [],
-      perkChoices: null,
-      perkData: {},      // what a Perk remembers for the whole run (scapegoats so far...)
-      perkUsed: {},      // Perk id -> quarter it was last used, for once-a-quarter Perks
-      perkMoney: {},     // Perk id -> profit it made this quarter, for the results screen
-      results: null,     // step-by-step breakdown of the last quarter, for the results screen
-      phase: 'plan',
-      event: null,
-      staff: [],
-      slots: {},
-      unitBonus: {},
-      pending: [],
-      staffNews: [],
-      board: null,
-      targetAdj: 0,
-      nextTargetAdj: 0,
-      handcuffsUntil: 0,
-      bonusScore: 0,
-      candidates: [],
-      forecasts: [],
-      empSeq: 0,
-      legendsSeen: [],
-      recentEvents: [],
-      tempRev: 0,
-      tempCost: 0,
-      breakdown: [],
-      deferredRevHit: 0,
-      announced: false,
-      lockedOut: false,
-      quarterLosses: { morale: 0, rep: 0 },
-      abilityLast: {},
-      history: [],
-      log: [],
-      totalProfit: 0,
-      comp: 2,
-      c: {},
-      over: null,
-    };
-    const g = new Game(s);
+  /** `vps`: people who made Vice President in earlier runs. One of them can turn up. Left out for a shared seed. */
+  static newRun(classId, seed, { vps = [] } = {}) {
+    const g = new Game({
+      v: SAVE_VERSION, seed, rngState: hashSeed(`${seed}|${classId}`), classId, company: '', quarter: 1, phase: 'draft',
+      cash: 9, morale: 60, rep: 50, skeletons: 5, headcount: HEADS, headPay: 1,
+      products: [], graveyard: [], floors: MAX_PRODUCTS, people: [], nextId: 1, vps, vpMade: [],
+      offers: [], launchable: [], ap: 3, apMax: 3, extraOffers: 0,
+      mult: 1, qmult: 1, targetMult: 1, targetOnce: {}, bar: 0, flatPay: 0, moraleDrift: 0, did: {}, fired: 0, handcuffs: 0, pending: [],
+      week: 0, banked: 0, made: {}, extras: [], bills: 0, stops: [], stop: null, seg: null, seenEvents: [], seenDramas: [],
+      perks: [], perkChoices: null, perkUsed: {}, perkData: {}, report: null, queue: [],
+      strikes: 0, maxStrikes: 3, board: null, nextBoard: null, boardBonus: 0, history: [], log: [], totalProfit: 0, comp: 0, c: { meter: 0, cd: {} }, over: null,
+    });
+    const { s, cls } = g;
     s.company = companyName(g);
-    cls.init(g);
-    Staff.startingStaff(g);
-    g.log(`You are now CEO of ${s.company}. Wall Street expects more profit every single quarter. Good luck.`, 'system', g.ceoId);
+    s.maxStrikes = cls.maxStrikes || 3;
+    cls.start.products.forEach(([id, age]) => s.products.push(g.makeProduct(id, age)));
+    if (cls.founder) g.join({ ...makeOwn(g, { quirk: 'founder', job: 'maker', level: 3 }), name: 'You', title: 'The Founder', founder: true, promos: ['headstart'], look: {} });
+    const cast = g.shuffle(CHARACTERS.map((c) => c.key));
+    cls.start.jobs.forEach((job) => {
+      const key = cast.find((k) => CHARACTERS.find((c) => c.key === k).job === job);
+      cast.splice(cast.indexOf(key), 1);
+      g.join(makeCharacter(g, key, job === 'talker' ? 1 : 2));
+    });
+    s.cast = cast; // everyone who could still be hired
+    cls.init?.(g);
+    rollDirectors(g, BOARD_QUARTERS[0]);
     g.startQuarter();
-    s.perkChoices = g.rollDraft();
     s.phase = 'draft';
+    g.rollPerks(true);
     return g;
   }
 
   get cls() { return CEOS[this.s.classId]; }
+  get ceoId() { return `ceo:${this.s.classId}`; }
 
-  // ---------- randomness (seeded, serialisable) ----------
+  // ---------------------------------------------------------------- luck
   rand() {
-    let a = (this.s.rngState + 0x6d2b79f5) | 0;
-    this.s.rngState = a;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    let t = (this.s.rngState = (this.s.rngState + 0x6d2b79f5) | 0);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
   chance(p) { return this.rand() < p; }
-  /** A shuffled copy. Never shuffle with sort(): browsers sort differently, so a seed would stop meaning one game. */
+  /** A gamble you chose to take. The Founder can make it a sure thing. */
+  luck(p) { if (this.s.c.armed) { this.s.c.armed = false; return true; } return this.chance(p); }
+  pick(list) { return list[Math.floor(this.rand() * list.length)]; }
   shuffle(list) {
-    const out = [...list];
-    for (let i = out.length - 1; i > 0; i--) {
-      const j = Math.floor(this.rand() * (i + 1));
-      [out[i], out[j]] = [out[j], out[i]];
+    const a = [...list];
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(this.rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+  weightedPick(list, weight) {
+    let r = this.rand() * sum(list, weight);
+    return list.find((x) => (r -= weight(x)) < 0) ?? list[list.length - 1];
+  }
+
+  // ---------------------------------------------------------------- the feed
+  log(msg, kind = 'info', id = this.source || this.ceoId) { this.s.log.push({ q: this.s.quarter, msg, kind, id }); if (this.s.log.length > 200) this.s.log.shift(); }
+  /** Everything logged or earned inside `fn` is marked as coming from `id`. */
+  from(id, fn) { const before = this.source; this.source = id; try { return fn(); } finally { this.source = before; } }
+  has(perk) { return this.s.perks.includes(perk); }
+  count(what, n = 1) { this.s.did[what] = (this.s.did[what] || 0) + n; }
+
+  // ---------------------------------------------------------------- the things effects can do
+  morale(n) { this.s.morale = clamp(r1(this.s.morale + n), this.has('kombucha') ? 25 : 0, 100); }
+  rep(n) {
+    let v = n;
+    if (n < 0) {
+      if (this.has('prfirm')) v /= 2;
+      if (this.s.people.some((e) => this.can(e, 'shield'))) v /= 2;
+      if (this.cls.shrugOff && this.chance(this.cls.shrugOff)) { this.log('Cult of Personality: nobody minded.', 'class', this.ceoId); return; }
     }
+    this.s.rep = clamp(r1(this.s.rep + v), 0, this.cls.repCap || 100);
+  }
+  skeletons(n) { this.s.skeletons = clamp(r1(this.s.skeletons + (n > 0 && this.has('fixer') ? n / 2 : n)), 0, 100); }
+  meter(n) { this.s.c.meter = clamp(r1(this.s.c.meter + n), 0, 100); }
+  /** Profit, right now, once. Negative is a loss. It goes into the quarter that's running. */
+  earn(amount, label, id = this.source) {
+    const v = r2(amount);
+    if (!v) return;
+    this.s.banked = r2(this.s.banked + v);
+    this.s.extras.push({ label, id, amount: v, week: this.s.week });
+  }
+  cash(n) { this.s.cash = r2(this.s.cash + n); }
+  /** What something costs this quarter. Prices rise, and some CEOs are feared. */
+  cost(base) { return r1(this.worth(base) * (this.cls.spendMult || 1) * (this.has('loyal_cfo') ? 0.9 : 1)); }
+  /** An amount that keeps up with prices. */
+  worth(base) { return r1(base * (1 + PRICE_RISE) ** (this.s.quarter - 1)); }
+  canPay(base) { return this.s.cash >= this.cost(base); }
+  pay(base) { this.cash(-this.cost(base)); }
+  /** Every product, for the rest of the run or only this quarter. */
+  all(by, { quarter = false } = {}) { if (quarter) this.s.qmult = r2(this.s.qmult + by); else this.s.mult = r2(this.s.mult + by); }
+  /** One product, for the rest of the run or only this quarter. */
+  boost(p, by, { quarter = false } = {}) { if (quarter) p.q = r2(p.q + by); else p.mult = r2(p.mult + by); }
+  bigger(p, by) { p.big = r2(p.big + by); }
+  /** A share of what the products earn in a full quarter: how one-offs keep up with the company. */
+  slice(share) { return Math.max(0.3, r1(sum(this.s.products, (p) => this.earns(p)) * share)); }
+  heads(n) { this.s.headcount = Math.max(20, this.s.headcount + Math.round(n)); }
+  /** Lay off headcount. The Axe has opinions about this. */
+  layoff(n, { morale = 10 } = {}) {
+    const { s } = this;
+    const gone = Math.min(Math.round(n), s.headcount - 20);
+    if (gone <= 0) return 0;
+    s.headcount -= gone;
+    s.fired += gone;
+    this.count('layoffs');
+    if (!this.has('openfloor')) this.morale(-morale * (s.people.some((e) => this.can(e, 'liaison')) ? 0.5 : 1));
+    if (this.has('severance')) {
+      const room = 0.3 - (s.perkData.shippedQ === s.quarter ? s.perkData.shipped : 0);
+      const share = Math.min(room, (gone / 20) * 0.1);
+      if (share > 0) { this.from('perk:severance', () => this.earn(this.slice(share), 'Severance Package')); s.perkData = { ...s.perkData, shippedQ: s.quarter, shipped: 0.3 - room + share }; }
+    }
+    this.cls.onLayoff?.(this, gone);
+    return gone;
+  }
+  /** What The Axe is worth so far: every 20 people laid off are 2%, up to 30%. */
+  get goats() { return Math.min(0.3, Math.floor(this.s.fired / 20) * 0.02); }
+
+  // ---------------------------------------------------------------- people
+  team(p) { return this.s.people.filter((e) => e.on === p.uid); }
+  person(id) { return this.s.people.find((e) => e.id === id); }
+  can(e, what) { return e.quirk === what || e.promos.includes(what); }
+  isOut(e) { return e.out === this.s.quarter; }
+  isStar(e) { return this.has('tenx') && this.star?.id === e.id; }
+  get star() { return [...this.s.people].filter((e) => !e.founder).sort((a, b) => b.level - a.level || (a.id < b.id ? -1 : 1))[0]; }
+  bestOther(e) { const o = this.s.products.filter((p) => p.uid !== e.on); return o.sort((a, b) => this.sizeOf(b) - this.sizeOf(a))[0]?.uid; }
+  /** Somebody joins and sits down where they help most. */
+  join(e) {
+    if (this.s.people.length >= MAX_PEOPLE) return false;
+    this.s.people.push(e);
+    this.seat(e);
+    return true;
+  }
+  seat(e) {
+    const spots = this.s.products.filter((p) => p.uid !== e.on && this.team(p).length < TEAM);
+    if (!spots.length) return;
+    const total = () => sum(this.s.products, (x) => this.earns(x));
+    const was = e.on;
+    const best = spots.map((p) => { e.on = p.uid; const v = total(); e.on = was; return [p, v]; }).sort((a, b) => b[1] - a[1])[0][0];
+    e.on = best.uid;
+  }
+  move(id, uid) {
+    const e = this.person(id);
+    if (!e || !['plan', 'draft'].includes(this.s.phase)) return false;
+    const p = this.product(uid);
+    if (uid && (!p || (e.on !== uid && this.team(p).length >= TEAM))) return false;
+    e.on = uid || null;
+    return true;
+  }
+  /** You let somebody go. No Action, but everyone hears about it. */
+  letGo(id) {
+    const e = this.person(id);
+    if (!e || e.founder || this.s.phase !== 'plan' || this.s.people.length <= 1) return false;
+    this.leave(e, `${e.name} has been let go. Their mug has not.`, { force: true });
+    this.morale(-4);
+    return true;
+  }
+  canLeave(e) { return canLeave(this, e); }
+  /** Gone for the run. Returns false for the ones who can't. */
+  leave(e, msg, { force = false } = {}) {
+    if (!force && !this.canLeave(e)) { this.log(`${e.name} is staying. It was never a question.`, 'good', `quirk:${e.quirk}`); return false; }
+    this.s.people = this.s.people.filter((x) => x.id !== e.id);
+    if (msg) this.log(msg, 'bad', 'ui:quit');
+    return true;
+  }
+  /** One step up or down: Unhappy, fine, Happy. Beyond Happy they learn a bit; beyond Unhappy is the door. */
+  feel(e, by) {
+    if (by > 0) {
+      if (e.mood > 0) { this.learn(e, 0.25); e.happyUntil = this.s.quarter + 1; return 'learn'; }
+      e.mood += 1; e.happyUntil = this.s.quarter + 1;
+      return e.mood > 0 ? 'happy' : 'fine';
+    }
+    if (['fan', 'founder'].includes(e.quirk)) return 'fine';
+    if (e.mood < 0) return this.leave(e, `${e.name} has left. The exit interview was one word.`) ? 'left' : 'unhappy';
+    e.mood -= 1;
+    if (e.mood === 0) return 'fine';
+    return 'unhappy';
+  }
+  /** `n` is in levels: 0.5 is halfway to the next one. */
+  learn(e, n) {
+    if (e.level >= MAX_LEVEL) return;
+    e.xp = r2(e.xp + n);
+    while (e.xp >= 1 && e.level < MAX_LEVEL) { const over = r2(e.xp - 1); this.levelUp(e); e.xp = e.level < MAX_LEVEL ? over : 0; }
+  }
+  levelUp(e, n = 1) { if (e.level >= MAX_LEVEL) return; levelUp(e, n); if (e.level === MAX_LEVEL && !e.vp && !e.founder) { e.vp = true; this.s.vpMade.push({ name: e.name, title: e.title, job: e.job, quirk: e.quirk, look: e.look, face: e.face, key: e.key, loves: e.loves, hates: e.hates, joke: e.joke }); this.log(`${e.name} is a Vice President now. They can turn up in your next runs.`, 'good', 'ui:growth'); } }
+  /** Out for the whole of next quarter. */
+  burn(e, msg = `${e.name} is burned out. They miss next quarter.`) {
+    if (!e || e.quirk === 'loyal' || e.founder || e.out > this.s.quarter) return false;
+    if (e.on && this.product(e.on)?.id === 'hammock') return false;
+    e.out = this.s.quarter + 1;
+    this.count('burnouts');
+    this.log(msg, 'bad', 'drama:burnout');
+    return true;
+  }
+  /** Somebody at random, for bad luck. */
+  anyone(ok = () => true) { const list = this.s.people.filter((e) => !e.founder && !this.isOut(e) && ok(e)); return list.length ? this.pick(list) : null; }
+
+  // ---------------------------------------------------------------- products
+  product(uid) { return this.s.products.find((p) => p.uid === uid); }
+  makeProduct(id, age = 0) { return { uid: `f${this.s.nextId++}`, id, version: 1, age, big: 0, mult: 1, q: 1, slow: 1, born: this.s.quarter }; }
+  get freeFloors() { return this.s.floors - this.s.products.length; }
+  /** What launching this product costs, before the price rise. */
+  launchCost(id) { return PRODUCTS[id].cost; }
+  addProduct(id, { age = 0, big = 0 } = {}) {
+    if (this.freeFloors <= 0) return null;
+    const p = this.makeProduct(id, age);
+    this.bigger(p, big + (this.has('compost') && this.s.graveyard.length ? 0.4 : 0));
+    def(p).start?.(this, p);
+    this.s.products.push(p);
+    this.s.launchable = this.s.launchable.filter((x) => x !== id);
+    this.count('launches');
+    this.cls.onLaunch?.(this, p);
+    this.s.people.filter((e) => !e.on).forEach((e) => this.seat(e));
+    return p;
+  }
+  relaunchCost(p) {
+    if (def(p).freeRelaunch || this.team(p).some((e) => this.can(e, 'warranty') || this.can(e, 'boxes'))) return 0;
+    return 2 * (this.cls.relaunchMult || 1);
+  }
+  relaunch(p) {
+    p.version += 1;
+    p.age = 0;
+    p.squeezed = false;
+    this.bigger(p, def(p).relaunch || RELAUNCH);
+    this.count('relaunches');
+    if (this.has('sequel')) this.all(0.06);
+    this.cls.onRelaunch?.(this, p);
+  }
+  /** To the graveyard. Its people wait for a new floor, or take the best free seat. */
+  kill(p, msg = `${productName(p)} is gone. There was a cake.`) {
+    const { s } = this;
+    const team = this.team(p);
+    const worth = this.slice(0.25);
+    const made = this.earns(p);
+    s.products = s.products.filter((x) => x.uid !== p.uid);
+    s.graveyard.push({ id: p.id, version: p.version, q: s.quarter });
+    this.count('kills');
+    if (this.has('wake')) this.from('perk:wake', () => this.earn(worth, 'Estate Sale'));
+    const seller = team.find((e) => this.can(e, 'auctioneer'));
+    if (seller) this.from('quirk:auctioneer', () => this.earn(made, `${seller.name}, Auctioneer`));
+    this.cls.onKill?.(this, p);
+    team.forEach((e) => { e.on = null; this.seat(e); });
+    if (msg) this.log(msg, 'info', `product:${p.id}`);
+  }
+
+  sizeOf(p) { return r2(def(p).size * (1 + p.big)); }
+  /** What one product earns in a full quarter, before pay. `why` collects the reasons, for the product's sheet. */
+  earns(p, why = null) {
+    const { s } = this;
+    const d = def(p);
+    const st = stageOf(this, p);
+    const team = this.team(p).filter((e) => !this.isOut(e) || this.has('burning'));
+    const any = (what) => team.some((e) => this.can(e, what));
+    const parts = [
+      ['stage', stageMult(this, p)],
+      ['people', teamPower(this, p)],
+      ['crew', 0.5 + 0.5 * Math.sqrt(s.headcount / HEADS)],
+      ['mood', (1 + (s.morale - 50) / 220) * (1 + (s.rep - 50) / 280)],
+      ['rule', (d.mult?.(this, p) ?? 1) * (d.alone && !this.team(p).length ? d.alone : 1)],
+      ['ceo', this.cls.earnMult?.(this, p, st) ?? 1],
+      ['bonus', Math.max(0.1, 1 + sum(this.bonuses(p, st), (x) => x.by))],
+      ['quarter', Math.max(0.1, s.qmult + p.q - 1)],
+    ];
+    if (why) parts.forEach(([k, v]) => { why[k] = v; });
+    return Math.max(0, r2(this.sizeOf(p) * SCALE * parts.reduce((a, [, v]) => a * v, 1) + (d.flat?.(this, p) || 0)));
+  }
+  /** Every bonus on this product: Perks, people, and what Actions did for good. They add up; they don't multiply. */
+  bonuses(p, st = stageOf(this, p)) {
+    const { s } = this;
+    const out = [];
+    const add = (id, by) => { if (by) out.push({ id, by: r2(by) }); };
+    const any = (what) => this.team(p).find((e) => this.can(e, what) && (!this.isOut(e) || this.has('burning')));
+    const all = (what) => s.people.some((e) => this.can(e, what) && !this.isOut(e));
+    add('run:all', s.mult - 1);
+    add('run:product', p.mult - 1);
+    if (this.has('scapegoat')) add('perk:scapegoat', this.goats);
+    if (this.has('skeletoncrew')) add('perk:skeletoncrew', s.skeletons / 200);
+    if (this.has('hats')) add('perk:hats', 0.06 * Math.max(0, MAX_PEOPLE - s.people.length));
+    if (this.has('hamster')) add('perk:hamster', 0.2);
+    if (this.has('ribbon') && st === 'launch') add('perk:ribbon', 0.75);
+    if (this.has('uncancelled')) add('perk:uncancelled', 0.08 * s.graveyard.length);
+    if (st === 'boom' && any('closer')) add('quirk:closer', 0.25);
+    if (st === 'boom' && any('upsell')) add('quirk:upsell', 0.3);
+    if (st === 'launch' && any('prototype')) add('quirk:prototype', 0.5);
+    if (st === 'launch' && any('headstart')) add('quirk:headstart', 0.6);
+    if (st === 'fading' && any('curator')) add('quirk:curator', 0.6);
+    if (all('receipts')) add('quirk:receipts', 0.02 * Math.floor(s.skeletons / 10));
+    if (all('mourner')) add('quirk:mourner', 0.03 * s.graveyard.length);
+    if (all('bodies')) add('quirk:bodies', 0.05 * s.graveyard.length);
+    if (all('patent')) add('quirk:patent', 0.08);
+    if (all('whales')) add('quirk:whales', 0.05 * s.products.filter((x) => stageOf(this, x) === 'boom').length);
     return out;
   }
-  between(a, b) { return a + (b - a) * this.rand(); }
-  pick(arr) { return arr[Math.floor(this.rand() * arr.length)]; }
-  weightedPick(items, weight) {
-    const ws = items.map(weight);
-    const total = ws.reduce((a, b) => a + b, 0);
-    let roll = this.rand() * total;
-    for (let i = 0; i < items.length; i++) {
-      roll -= ws[i];
-      if (roll <= 0) return items[i];
-    }
-    return items[items.length - 1];
+  /** Bills and income that aren't a product: lawyers, ping-pong tables. */
+  flats() {
+    const out = [];
+    const ceo = this.cls.flat?.(this);
+    if (ceo) out.push({ id: this.ceoId, label: this.cls.flatLabel, amount: r2(ceo) });
+    if (this.s.flatPay) out.push({ id: 'action:pingpong', label: 'Culture Initiative', amount: -r2(this.s.flatPay) });
+    return out;
   }
+  headPayroll() { return r2(this.s.headcount * HEAD_PAY * this.s.headPay * (1 + PAY_RISE) ** (this.s.quarter - 1) * (this.s.people.some((e) => this.can(e, 'bargain')) ? 0.8 : 1)); }
+  payOf(e) { return r2(payOf(this, e) * (1 + PAY_RISE) ** (this.s.quarter - 1)); }
+  peoplePay() { return r2(sum(this.s.people, (e) => this.payOf(e))); }
+  payroll() { return r2(this.headPayroll() + this.peoplePay()); }
+  /** What a full quarter looks like right now. Always adds up: products + flats - pay = total. */
+  rate() {
+    const products = this.s.products.map((p) => ({ uid: p.uid, amount: this.earns(p) }));
+    const flats = this.flats();
+    const pay = this.payroll();
+    return { products, flats, pay, total: r2(sum(products, (x) => x.amount) + sum(flats, (x) => x.amount) - pay) };
+  }
+  /** The profit this quarter ends on if nothing else happens. */
+  forecast() { return r2(this.s.banked + (this.rate().total * (WEEKS - this.s.week)) / WEEKS); }
+  /** The forecast after `fn`, on a copy. The run doesn't notice. */
+  whatIf(fn) { const copy = new Game(JSON.parse(JSON.stringify(this.s))); fn(copy); return copy.forecast(); }
 
-  // ---------- helpers used by content ----------
-  /** `id` is the catalog id of what caused this (e.g. 'move:launch'); by default, whatever is running right now. */
-  log(msg, kind = 'info', id = this.src) { this.s.log.push({ q: this.s.quarter, msg, kind, id }); }
-  /** Runs `fn` with log entries attributed to a catalog id. */
-  from(id, fn) {
-    const prev = this.src;
-    this.src = id;
-    try { return fn(); } finally { this.src = prev; }
-  }
-  get ceoId() { return `ceo:${this.s.classId}`; }
-  has(perkId) { return this.s.perks.includes(perkId); }
-  /** Profit target: the base curve, raised part of the way toward last quarter's profit if you blew past it. */
+  // ---------------------------------------------------------------- Target
   target(q = this.s.quarter) {
-    const curve = BASE_TARGET * Math.pow(TARGET_GROWTH, q - 1) * this.s.targetMult * (1 + (this.cls.targetClimb || 0) * (q - 1));
-    const last = this.s.lastProfit || 0;
-    const t = last > curve ? curve + (last - curve) * RATCHET : curve;
-    return r2(t * (q === this.s.quarter ? 1 + (this.s.targetAdj || 0) : 1));
+    const { s } = this;
+    const climb = BASE_TARGET * CLIMB ** (q - 1) * (1 + (this.cls.targetClimb || 0) * (q - 1));
+    return r1((climb + s.bar) * s.targetMult * (this.cls.targetMult || 1) * (s.targetOnce[q] || 1));
   }
 
-  costOf(x) { return r2(x * (this.cls.spendMult || 1)); }
-  canAfford(x) { return this.s.cash >= this.costOf(x); }
-  /** One-off expense: hits cash now and this quarter's profit. */
-  spend(x, label) {
-    const v = this.costOf(x);
-    this.s.tempCost += v;
-    this.s.cash -= v;
-    if (label) this.s.breakdown.push({ label, amount: -v });
-    return v;
-  }
-  /** Mandatory overhead (not discounted by Fear Premium). Negative = savings. */
-  overhead(x, label) {
-    this.s.tempCost += x;
-    this.s.cash -= x;
-    if (label) this.s.breakdown.push({ label, amount: -x });
-  }
-  /** Capital: cash only, doesn't touch profit (acquisitions, fundraising). */
-  cash(x) { this.s.cash += x; }
-  tempRev(x, label) {
-    this.s.tempRev += x;
-    if (label) this.s.breakdown.push({ label, amount: x });
-  }
-  tempRevPct(p, label) { this.tempRev(this.s.revenue * p, label); }
-  revPct(p) { this.s.revenue = Math.max(1, this.s.revenue * (1 + p)); }
-  growth(d) { this.s.growth = clamp(this.s.growth + d, -0.15, 0.4); }
-  costsPct(p) { this.s.costs = Math.max(1, this.s.costs * (1 + p)); }
-  costs(d) { this.s.costs = Math.max(1, this.s.costs + d); }
-
-  morale(d) {
-    const floor = this.has('kombucha') ? 20 : 0;
-    const before = this.s.morale;
-    this.s.morale = clamp(before + d, floor, 100);
-    const delta = this.s.morale - before;
-    if (delta < 0) this.s.quarterLosses.morale -= delta;
-    return delta;
-  }
-  rep(d) {
-    if (d < 0 && this.has('prfirm')) d *= 0.7;
-    if (d < 0 && this.cls.shrugOffChance && this.chance(this.cls.shrugOffChance)) {
-      this.log('Cult of Personality: your followers dismiss it as "mainstream media cope." No reputation damage.', 'good', this.ceoId);
-      return 0;
-    }
-    const cap = this.cls.repCap || 100;
-    const before = this.s.rep;
-    let next = before + d;
-    if (d > 0 && next > cap) {
-      next = Math.max(before, cap);
-      this.log(`The Weirdo Ceiling: the public will never like you more than ${cap}. No consultant can fix it.`, 'bad', this.ceoId);
-    }
-    this.s.rep = clamp(next, 0, 100);
-    const delta = this.s.rep - before;
-    if (delta < 0) this.s.quarterLosses.rep -= delta;
-    return delta;
-  }
-  skeletons(d) {
-    if (d > 0 && this.has('fixer')) d *= 0.5;
-    this.s.skeletons = clamp(this.s.skeletons + d, 0, 60);
-  }
-  meter(d) {
-    this.s.c.meter = clamp((this.s.c.meter ?? 0) + d, 0, 100);
-  }
-
-  /** Emperor's Founder Override can be "armed" to force the next risky roll to succeed. */
-  consumeOverride() {
-    if (this.s.c.overrideArmed) {
-      this.s.c.overrideArmed = false;
-      this.log('Founder Override: you personally overrule reality. It works.', 'class', 'power:override');
-      return true;
-    }
-    return false;
-  }
-
-  // ---------- quarter flow ----------
+  // ---------------------------------------------------------------- Plan
   startQuarter() {
-    const s = this.s;
-    s.tempRev = 0;
-    s.tempCost = 0;
-    s.breakdown = [];
-    s.announced = false;
-    s.quarterLosses = { morale: 0, rep: 0 };
-    s.perkMoney = {};
-    s.lockedOut = false;
-    s.ap = s.apMax;
-    s.unitBonus = {};
-    s.staffNews = [];
-    s.board = null;
-    s.targetAdj = s.nextTargetAdj || 0;
-    s.nextTargetAdj = 0;
-
-    if (s.deferredRevHit) {
-      this.tempRev(-s.deferredRevHit, 'Accounting Magic reversal');
-      this.log('Last quarter\'s "Accounting Magic" comes due.', 'bad', 'move:accounting');
-      s.deferredRevHit = 0;
-    }
-
-    Staff.recoveries(this);
-
-    // delayed effects from earlier Moves (moonshots, partnerships...)
-    const due = (s.pending || []).filter((p) => p.q === s.quarter);
-    s.pending = (s.pending || []).filter((p) => p.q !== s.quarter);
-    due.forEach((p) => PENDING[p.id] && this.from(`move:${p.id}`, () => PENDING[p.id](this, p)));
-
-    this.from(this.ceoId, () => this.cls.onQuarterStart?.(this));
-    if (s.over) return;
-    if (s.lockedOut) s.ap = 0;
-
-    this.drawHand();
-    Staff.rollIntel(this);
-    Staff.rollCandidates(this);
-    if (!s.lockedOut) Staff.rollStaffNews(this);
-    s.phase = 'plan';
-    if (s.lockedOut) {
-      this.pickEvent();
-      s.phase = 'event';
-      // Nobody is in charge: the interim committee picks something at random.
-      const ev = this.currentEvent();
-      const choices = ev.choices.filter((c) => !c.cond || c.cond(this));
-      const idx = Math.floor(this.rand() * choices.length);
-      this.log(`With no CEO, an interim committee handles "${ev.title}" and picks: ${choices[idx].label}.`, 'bad', this.ceoId);
-      this.applyChoice(choices[idx]);
-    }
+    const { s } = this;
+    Object.assign(s, { phase: 'plan', ap: s.apMax, week: 0, banked: 0, made: {}, extras: [], bills: 0, stops: [], stop: null, seg: null, qmult: 1, report: null, board: null });
+    s.products.forEach((p) => { p.q = 1; def(p).start?.(this, p); });
+    s.people.forEach((e) => { if (e.mood > 0 && e.happyUntil < s.quarter) e.mood = 0; });
+    s.launchable = this.shuffle(Object.keys(PRODUCTS).filter((id) => !s.products.some((p) => p.id === id) && !s.graveyard.some((x) => x.id === id))).slice(0, 3);
+    s.pending.filter((x) => x.q === s.quarter).forEach((x) => this.from(x.id, () => ACTIONS[x.id.split(':')[1]].later(this, x)));
+    s.pending = s.pending.filter((x) => x.q > s.quarter);
+    this.from(this.ceoId, () => this.cls.onStart?.(this));
+    dealActions(this);
   }
+  later(id, quarters, data = {}) { if (this.s.quarter + quarters <= MAX_QUARTERS) this.s.pending.push({ id, q: this.s.quarter + quarters, ...data }); }
 
-  // ---------- Perks ----------
-  /** Money a Perk makes (or saves) this quarter. Goes straight to profit and is credited to the Perk on the results screen. */
-  perkProfit(id, x) {
-    this.overhead(-x, PERKS[id].name);
-    this.credit(id, x);
+  /** Why an Action can't be taken now, or null. `target`: the product or person it's for. */
+  whyNot(a, target = null) {
+    const { s } = this;
+    if (s.phase !== 'plan') return 'Not now';
+    if (!a.free && s.ap <= 0) return 'No Actions left';
+    const base = typeof a.cost === 'function' ? a.cost(this, target) : a.cost || 0;
+    if (base && !this.canPay(base)) return `Needs ${fmt(this.cost(base))}`;
+    if (a.target && !this.targetsOf(a).length) return a.target === 'product' ? 'No product for this' : 'Nobody for this';
+    const ok = a.can?.(this, target) ?? true;
+    return ok === true ? null : ok;
   }
-  credit(id, x) { this.s.perkMoney[id] = (this.s.perkMoney[id] || 0) + x; }
-  /** Perks with a once-a-quarter button. Returns { ok, why }. */
-  perkState(id) {
-    const u = PERKS[id]?.use;
-    if (!u || !this.has(id) || this.s.over) return { ok: false, why: '' };
-    if (this.s.perkUsed[id] === this.s.quarter) return { ok: false, why: 'Used this quarter' };
-    if (!u.phases.includes(this.s.phase)) return { ok: false, why: u.when };
-    const r = u.can ? u.can(this) : true;
-    return r === true ? { ok: true, why: '' } : { ok: false, why: r };
+  targetsOf(a) {
+    if (a.target === 'product') return this.s.products.filter((p) => a.ok?.(this, p) ?? true);
+    if (a.target === 'person') return this.s.people.filter((e) => a.ok?.(this, e) ?? true);
+    return [];
   }
-  usePerk(id) {
-    if (!this.perkState(id).ok) return false;
-    this.s.perkUsed[id] = this.s.quarter;
-    this.from(`perk:${id}`, () => PERKS[id].use.run(this));
+  targetFor(a, id) { return a.target === 'product' ? this.product(id) : a.target === 'person' ? this.person(id) : null; }
+  /** Takes an Action: pays, does it, and lets everybody have feelings. */
+  act(a, id, targetId = null) {
+    const target = this.targetFor(a, targetId);
+    if (a.target && (!target || !this.targetsOf(a).includes(target))) return false;
+    if (this.whyNot(a, target)) return false;
+    const base = typeof a.cost === 'function' ? a.cost(this, target) : a.cost || 0;
+    if (!a.free) this.s.ap -= 1;
+    if (base) this.pay(base);
+    this.from(id, () => {
+      a.run(this, target);
+      if ((a.tags || []).includes('stunts')) this.count('stunts');
+      this.feelings(a.tags, target).forEach(({ e, by }) => this.feel(this.person(e), by));
+      if (!a.free && this.has('synergy')) this.from('perk:synergy', () => this.earn(this.slice(0.05), 'Synergy'));
+      this.cls.onAction?.(this, id, a);
+    });
+    this.cls.check?.(this);
+    return true;
+  }
+  /** Who loves it and who hates it, and what that does to them. */
+  feelings(tags = []) {
+    return this.s.people.map((e) => ({ e: e.id, by: feelsAbout(this, e, tags) })).filter((x) => x.by)
+      .map((x) => { const e = this.person(x.e); return { ...x, then: x.by > 0 ? (e.mood > 0 ? (e.level < MAX_LEVEL ? 'learn' : 'happy') : e.mood < 0 ? 'fine' : 'happy') : e.mood < 0 ? (this.canLeave(e) ? 'left' : 'unhappy') : e.mood > 0 ? 'fine' : 'unhappy' }; });
+  }
+  /** One of this quarter's offers. */
+  take(i, targetId = null) {
+    const offer = this.s.offers[i];
+    if (!offer || offer.done) return false;
+    const a = ACTIONS[offer.id];
+    this.offer = offer;
+    const ok = this.act(a, `action:${offer.id}`, targetId);
+    this.offer = null;
+    if (!ok) return false;
+    offer.done = true;
+    this.log(offer.who ? `${offer.who.name} has joined.` : `${a.name}: done.`, 'event', `action:${offer.id}`);
+    return true;
+  }
+  whyNotOffer(i) { const o = this.s.offers[i]; if (o.done) return 'Done'; this.offer = o; const why = this.whyNot(ACTIONS[o.id]); this.offer = null; return why; }
+
+  // The four things you can always do with a product
+  launch(id) {
+    if (!this.s.launchable.includes(id) || this.whyNot(LAUNCH(this, id))) return false;
+    return this.act(LAUNCH(this, id), `product:${id}`) && (this.log(`${PRODUCTS[id].name} is out. It is on a table with a cloth over it.`, 'event', `product:${id}`), true);
+  }
+  whyNotLaunch(id) { return this.whyNot(LAUNCH(this, id)); }
+  whyNotRelaunch(p) { return this.whyNot(RELAUNCH_ACTION(this, p)); }
+  doRelaunch(uid) { const p = this.product(uid); if (!p) return false; const ok = this.act(RELAUNCH_ACTION(this, p), `product:${p.id}`); if (ok) this.log(`Say hello to ${productName(p)}. You have met.`, 'event', `product:${p.id}`); return ok; }
+  whyNotSqueeze(p) { return this.whyNot(SQUEEZE(this, p)); }
+  squeeze(uid) { const p = this.product(uid); if (!p) return false; const ok = this.act(SQUEEZE(this, p), `product:${p.id}`); if (ok) this.log(`${productName(p)} has a monthly fee now. So does cancelling.`, 'event', `product:${p.id}`); return ok; }
+  bury(uid) { const p = this.product(uid); if (!p || this.s.phase !== 'plan' || this.s.products.length <= 1) return false; this.kill(p); return true; }
+
+  // ---------------------------------------------------------------- CEO Powers
+  powers(when) { return this.cls.abilities.filter((a) => a.when.includes(when)); }
+  whyNotPower(a) {
+    const { s } = this;
+    if (s.c.cd[a.id] > s.quarter) return `Ready in Q${s.c.cd[a.id]}`;
+    if (!a.when.includes(s.stop ? 'stop' : s.phase)) return a.when.includes('stop') && !a.when.includes('plan') ? 'For a Curveball' : 'For the Plan';
+    const base = a.cost || 0;
+    if (base && !this.canPay(base)) return `Needs ${fmt(this.cost(base))}`;
+    if (a.target && !this.targetsOf(a).length) return 'No product for this';
+    const ok = a.can?.(this) ?? true;
+    return ok === true ? null : ok;
+  }
+  usePower(id, targetId = null) {
+    const a = this.cls.abilities.find((x) => x.id === id);
+    if (!a || this.whyNotPower(a)) return false;
+    const target = this.targetFor(a, targetId);
+    if (a.target && !target) return false;
+    this.s.c.cd[id] = this.s.quarter + (a.cooldown || 1);
+    if (a.cost) this.pay(a.cost);
+    const atStop = !!this.s.stop;
+    this.from(`power:${id}`, () => a.run(this, target));
+    this.cls.check?.(this);
+    if (atStop) this.goOn();
     return true;
   }
 
-  // ---------- planning (staffing) ----------
-  confirmPlan() {
-    if (this.s.phase !== 'plan' || this.unresolvedNews()) return false;
-    this.pickEvent();
-    this.s.phase = 'event';
+  // ---------------------------------------------------------------- Run
+  /** Starts the quarter and plays it to the first stop. */
+  run() {
+    const { s } = this;
+    if (s.phase !== 'plan') return false;
+    s.phase = 'run';
+    s.stops = [{ week: 4 + Math.floor(this.rand() * 3), kind: 'curveball' }];
+    if (s.people.length && this.chance(0.85)) s.stops.push({ week: 8 + Math.floor(this.rand() * 4), kind: 'drama' });
+    if (this.has('hamster')) { const e = this.anyone(); if (e) this.from('perk:hamster', () => this.burn(e, `${e.name} has come off the wheel. They miss next quarter.`)); }
+    s.people.filter((e) => this.can(e, 'lucky') && !this.isOut(e)).forEach((e) => { if (this.chance(0.25)) { this.from('quirk:lucky', () => this.earn(this.slice(0.15), `${e.name}, Lucky`)); this.log(`${e.name} closed a deal while looking for the bathroom.`, 'good', 'quirk:lucky'); } });
+    this.from(this.ceoId, () => this.cls.onRun?.(this));
+    this.goOn();
     return true;
   }
-  unresolvedNews() {
-    return (this.s.staffNews || []).filter((n) => n.done === undefined).length;
+  /** Plays on to the next stop, or to the end of week 13. s.seg says what that stretch looked like. */
+  goOn() {
+    const { s } = this;
+    s.stop = null;
+    const next = s.stops[0];
+    const to = next ? next.week : WEEKS;
+    const share = (to - s.week) / WEEKS;
+    const rate = this.rate();
+    const already = s.seg ? s.seg.extras : 0;
+    const start = s.seg ? s.seg.end : 0;
+    const before = { ...s.made };
+    rate.products.forEach((x) => { s.made[x.uid] = r2((s.made[x.uid] || 0) + x.amount * share); });
+    rate.flats.forEach((x) => { const k = `${x.id}|${x.label}`; s.made[k] = r2((s.made[k] || 0) + x.amount * share); });
+    s.bills = r2(s.bills + rate.pay * share);
+    s.banked = r2(s.banked + rate.total * share);
+    s.seg = { from: s.week, to, start, end: s.banked, pay: r2(rate.pay * share), moments: s.extras.slice(already), extras: s.extras.length, products: Object.fromEntries(rate.products.map((x) => [x.uid, [before[x.uid] || 0, s.made[x.uid]]])) };
+    s.week = to;
+    if (!next) return;
+    s.stops.shift();
+    s.stop = next.kind === 'curveball' ? this.pickCurveball() : pickDrama(this);
+    if (!s.stop) this.goOn(); // nobody had a story
   }
-  resolveNews(idx, choice) {
-    if (this.s.phase !== 'plan') return false;
-    return Staff.resolveStaffNews(this, idx, choice);
-  }
-  buySlot(unitId) {
-    if (this.s.phase !== 'plan') return false;
-    return Staff.buySlot(this, unitId);
-  }
-  fillEmpty() {
-    if (this.s.phase === 'plan') Staff.fillEmpty(this);
-  }
-  /** Schedule a delayed effect `quarters` from now (handled by PENDING in content.js). */
-  schedule(id, quarters, data = {}) {
-    this.s.pending.push({ id, q: this.s.quarter + quarters, ...data });
-  }
-  assignStaff(empId, unitId) {
-    if (this.s.phase !== 'plan') return false;
-    return Staff.assign(this, empId, unitId);
-  }
-  autoStaff() {
-    if (this.s.phase === 'plan') Staff.autoAssign(this);
-  }
-  hireCandidate(idx) {
-    if (this.s.phase !== 'plan') return false;
-    return Staff.hire(this, idx);
-  }
-  fireStaff(empId) {
-    if (this.s.phase !== 'plan') return;
-    Staff.fire(this, empId);
-  }
-
-  /**
-   * What this quarter looks like if you ended it now: money in, money out, profit and what each department adds.
-   * The middle of five simulated endings. Curveballs and unplayed Moves aren't in it. Null outside plan, event and actions.
-   */
-  forecast() {
-    const s = this.s;
-    if (!['plan', 'event', 'actions'].includes(s.phase)) return null;
-    const runs = [];
-    const base = JSON.stringify({ ...s, log: [], history: [] });
-    for (let k = 0; k < 5; k++) {
-      const h = new Game(JSON.parse(base));
-      h.s.rngState = (h.s.rngState + (k + 1) * 104729) | 0;
-      h.s.event = null;
-      h.s.phase = 'actions';
-      h.endQuarter();
-      if (h.s.history.length) runs.push({ last: h.s.history[h.s.history.length - 1], steps: h.s.results.steps });
+  pickCurveball() {
+    const { s } = this;
+    if (s.quarter > 1 && this.chance(s.skeletons / 100)) {
+      s.skeletons = r1(s.skeletons / 2);
+      if (this.has('badpress')) this.from('perk:badpress', () => this.earn(this.slice(0.45), 'No Such Thing as Bad Press'));
+      return { kind: 'curveball', id: 'scandal', on: null };
     }
-    runs.sort((a, b) => a.last.profit - b.last.profit);
-    const { last, steps } = runs[Math.floor(runs.length / 2)];
-    return {
-      in: last.revenue,
-      out: r2(last.revenue - last.profit),
-      profit: last.profit,
-      depts: Object.fromEntries(steps.filter((x) => x.kind === 'dept').map((x) => [x.id, x.gross])),
-    };
+    const fits = [...EVENTS, ...this.cls.events].filter((e) => !s.seenEvents.includes(e.id) && !(this.cls.immune || []).includes(e.id) && (!e.cond || e.cond(this)) && (!e.on || this.eventProduct(e)));
+    const e = fits.length ? this.weightedPick(fits, (x) => (this.cls.events.includes(x) ? 3 : 1)) : EVENTS[0];
+    s.seenEvents.push(e.id);
+    return { kind: 'curveball', id: e.id, on: e.on ? this.eventProduct(e).uid : null };
   }
-
-  drawHand() {
-    const s = this.s;
-    const pool = Object.keys(ACTIONS).filter((id) => (!ACTIONS[id].cls || ACTIONS[id].cls === s.classId) && (!ACTIONS[id].cond || ACTIONS[id].cond(this)));
-    const hand = [];
-    while (hand.length < s.handSize && hand.length < pool.length) {
-      const id = this.weightedPick(pool.filter((p) => !hand.includes(p)), (p) => ACTIONS[p].weight || (ACTIONS[p].cls ? 1.8 : 1));
-      hand.push(id);
-    }
-    s.hand = hand;
+  eventProduct(e) { const list = this.s.products.filter((p) => e.on === true || e.on(this, p)); return list.sort((a, b) => this.earns(b) - this.earns(a))[0]; }
+  /** What's stopping the quarter: { kind, id, def, p, e }. */
+  stopNow() {
+    const { stop } = this.s;
+    if (!stop) return null;
+    const d = stop.kind === 'drama' ? STAFF_NEWS[stop.id] : [...EVENTS, ...this.cls.events, SCANDAL_EVENT].find((e) => e.id === stop.id);
+    const ctx = { p: stop.on ? this.product(stop.on) : null, e: stop.emp ? this.person(stop.emp) : null };
+    if (ctx.e && !ctx.p) ctx.p = this.product(ctx.e.on) || null;
+    return { ...stop, def: d, ...ctx, title: d.title || d.name, text: typeof d.text === 'function' ? d.text(this, ctx) : d.text };
   }
-
-  pickEvent() {
-    const s = this.s;
-    if (this.chance(s.skeletons / 100)) {
-      s.event = { id: SCANDAL_EVENT.id };
-      s.skeletons = Math.max(0, s.skeletons - 20);
-      if (this.has('badpress')) {
-        const rev = s.revenue * 0.25;
-        this.tempRev(rev, PERKS.badpress.name);
-        this.credit('badpress', rev * (1 - s.varCost));
-        this.log('The scandal is good for business. Sales has asked when the next one is.', 'good', 'perk:badpress');
-      }
-      return;
-    }
-    const immune = this.cls.immuneTags || [];
-    const all = [...EVENTS, ...(this.cls.events || [])].filter(
-      (e) => (!e.cond || e.cond(this)) && !s.recentEvents.includes(e.id)
-    );
-    let ev = this.weightedPick(all, (e) => e.weight || 1);
-    if (ev.tags && ev.tags.some((t) => immune.includes(t))) {
-      this.log(`Institutional Memory: "${ev.title}"? You tried that in 1994. Disaster averted before it started.`, 'class', this.ceoId);
-      const safe = all.filter((e) => !(e.tags || []).some((t) => immune.includes(t)));
-      ev = this.weightedPick(safe, (e) => e.weight || 1);
-    }
-    s.event = { id: ev.id };
-    s.recentEvents.push(ev.id);
-    if (s.recentEvents.length > 5) s.recentEvents.shift();
+  choices() {
+    const now = this.stopNow();
+    if (!now) return [];
+    return now.def.choices.filter((c) => !c.cond || c.cond(this, now)).map((c) => ({
+      c, label: typeof c.label === 'function' ? c.label(this, now) : c.label, desc: typeof c.desc === 'function' ? c.desc(this, now) : c.desc, locked: !!c.cost && !this.canPay(c.cost),
+    }));
   }
-
-  currentEvent() {
-    if (!this.s.event) return null;
-    const id = this.s.event.id;
-    if (id === SCANDAL_EVENT.id) return SCANDAL_EVENT;
-    return [...EVENTS, ...(this.cls.events || [])].find((e) => e.id === id);
-  }
-
-  visibleChoices() {
-    const ev = this.currentEvent();
-    return ev ? ev.choices.filter((c) => !c.cond || c.cond(this)) : [];
-  }
-
-  chooseEvent(idx) {
-    if (this.s.phase !== 'event') return;
-    const choice = this.visibleChoices()[idx];
-    if (!choice) return;
-    if (choice.cost && !this.canAfford(choice.cost)) return;
-    this.applyChoice(choice);
-  }
-
-  applyChoice(choice) {
-    const ev = this.currentEvent();
-    this.log(`${ev.title} → ${choice.label}`, 'event', `curveball:${ev.id}`);
-    this.from(`curveball:${ev.id}`, () => choice.effect(this));
-    this.afterEvent();
-  }
-
-  dismissEvent(reason) {
-    const ev = this.currentEvent();
-    this.log(`${ev.title} → ${reason}`, 'class');
-    this.afterEvent();
-  }
-
-  afterEvent() {
-    const s = this.s;
-    s.event = null;
-    s.phase = 'actions';
-    if (s.lockedOut) this.endQuarter();
-  }
-
-  canPlay(id) {
-    const a = ACTIONS[id];
-    if (this.s.phase !== 'actions' || this.s.ap < 1) return false;
-    if (a.cost && !this.canAfford(a.cost(this))) return false;
-    if (a.capital && this.s.cash < this.costOf(a.capital(this))) return false;
-    if (a.cond && !a.cond(this)) return false; // the situation may have changed since the hand was drawn
+  answer(i) {
+    const now = this.stopNow();
+    const pick = now && this.choices()[i];
+    if (!pick || pick.locked) return false;
+    this.log(`${now.title}: ${pick.label}.`, 'event', `${now.kind}:${now.id}`);
+    if (pick.c.cost) this.pay(pick.c.cost);
+    this.from(`${now.kind}:${now.id}`, () => pick.c.run?.(this, now));
+    this.cls.check?.(this);
+    this.goOn();
     return true;
   }
+  /** Makes the stop go away without an answer. usePower() plays on afterwards. */
+  dismiss(msg) { this.log(msg, 'class'); this.s.stop = null; }
 
-  playCard(handIdx) {
-    const s = this.s;
-    const id = s.hand[handIdx];
-    if (!id || !this.canPlay(id)) return;
-    const a = ACTIONS[id];
-    s.ap -= 1;
-    s.hand.splice(handIdx, 1);
-    this.from(`move:${id}`, () => a.play(this));
-    if (this.has('synergy')) { this.tempRev(0.4, PERKS.synergy.name); this.credit('synergy', 0.4 * (1 - s.varCost)); }
-    this.from(this.ceoId, () => this.cls.onCard?.(this, id));
-  }
-
-  abilityState(ab) {
-    const s = this.s;
-    if (s.over) return { ok: false, why: '' };
-    if (!ab.phases.includes(s.phase)) return { ok: false, why: ab.phases.includes('event') ? 'Use during a curveball' : 'Use during the action phase' };
-    if (s.lockedOut) return { ok: false, why: 'You are not in the building' };
-    const last = s.abilityLast[ab.id];
-    const cd = ab.cooldown || 1;
-    if (last !== undefined && s.quarter - last < cd) {
-      const left = cd - (s.quarter - last);
-      return { ok: false, why: left === 1 && cd === 1 ? 'Used this quarter' : `Ready in ${left} quarter${left > 1 ? 's' : ''}` };
-    }
-    if (ab.canUse) {
-      const r = ab.canUse(this);
-      if (r !== true) return { ok: false, why: typeof r === 'string' ? r : 'Unavailable' };
-    }
-    return { ok: true, why: '' };
-  }
-
-  useAbility(id) {
-    const ab = (this.cls.abilities || []).find((a) => a.id === id);
-    if (!ab || !this.abilityState(ab).ok) return;
-    this.s.abilityLast[id] = this.s.quarter;
-    this.from(`power:${id}`, () => ab.use(this));
-  }
-
-  /** How this quarter ends if the CEO does nothing, with the same rolls the real one will use. Doesn't change the run. */
-  rehearse() {
-    const h = new Game(JSON.parse(JSON.stringify(this.s)));
-    h.endQuarter();
-    return h.s.results;
-  }
-
-  /** `taps`: how often the player tapped while the quarter played out. Each one is worth very little (contribution.js). */
+  // ---------------------------------------------------------------- After
   endQuarter(taps = 0) {
-    const s = this.s;
-    if (s.phase !== 'actions') return;
-    const counted = s.lockedOut ? 0 : countTaps(taps);
-    const earned = tapMoney(counted);
-
-    const staff = Staff.applyStaff(this);
-    const staffGrowth = staff.growth;
-    this.from(this.ceoId, () => this.cls.onEndQuarter?.(this));
-    if (this.has('think_tank')) this.meter(5);
-    if (earned) this.overhead(-earned, 'Your personal contribution');
-
-    // Low morale = attrition
-    if (s.morale < 15) {
-      this.growth(-0.01);
-      this.log('Morale is in the basement. People are quietly leaving; growth slips.', 'bad', 'ui:quit');
-    }
-
-    const softcap = (x) => (x > GROWTH_SOFTCAP ? GROWTH_SOFTCAP + (x - GROWTH_SOFTCAP) * 0.5 : x);
-    const otherGrowth = s.growth + (s.morale - 50) / 1000 + (s.rep - 50) / 1000 + (this.cls.growthBonus ? this.cls.growthBonus(this) : 0);
-    const effGrowth = softcap(otherGrowth + staffGrowth);
-    const productRev = s.revenue * (effGrowth - softcap(otherGrowth));
-    s.revenue = Math.max(1, s.revenue * (1 + effGrowth));
-    s.costs = s.costs * (1 + COST_CREEP);
-    s.growth += (GROWTH_FLOOR - s.growth) * GROWTH_DECAY;
-
-    const qRev = s.revenue + s.tempRev;
-    const cogs = Math.max(0, qRev) * s.varCost;
-    const profit = qRev - cogs - s.costs - s.tempCost;
-    s.cash += qRev - cogs - s.costs;
+    const { s } = this;
+    if (s.phase !== 'run' || s.stop || s.week < WEEKS) return false;
+    const n = countTaps(taps);
+    const earned = tapMoney(n);
+    s.banked = Math.round((s.banked + earned) * 1000) / 1000;
+    const profit = s.banked;
     const target = this.target();
     const hit = profit >= target;
-
-    s.history.push({ q: s.quarter, revenue: r2(qRev), costs: r2(cogs + s.costs + s.tempCost), cogs: r2(cogs), fixed: r2(s.costs), oneOff: r2(s.tempCost), profit: r2(profit), target, hit, growth: effGrowth });
-    s.results = { ...this.breakdownSteps(profit, target, productRev, staff, earned), taps: counted, earned, moments: staff.moments };
-    s.totalProfit += profit;
-    s.lastProfit = profit;
-    const oldComp = s.comp;
-    s.comp = r2(s.comp * 1.25 + 0.5);
-
-    if (hit) {
-      this.log(`Q${s.quarter}: profit ${fmt(profit)} beat the ${fmt(target)} target.`, 'good', 'ui:hit');
-      this.morale(4);
-    } else {
-      s.strikes += 1;
-      this.log(`Q${s.quarter}: profit ${fmt(profit)} missed the ${fmt(target)} target. Board strike ${s.strikes}/${s.maxStrikes}.`, 'bad', 'ui:miss');
-      if (!this.cls.noMissPanic) {
-        this.morale(-8);
-        this.rep(-5);
-      } else {
-        this.log('Long Game Strategist: "Quarterly earnings are a mental illness." No panic.', 'class', this.ceoId);
-      }
+    s.report = {
+      profit, target, hit, taps: n, earned,
+      products: s.products.map((p) => ({ uid: p.uid, id: p.id, name: productName(p), amount: s.made[p.uid] || 0 })),
+      flats: Object.entries(s.made).filter(([k]) => k.includes('|')).map(([k, amount]) => ({ id: k.split('|')[0], label: k.split('|')[1], amount })),
+      extras: s.extras.map(({ label, id, amount }) => ({ label, id, amount })), pay: s.bills,
+    };
+    s.history.push({ q: s.quarter, profit: r2(profit), target, hit });
+    s.totalProfit = r2(s.totalProfit + profit);
+    s.report.kept = r2(profit > 0 ? profit * KEEP : profit);
+    this.cash(s.report.kept);
+    s.comp = r1(s.comp + Math.max(1, Math.abs(profit) * 0.12) * (hit ? 1 : 1.5));
+    if (hit) s.bar = r2(s.bar + Math.max(0, profit / (s.targetMult * (this.cls.targetMult || 1)) - target / (s.targetMult * (this.cls.targetMult || 1))) * RATCHET);
+    else { s.strikes += 1; if (!this.cls.calm) this.morale(-6); }
+    this.log(hit ? `Q${s.quarter}: ${fmt(profit)} against a Target of ${fmt(target)}. Beat.` : `Q${s.quarter}: ${fmt(profit)} against a Target of ${fmt(target)}. Strike ${s.strikes}.`, hit ? 'good' : 'bad', hit ? 'ui:hit' : 'ui:miss');
+    this.settle();
+    this.from(this.ceoId, () => this.cls.onEnd?.(this, hit));
+    this.cls.check?.(this);
+    if (s.cash < 0) return this.gameOver(false, 'Bankrupt. The office plants have been collected by a man with a list.');
+    if (s.strikes >= s.maxStrikes) return this.gameOver(false, `Fired after ${s.strikes} missed Targets. Your badge stopped working before your phone did.`);
+    s.phase = 'after';
+    s.queue = this.afterwards();
+    this.openNext();
+    return true;
+  }
+  /** What a quarter does to people and products. */
+  settle() {
+    const { s } = this;
+    for (const e of [...s.people]) {
+      if (this.isOut(e)) { if (this.has('nappods')) this.levelUp(e); if (this.has('burning')) this.morale(-3); continue; }
+      const p = this.product(e.on);
+      const learn = (e.quirk === 'rising' ? 2 : 1) * (p && def(p).learn ? 2 : 1) * (p && this.team(p).some((x) => x.id !== e.id && x.quirk === 'scholar') ? 2 : 1);
+      this.learn(e, (p ? (rightJob(this, e, p) ? LEARN : e.job === 'talker' ? LEARN * 0.75 : LEARN / 2) : LEARN / 4) * learn);
+      if (this.can(e, 'auditor')) this.skeletons(-6);
+      if (this.can(e, 'counsel')) this.skeletons(-8);
+      if (this.can(e, 'snake')) this.skeletons(4);
+      if (this.can(e, 'vibes')) this.morale(4);
+      if (this.can(e, 'comms')) this.morale(4);
+      if (this.can(e, 'press')) this.rep(4);
+      if (this.can(e, 'diva') && p) this.rep(3);
     }
-    this.from(this.ceoId, () => this.cls.onAfterResults?.(this, hit));
-    this.log(`Golden Parachute: regardless of all that, your personal compensation rose from ${fmt(oldComp)} to ${fmt(s.comp)}.`, 'system', 'ui:pay');
-
-    // Bankruptcy ends the run immediately; strikes go to the board meeting first.
-    if (!s.over && s.cash < 0) {
-      s.over = { win: false, reason: 'Bankrupt. The company ran out of cash. Your parachute deploys flawlessly.' };
-    }
-    if (!s.over) s.perkChoices = this.rollPerks(); // hit or miss
-    // The board meets when you have strikes and either beat the target (a chance to clear one)
-    // or are about to be fired (one last pitch to survive).
-    if (!s.over && s.strikes > 0 && (hit || s.strikes >= s.maxStrikes)) {
-      s.board = { lastChance: s.strikes >= s.maxStrikes, profit, target, done: false };
-      s.phase = 'report';
-      return;
-    }
-    this.finishQuarter();
+    s.products.forEach((p) => def(p).end?.(this, p));
+    this.morale((50 - s.morale) * 0.08 + s.moraleDrift);
+    if (s.morale < 25) { const e = this.anyone((x) => x.mood >= 0 && x.quirk !== 'fan'); if (e) { e.mood = -1; this.log(`Morale is under 25. ${e.name} is unhappy.`, 'bad', 'ui:quit'); } }
+    if (this.has('think_tank')) this.meter(6);
+  }
+  /** Good news comes one screen at a time: a promotion, somebody new, the Board, a Perk. */
+  afterwards() {
+    const { s } = this;
+    const queue = [];
+    const due = s.people.filter((e) => !e.founder && (e.level >= 3) + (e.level >= 5) > e.promos.length).sort((a, b) => b.level - a.level)[0];
+    if (due && s.quarter < MAX_QUARTERS) queue.push({ kind: 'promote', emp: due.id, picks: this.promotionsFor(due) });
+    if (s.people.length < MAX_PEOPLE && s.quarter < MAX_QUARTERS && this.chance(STEP_UP)) queue.push({ kind: 'stepup', who: stepUp(this) });
+    if (BOARD_QUARTERS.includes(s.quarter)) queue.push({ kind: 'board' });
+    if (s.quarter < MAX_QUARTERS) queue.push({ kind: 'perk' });
+    return queue;
+  }
+  promotionsFor(e) {
+    const mine = Object.keys(PROMOTIONS).filter((id) => PROMOTIONS[id].job === e.job && !this.can(e, id));
+    const [a, b] = this.shuffle(mine);
+    return this.chance(0.25) && !e.promos.includes('twothings') ? [a, 'twothings'] : [a, b];
+  }
+  get now() { return this.s.queue[0] || null; }
+  openNext() {
+    const { s } = this;
+    if (this.now?.kind === 'board') openBoard(this);
+    if (this.now?.kind === 'perk') this.rollPerks();
+    if (!this.now) this.nextQuarter();
+    return s.phase;
+  }
+  /** Done with the news on screen. */
+  proceed() { this.s.queue.shift(); this.openNext(); }
+  promote(i) {
+    const { now } = this;
+    if (now?.kind !== 'promote' || !now.picks[i]) return false;
+    const e = this.person(now.emp);
+    e.promos.push(now.picks[i]);
+    this.log(`${e.name} is now ${PROMOTIONS[now.picks[i]].name}.`, 'good', 'ui:growth');
+    this.proceed();
+    return true;
+  }
+  welcome(yes) {
+    const { now } = this;
+    if (now?.kind !== 'stepup') return false;
+    if (yes) { this.join({ ...now.who, joined: this.s.quarter }); this.heads(-1); this.log(`${now.who.name} stepped out of the headcount.`, 'good', 'ui:hire'); }
+    this.proceed();
+    return true;
   }
 
-  /** The quarter as a list of steps that add up exactly to the profit: the bills first, then everything that pays them. */
-  breakdownSteps(profit, target, productRev, { scores, parts, sales, ops }, earned) {
-    const s = this.s;
-    const net = 1 - s.varCost;
-    const perkSteps = Object.entries(s.perkMoney).map(([id, amount]) => ({ kind: 'perk', id, amount }));
-    const perkSum = perkSteps.reduce((a, p) => a + p.amount, 0);
-    const amounts = { product: productRev * net, sales: sales * net, ops, legal: 0 };
-    const gross = { product: productRev, sales, ops, legal: 0 }; // before cost of goods: how it shows in money in and out
-    const depts = Staff.UNIT_IDS.map((u) => ({ kind: 'dept', id: u, score: scores[u], perks: parts[u], gross: gross[u], amount: amounts[u], text: Staff.unitEffectText(this, u, scores[u]) }));
-    const business = (s.revenue - productRev) * net;
-    const deptSum = depts.reduce((a, d) => a + d.amount, 0);
-    const perkRev = ['badpress', 'synergy'].reduce((a, id) => a + (s.perkMoney[id] || 0), 0); // already inside tempRev
-    const deals = (s.tempRev - sales) * net - perkRev;
-    const steps = [
-      { kind: 'bills', amount: profit - business - deals - deptSum - perkSum - earned },
-      { kind: 'business', amount: business },
-      ...(Math.abs(deals) > 0.005 ? [{ kind: 'deals', amount: deals }] : []),
-      ...depts,
-      ...perkSteps,
-      ...(earned ? [{ kind: 'you', amount: earned }] : []),
-    ];
-    return { profit, target, hit: profit >= target, steps: steps.map((x) => ({ ...x, amount: r2(x.amount), ...(x.kind === 'dept' ? { gross: r2(x.gross) } : {}) })) };
+  // ---------------------------------------------------------------- the Board
+  sway(d, n) { d.left = clamp(d.left - n, 0, 9); d.of = Math.max(d.of, d.left); }
+  argue(emp, i) {
+    const { board } = this.s;
+    const e = this.person(emp); const d = board?.directors[i];
+    if (!e || !d || d.left <= 0 || board.result || board.spoke.includes(e.id) || this.isOut(e)) return false;
+    const n = argument(this, e, d);
+    this.sway(d, n);
+    board.spoke.push(e.id);
+    board.last = { who: e.id, name: e.name, n, to: d.id };
+    board.round += 1;
+    this.judge();
+    return true;
   }
-
-  /** After results (and any board meeting): decide if the run is over. */
-  finishQuarter() {
-    const s = this.s;
-    if (!s.over) {
-      if (s.strikes >= s.maxStrikes) {
-        s.over = { win: false, reason: `Fired. The board ran out of patience after ${s.strikes} strikes.` };
-      } else if (s.quarter >= MAX_QUARTERS) {
-        s.over = { win: true, reason: 'You survived 12 quarters and rang the IPO bell. Somehow.' };
-      }
+  pitch(id, i = 0) {
+    const { board } = this.s;
+    const a = PITCHES[id]; const d = board?.directors[i];
+    if (!a || !d || board.pitched || board.result || !board.pitches.includes(id) || (!a.all && d.left <= 0) || (a.can && a.can(this) !== true)) return false;
+    const before = board.directors.map((x) => x.left);
+    board.pitched = true;
+    this.from(`board:${id}`, () => a.run(this, d));
+    const n = a.all ? before[i] - d.left : before[i] - d.left;
+    board.last = { who: null, name: a.name, n, to: a.all ? null : d.id };
+    this.judge();
+    return true;
+  }
+  judge() {
+    const { board } = this.s;
+    const won = board.directors.filter((d) => d.left <= 0).length;
+    const nobody = !this.s.people.some((e) => !board.spoke.includes(e.id) && !this.isOut(e));
+    if (won >= NEEDED) board.result = 'won';
+    else if ((board.round > ROUNDS || nobody) && (board.pitched || board.gaveUp || !board.pitches.some((id) => !PITCHES[id].can || PITCHES[id].can(this) === true))) board.result = 'lost';
+    if (board.result) this.verdict(board.result === 'won');
+  }
+  /** Out of people and not pitching: take the loss. */
+  concede() { const { board } = this.s; if (!board || board.result) return false; board.gaveUp = true; board.round = ROUNDS + 1; this.judge(); return true; }
+  verdict(won) {
+    const { s } = this;
+    const last = s.quarter >= MAX_QUARTERS;
+    s.boardBonus = 0;
+    if (won) {
+      if (s.strikes) s.strikes -= 1; else this.rep(8);
+      this.log(last ? 'The Board says yes. They would like it noted that they always would have.' : 'The Board says yes. Two of them clap. One of them is looking for a light switch.', 'good', 'ui:board');
+    } else if (!last) {
+      const best = [...s.products].sort((a, b) => this.earns(b) - this.earns(a))[0];
+      if (best && s.products.length > 1) {
+        const name = productName(best);
+        s.board.lost = name;
+        const team = this.team(best);
+        s.products = s.products.filter((p) => p.uid !== best.uid);
+        team.forEach((e) => { e.on = null; this.seat(e); });
+        this.cash(this.cost(3));
+        this.log(`The Board says no. ${name} has been sold to a competitor.`, 'bad', 'ui:board');
+      } else { s.strikes += 1; this.log('The Board says no. There was nothing left to sell, so they gave you a strike.', 'bad', 'ui:board'); }
+      this.cls.onBoardLost?.(this);
     }
-    s.phase = s.over ? 'over' : 'report';
   }
-
-  // ---------- board meeting ----------
-  boardOptions() {
-    const s = this.s;
-    if (!s.board || s.board.done) return [];
-    return BOARD_APPROACHES.filter((a) => (!a.cls || a.cls === s.classId) && (!a.cond || a.cond(this)))
-      .map((a) => ({ id: a.id, name: a.name, scene: a.scene, desc: a.desc(this), odds: a.odds(this) }));
-  }
-
-  boardChoose(id) {
-    const s = this.s;
-    if (!s.board || s.board.done) return;
-    if (id === 'skip') {
-      s.board.done = true;
-      s.board.result = 'skipped';
-      this.log('You skip the board meeting. The strikes stay on the record.', 'info', 'ui:board');
-      return this.finishQuarter();
+  /** After the last word: on to the next quarter, the bell, or the car park. */
+  leaveBoard() {
+    const { s } = this;
+    if (!s.board?.result) return false;
+    if (s.quarter >= MAX_QUARTERS) {
+      if (s.board.result === 'won') this.gameOver(true, 'You rang the bell. It was louder than expected. You have asked for a smaller bell.');
+      else this.gameOver(false, 'The Board took the company public without you. They kept your chair. It is doing well.');
+      return true;
     }
-    const a = BOARD_APPROACHES.find((x) => x.id === id && (!x.cls || x.cls === s.classId) && (!x.cond || x.cond(this)));
-    if (!a) return;
-    const ok = this.chance(a.odds(this));
-    this.from(`board:${id}`, () => a.apply(this, ok));
-    s.board.done = true;
-    s.board.result = ok ? 'won' : 'lost';
-    s.board.approach = a.name;
-    s.board.approachId = a.id;
-    if (ok) {
-      s.strikes = Math.max(0, s.strikes - 1);
-      this.log(`BOARD MEETING (${a.name}): it works. One strike removed (${s.strikes}/${s.maxStrikes}).`, 'good', 'ui:board');
-    } else {
-      this.morale(-4);
-      this.log(`BOARD MEETING (${a.name}): it doesn't land. The board's faces say everything.`, 'bad', 'ui:board');
-    }
-    this.finishQuarter();
+    if (s.strikes >= s.maxStrikes) { this.gameOver(false, `Fired after ${s.strikes} missed Targets. Your badge stopped working before your phone did.`); return true; }
+    rollDirectors(this, BOARD_QUARTERS.find((q) => q > s.quarter));
+    this.proceed();
+    return true;
   }
 
-  rollPerks() {
-    const pool = Object.keys(PERKS).filter(
-      (id) => !this.s.perks.includes(id) && (!PERKS[id].cls || PERKS[id].cls === this.s.classId)
-    );
-    const styles = new Set(this.s.perks.map((id) => PERKS[id].style).filter(Boolean));
+  // ---------------------------------------------------------------- Perks
+  /** Three to choose from. Before Q1: three playstyles. Later: more of what you already have. */
+  rollPerks(first = false) {
+    const { s } = this;
+    const pool = Object.keys(PERKS).filter((id) => !this.has(id) && (!PERKS[id].cls || PERKS[id].cls === s.classId) && (!first || PERKS[id].style));
+    const styles = s.perks.map((id) => PERKS[id].style).filter(Boolean);
     const out = [];
     while (out.length < 3 && pool.length) {
-      const id = this.weightedPick(pool, (p) => (PERKS[p].weight || 1) * (styles.has(PERKS[p].style) ? SAME_STYLE_WEIGHT : 1));
-      out.push(id);
+      const id = this.weightedPick(pool, (x) => (PERKS[x].weight || 1) * (styles.includes(PERKS[x].style) ? 2.2 : 1));
       pool.splice(pool.indexOf(id), 1);
+      if (first && out.some((o) => PERKS[o].style === PERKS[id].style)) continue;
+      out.push(id);
     }
-    return out;
+    s.perkChoices = out;
   }
-
-  /** Before Q1: three Perks from three different playstyles. */
-  rollDraft() {
-    const styles = [...new Set(Object.values(PERKS).map((p) => p.style).filter(Boolean))];
-    styles.splice(Math.floor(this.rand() * styles.length), 1);
-    return styles.map((st) => this.pick(Object.keys(PERKS).filter((id) => PERKS[id].style === st)));
-  }
-
   choosePerk(id) {
-    const s = this.s;
-    if (!s.perkChoices || !s.perkChoices.includes(id)) return;
+    const { s } = this;
+    if (!s.perkChoices?.includes(id)) return false;
     s.perks.push(id);
-    this.from(`perk:${id}`, () => PERKS[id].apply?.(this));
-    this.log(`Perk acquired: ${PERKS[id].name}`, 'good', `perk:${id}`);
     s.perkChoices = null;
-    if (s.phase === 'draft') s.phase = 'plan';
+    this.from(`perk:${id}`, () => PERKS[id].apply?.(this));
+    this.log(`Perk: ${PERKS[id].name}.`, 'good', `perk:${id}`);
+    if (s.phase === 'draft') { s.phase = 'plan'; if (id === 'bigger_hand') dealActions(this); return true; }
+    this.proceed();
+    return true;
+  }
+  whyNotPerk(id) {
+    const { use } = PERKS[id];
+    if (!use) return 'Always on';
+    if (this.s.perkUsed[id] === this.s.quarter) return 'Used this quarter';
+    if (this.s.phase !== 'plan') return 'For the Plan';
+    if (use.target && !this.targetsOf(use).length) return 'No product for this';
+    const ok = use.can?.(this) ?? true;
+    return ok === true ? null : ok;
+  }
+  usePerk(id, targetId = null) {
+    if (!this.has(id) || this.whyNotPerk(id)) return false;
+    const { use } = PERKS[id];
+    const target = this.targetFor(use, targetId);
+    if (use.target && !target) return false;
+    this.s.perkUsed[id] = this.s.quarter;
+    this.from(`perk:${id}`, () => use.run(this, target));
+    return true;
   }
 
+  // ---------------------------------------------------------------- on to the next one
   nextQuarter() {
-    const s = this.s;
-    if (s.phase !== 'report' || s.perkChoices || (s.board && !s.board.done)) return;
+    const { s } = this;
+    s.products.forEach((p) => this.grow(p));
     s.quarter += 1;
     this.startQuarter();
   }
-
-  score() {
-    const s = this.s;
-    return r2(s.totalProfit * (s.over && s.over.win ? 1.5 : 1) + (s.bonusScore || 0));
+  /** A quarter older. Who's on it decides how much that shows. */
+  grow(p) {
+    const fading = stageOf(this, p) === 'fading';
+    const team = this.team(p);
+    let by = 1;
+    if (fading) {
+      if (team.some((e) => this.can(e, 'workaholic'))) by = 0;
+      else by = (team.some((e) => this.can(e, 'formalin')) ? 0.5 : 1) * (p.slow || 1) * (this.cls.fade || 1) * (p.squeezed ? 2 : 1);
+    } else if (p.squeezed) by = 2;
+    p.age = r2(p.age + by);
   }
-
-  /** Called by content when something ends the run immediately. */
   gameOver(win, reason) {
-    this.s.over = { win, reason };
-    this.s.phase = 'over';
+    const { s } = this;
+    s.over = { win, reason };
+    s.phase = 'over';
+    s.stop = null;
+    this.log(reason, win ? 'good' : 'bad', win ? 'ui:hit' : 'ui:miss');
+    return true;
   }
+  score() { return r1(Math.max(0, this.s.totalProfit) * (this.s.over?.win ? 1.5 : 1)); }
 }
 
-export function fmt(m) {
-  const neg = m < 0;
-  const a = Math.abs(m);
-  const str = a >= 1000 ? `$${(a / 1000).toFixed(2)}B` : a >= 100 ? `$${a.toFixed(0)}M` : `$${a.toFixed(1)}M`;
-  return (neg ? '-' : '') + str;
-}
+// ---------------------------------------------------------------- always on offer
+const LAUNCH = (g, id) => ({ cost: PRODUCTS[id].cost, can: (x) => x.freeFloors > 0 || 'Every floor is taken', run: (x) => x.addProduct(id) });
+const RELAUNCH_ACTION = (g, p) => ({ cost: g.relaunchCost(p), can: () => p.age > 0 || 'It only just came out', run: (x) => x.relaunch(p) });
+const SQUEEZE = (g, p) => ({ can: () => (p.squeezed ? 'Already squeezed' : true), run: (x) => { p.squeezed = true; x.boost(p, 0.5, { quarter: true }); x.rep(-3); } });
+export { JOB_IDS, QUIRKS, DIRECTORS, NEEDED, argument, power };

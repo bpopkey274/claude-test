@@ -14,7 +14,7 @@ export const dollars = (m) => `$${Math.round(m * 1e6).toLocaleString('en-US')}`;
 export const WORK = [
   { did: 'Nodded at a chart.', says: 'You can feel the room shift when I do that.' },
   { did: 'Replied "thoughts?" to an email.', says: 'I like to get my hands dirty.' },
-  { did: 'Walked past Ops.', says: 'They work better when they can see me.' },
+  { did: 'Walked past a desk.', says: 'They work better when they can see me.' },
   { did: 'Moved a meeting by ten minutes.', says: 'This is the part nobody sees.' },
   { did: 'Approved a font.', says: 'Some decisions can only be made at the top.' },
   { did: 'Said "let\'s take this offline."', says: 'And that is how you close.' },
@@ -26,7 +26,6 @@ export const WORK = [
   { did: 'Took the stairs, for the newsletter.', says: 'I lead from the landing.' },
 ];
 export const IDLE = { did: 'Has not touched anything yet.', says: 'I am giving them room to grow.' };
-export const ABSENT = { did: 'You are not in the building.', says: 'They must be lost without me.' };
 export const workLine = (quarter, taps) => (taps ? WORK[(quarter * 5 + Math.floor((taps - 1) / TAPS_PER_LINE)) % WORK.length] : IDLE);
 
 export const REVIEWS = {

@@ -6,15 +6,15 @@ export const icons = {
   'power:pivot': '🔄', 'power:charisma': '✨', 'power:hijack': '📡', 'power:override': '☝️', 'power:post': '📱',
   'power:firstprinciples': '🧨', 'power:hardcore': '💀', 'power:shadow': '🕸️', 'power:whisper': '🗝️', 'power:capture': '📚',
   // Moves
-  'move:launch': '🚀', 'move:marketing': '📣', 'move:headhunter': '🕵️', 'move:training': '🎓', 'move:layoffs': '🔪',
-  'move:prices': '💸', 'move:offsite': '🧘', 'move:raise': '🏦', 'move:acquire': '🤝', 'move:corners': '✂️',
-  'move:lobby': '🏛️', 'move:ai': '🤖', 'move:accounting': '📊', 'move:techdebt': '🛠️', 'move:expand': '🌍',
-  'move:pingpong': '🏓', 'move:hackathon': '🧑‍💻', 'move:kickoff': '🎰', 'move:consultants': '🧳', 'move:crunch': '🔥',
-  'move:promote': '⭐', 'move:review': '📋', 'move:handcuffs': '🔗', 'move:poach': '🎯', 'move:acquihire': '🧑‍🤝‍🧑',
-  'move:moonshot': '🌙', 'move:partnership': '🤝', 'move:guidance': '🎙️', 'move:buyback': '💹', 'move:skunkworks': '🔬',
-  'move:pk_party': '🎉', 'move:pk_ted': '🧠', 'move:pk_stage': '🎭', 'move:em_keynote': '🍎', 'move:em_purge': '🧹',
-  'move:em_memo': '📜', 'move:tk_rocket': '🚀', 'move:tk_factory': '🛏️', 'move:tk_coin': '🐕', 'move:pa_fellowship': '🎓',
-  'move:pa_dinner': '🍷', 'move:pa_bunker': '🏚️',
+  'action:marketing': '📣', 'action:headhunter': '🕵️', 'action:training': '🎓', 'action:layoffs': '🔪',
+  'action:prices': '💸', 'action:offsite': '🧘', 'action:raise': '🏦', 'action:acquire': '🤝', 'action:corners': '✂️',
+  'action:lobby': '🏛️', 'action:ai': '🤖', 'action:accounting': '📊', 'action:techdebt': '🛠️', 'action:expand': '🌍',
+  'action:pingpong': '🏓', 'action:hackathon': '🧑‍💻', 'action:kickoff': '🎰', 'action:consultants': '🧳', 'action:crunch': '🔥',
+  'action:promote': '⭐', 'action:review': '📋', 'action:handcuffs': '🔗', 'action:poach': '🎯', 'action:acquihire': '🧑‍🤝‍🧑',
+  'action:moonshot': '🌙', 'action:partnership': '🤝', 'action:guidance': '🎙️', 'action:buyback': '💹', 'action:skunkworks': '🔬',
+  'action:pk_party': '🎉', 'action:pk_ted': '🧠', 'action:pk_stage': '🎭', 'action:em_keynote': '🍎', 'action:em_purge': '🧹',
+  'action:em_memo': '📜', 'action:tk_rocket': '🚀', 'action:tk_factory': '🛏️', 'action:tk_coin': '🐕', 'action:pa_fellowship': '🎓',
+  'action:pa_dinner': '🍷', 'action:pa_bunker': '🏚️',
   // Perks
   'perk:extra_ap': '🗂️', 'perk:bigger_hand': '🃏', 'perk:prfirm': '🗞️',
   'perk:fixer': '🧹', 'perk:mulligan': '🔁', 'perk:kombucha': '🍵',
@@ -23,8 +23,15 @@ export const icons = {
   'perk:scapegoat': '🐐', 'perk:severance': '📦', 'perk:openfloor': '🕳️', 'perk:skeletoncrew': '🦴', 'perk:badpress': '👍', 'perk:shredder': '🗑️',
   'perk:hats': '🎩', 'perk:lonewolf': '🐺', 'perk:tenx': '🧑‍💻', 'perk:burning': '🕯️', 'perk:hamster': '🐹', 'perk:nappods': '⚰️',
   'curveball:rat': '🐀', 'curveball:elephant': '🐘', 'curveball:cow': '🐄', 'curveball:ducks': '🦆',
+  // Products
+  'type:product': '📦', 'product:toaster': '🍞', 'product:candle': '🕯️', 'product:rock': '🪨', 'product:chair': '🪑', 'product:umbrella': '☂️',
+  'product:lamp': '💡', 'product:tomb': '🪦', 'product:fridge': '🧊', 'product:hammock': '🏝️', 'product:drone': '🛸', 'product:mug': '☕',
+  'product:ladder': '🪜', 'product:box': '📦', 'product:robot': '🤖', 'product:plant': '🪴', 'product:megaphone': '📣', 'product:scale': '⚖️',
+  'product:pen': '🖊️', 'product:water': '💧', 'product:trophy': '🏆',
+  // Jobs
+  'type:job': '💼', 'job:maker': '🔧', 'job:seller': '⭐', 'job:keeper': '🛡️', 'job:talker': '💬', 'type:person': '🙂', 'type:director': '🧐', 'type:quirk': '✳️',
   // Curveballs
-  'curveball:downturn': '📉', 'curveball:clone': '🐑', 'curveball:viral': '🔥', 'curveball:poach': '🎣', 'curveball:talent_show': '🎤',
+  'curveball:downturn': '📉', 'curveball:clone': '🐑', 'curveball:viral': '🔥', 'drama:poach': '🎣', 'curveball:talent_show': '🎤',
   'curveball:glassdoor': '⭐', 'curveball:regulator': '🕵️', 'curveball:union': '✊', 'curveball:whale': '🐋', 'curveball:breach': '🔓',
   'curveball:activist': '🦈', 'curveball:celebrity': '🌟', 'curveball:nft': '🖼️', 'curveball:metaverse': '🥽', 'curveball:supply': '🚢',
   'curveball:grant': '🏛️', 'curveball:rto': '🏢', 'curveball:scandal': '💀', 'curveball:pk_demo': '🎭', 'curveball:pk_mag': '📸',
@@ -41,21 +48,13 @@ export const icons = {
   // Board pitches
   'board:numbers': '📊', 'board:charm': '🎤', 'board:scapegoat': '🐐', 'board:vision_deck': '✨', 'board:override_board': '☝️',
   'board:livestream': '📹', 'board:favor': '🕸️',
-  // Legendary hires
-  'hire:chad': '📞', 'hire:priya': '📝', 'hire:gus': '🔦', 'hire:margot': '📋', 'hire:dolores': '🌷',
-  'hire:tyler': '📈', 'hire:kevin': '☕', 'hire:yuki': '🧭', 'hire:marcus': '🎯', 'hire:bev': '🖥️',
-  'hire:zara': '💡', 'hire:otto': '✂️',
-  // Departments
-  'dept:product': '🧪', 'dept:sales': '📞', 'dept:ops': '⚙️', 'dept:legal': '⚖️',
-  // Intel
-  'intel:window': '🪟', 'intel:rival': '🛰️', 'intel:whale': '🐋', 'intel:churn': '🚪', 'intel:servers': '🔥',
-  'intel:supplier': '🖋️', 'intel:probe': '🕵️', 'intel:troll': '🧌', 'intel:keynote': '🎤', 'intel:audit': '📒',
   // Interface glyphs
-  'ui:music-on': '♪', 'ui:music-off': '♪̸', 'ui:share': '⇪', 'ui:close': '✕', 'ui:play': '▶',
-  'ui:stats': '▤', 'ui:feed': '✉', 'ui:opportunity': '★', 'ui:threat': '⚠', 'ui:seat': '🪑',
-  'ui:armed': '☝', 'ui:board': '🏛️', 'ui:challenge': '⚔', 'ui:believer': '♥', 'ui:devoted': '🕯',
-  'ui:hit': '✅', 'ui:miss': '❌', 'ui:pay': '🪂', 'ui:quit': '🚪', 'ui:hire': '🤝',
-  'ui:fired': '📦', 'ui:growth': '📈', 'ui:missing': '🖼️',
+  'ui:love': '♥', 'ui:hate': '💔', 'ui:someone': '👤',
+  'ui:music-on': '♪', 'ui:music-off': '♪̸', 'ui:share': '⇪', 'ui:close': '✕',
+  'ui:stats': '▤', 'ui:feed': '✉',
+  'ui:board': '🏛️', 'ui:challenge': '⚔',
+  'ui:hit': '✅', 'ui:miss': '❌', 'ui:quit': '🚪', 'ui:hire': '🤝',
+  'ui:growth': '📈', 'ui:missing': '🖼️',
   'ui:bill': '🧾', 'ui:wallstreet': '🐂',
   'ui:coin': '<svg width="16" height="16" viewBox="0 0 8 8" shape-rendering="crispEdges"><path d="M2 0h4v1h1v1h1v4H7v1H6v1H2V7H1V6H0V2h1V1h1z" fill="#17111f"/><path d="M2 1h4v1h1v4H6v1H2V6H1V2h1z" fill="#f7c844"/><path d="M3 2h1v4H3z" fill="#fff3b0"/><path d="M5 2h1v4H5z" fill="#b9862a"/></svg>',
 };

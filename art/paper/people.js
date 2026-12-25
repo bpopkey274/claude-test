@@ -1,5 +1,5 @@
 // CEO portraits (300x300), employee faces, and the desk in the office.
-import { C, F, R, line, G, cut, ring, beams, evilEyes, person, finger, MOODS } from './paper.js';
+import { C, F, R, line, G, cut, ring, beams, person, finger, MOODS } from './paper.js';
 
 const svg = (w, h, inner, top = 0) => `<svg viewBox="0 ${top} ${w} ${h - top}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${inner.replace(/<!--s-->/g, '')}</svg>`;
 
@@ -45,21 +45,24 @@ export const bust = (id) => CEOS[id]();
 const made = {};
 export const portrait = (id) => (made[id] ??= svg(300, 300, beams(BEHIND[id], 300, 300) + bust(id)));
 
-// ---------- staff: everyone has their own expression and keeps it. Legends know what they're worth, so they get the villain eyes.
-/** Always the same expression for the same person, picked from their name (or their look, for someone without one). */
-const moodOf = (e, look) => MOODS[[...(e.name || Object.values(look).join())].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7) % MOODS.length];
-const BACK = { common: ['#2f2752', '#3f356c'], rare: ['#12406a', '#1f64a0'], legend: ['#8a5210', '#d9921e'] };
-const rat = () => cut(F('M2 102L14 82L36 74H64L86 82L98 102Z', '#24387a'), 1) + F('M38 74L50 90L62 74L58 102H42Z', '#fff') + F('M46 82H54L52 88L56 102H44L48 88Z', C.red)
+// ---------- people: everyone has an expression of their own and keeps it, until something happens to them.
+/** Always the same expression for the same person: the one they were written with, or one picked from their name. */
+const ownMood = (e, look) => e.face || MOODS[[...(e.name || Object.values(look).join())].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7) % MOODS.length];
+const moodOf = (e, look) => (e.out ? 'tired' : e.mood < 0 ? 'sad' : e.mood > 0 ? 'laugh' : ownMood(e, look));
+/** The wall behind them has the color of their job. */
+const BACK = { maker: ['#12406a', '#1f64a0'], seller: ['#6a4410', '#9a6a1c'], keeper: ['#12503a', '#1e7a56'], talker: ['#6a2248', '#983a68'] };
+const both2 = (f) => f(40) + f(60);
+const rat = (happy) => cut(F('M2 102L14 82L36 74H64L86 82L98 102Z', '#24387a'), 1) + F('M38 74L50 90L62 74L58 102H42Z', '#fff') + F('M46 82H54L52 88L56 102H44L48 88Z', C.red)
   + [0, 1].map((i) => G(i ? 'translate(100 0) scale(-1 1)' : '', cut(F('M34 34L28 12L14 8L4 20L6 34L20 42Z', '#6e6474'), 1) + F('M29 32L24 18L15 16L10 24L13 32Z', '#f09aa0'))).join('')
-  + cut(F('M34 26L50 20L66 26L74 44L67 64L58 76H42L33 64L26 44Z', '#a79ca8'), 1) + evilEyes(50, 42, 12, C.red, 0.5) + F('M44 56L50 53L56 56L53 61H47Z', C.pink) + F('M38 64L50 67L63 62L58 71L50 73L42 71Z', '#4a0f24') + R(47, 66, 3, 5, '#fff') + R(50.6, 66, 3, 5, '#fff');
+  + cut(F('M34 26L50 20L66 26L74 44L67 64L58 76H42L33 64L26 44Z', '#a79ca8'), 1) + both2((x) => F(ring(x, 43, 5.4, 8), '#fff') + F(ring(x + (x < 50 ? 1.2 : -1.2), 43.6, 3.2, 8), C.ink) + R(x, 40.6, 1.8, 1.8, '#fff')) + line(happy < 0 ? 'M36 34L44 31M64 34L56 31' : 'M35 33L44 34M65 33L56 34', 2.4, '#4a3f4c') + F('M44 55L50 52L56 55L53 60H47Z', C.pink) + line(happy < 0 ? 'M43 68L47 65H53L57 68' : 'M42 63L47 67H53L58 63', 2.4, '#4a0f24') + (happy < 0 ? '' : R(47, 66, 3, 5, '#fff') + R(50.6, 66, 3, 5, '#fff'));
 
 export function employee(e) {
   const look = e.look || {};
-  const [a, b] = BACK[e.rarity] || BACK.common;
-  const mood = e.rarity === 'legend' ? 'evil' : moodOf(e, look);
-  const key = `${mood}|${e.rarity}|${look.species}|${look.skin}|${look.hair}|${look.style}|${look.shirt}`;
+  const [a, b] = BACK[e.job] || ['#2f2752', '#3f356c'];
+  const mood = moodOf(e, look);
+  const key = `${mood}|${e.job}|${look.species}|${look.skin}|${look.hair}|${look.style}|${look.shirt}`;
   return (made[key] ??= svg(100, 100, R(0, 0, 100, 100, a) + F('M50 130L-10 20V-10H14ZM50 130L36-10H64ZM50 130L110 20V-10H86Z', b)
-    + (look.species === 'rat' ? rat() : person({ ...look, mood }))));
+    + (look.species === 'rat' ? rat(mood === 'sad' || mood === 'tired' ? -1 : 1) : person({ ...look, mood }))));
 }
 
 /** A desk seen from the front. `on`: somebody is working at it. */
