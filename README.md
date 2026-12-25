@@ -21,7 +21,9 @@ Plain HTML + CSS + JavaScript modules. No build step, no dependencies.
 | `js/engine.js` | Quarter flow, economy, Targets, scoring (no DOM; runs in Node) |
 | `js/catalog.js` | One list of everything with a name and a picture |
 | `js/main.js` | Screens and input |
-| `js/results.js` | The results animation |
+| `js/results.js` | The quarter playing out (office, race, tapping) and who made what |
+| `js/playout.js` | When things happen while it plays |
+| `js/contribution.js` | What a tap is worth, and what the CEO thinks it's worth |
 | `js/ui.js` | Shared pieces, including the one card used for everything you can pick |
 | `js/testlinks.js` | Links that open any screen directly |
 | `js/audio.js` | Synthesized lo-fi chiptune loop and sound effects |
@@ -77,6 +79,6 @@ Before Q1 you pick 1 of 3 Perks, each from a different playstyle: The Axe, The C
 1. **Staff Up**: settle 1–2 pieces of Staff Drama (a baby, a breakup, an inheritance...). Then fill Seats in Product, Sales, Ops and Legal (stats: Creativity, Grind, Charm, Integrity), buy more Seats (up to 5 per Department), hire and fire. Each CEO starts with a different org chart. Staff who stay in the same Department improve over time. Two Intel cards show which Departments need to hit a score this quarter.
 2. **Curveball**: something happens to the company. Choose a response, or use a CEO Power to make it go away.
 3. **Moves**: draw 5 Moves (including your CEO's signature ones) and play up to 2. Some pay off later.
-4. **Results**: departments score one at a time, your Perks light up, and the total climbs toward the Target (tap to skip). Profit = revenue − cost of goods (35%) − recurring costs − one-off spending. After every quarter you pick a Perk, hit or miss. Miss the Target and you also take a Strike. 3 Strikes = fired. After a quarter you beat the Target, you can pitch the board to wipe a Strike. On your last Strike you get one final pitch to keep your job.
+4. **Results**: the quarter plays out in your office for 8 to 15 seconds. Departments earn, bills land, Intel pays off or doesn't, and your profit races Wall Street to the Target. Tap to lead: each tap earns $1,000, up to $100,000. Profit = revenue − cost of goods (35%) − recurring costs − one-off spending. After every quarter you pick a Perk, hit or miss. Miss the Target and you also take a Strike. 3 Strikes = fired. After a quarter you beat the Target, you can pitch the board to wipe a Strike. On your last Strike you get one final pitch to keep your job.
 
 Score = total profit across the run (×1.5 if you reach the IPO).

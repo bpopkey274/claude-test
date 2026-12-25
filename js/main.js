@@ -6,9 +6,9 @@ import { PERKS, STYLES as PLAYSTYLES } from './perks.js';
 import { STYLES, icon, portrait, employee, setStyle } from '../art/index.js';
 import { esc, card, picture, choiceButton, quirkBadge } from './ui.js';
 import { openTestLink } from './testlinks.js';
-import { stageHtml, playResults } from './results.js';
+import { stageHtml, playResults, stepsHtml, contributionHtml } from './results.js';
 import { UNITS, STATS, STAT_SHORT, TRAITS, ROSTER_SOFT_CAP, STAFF_NEWS, unitScore, unitMembers, unitEffectText, contribution, signingCost, salaryOf, intelDef, payroll, slotCap, slotPrice, isOut, isBurnt, tenX } from './staff.js';
-import { startMusic, stopMusic, isPlaying, sfx } from './audio.js';
+import { startMusic, stopMusic, isPlaying, setRush, sfx } from './audio.js';
 
 const SAVE_KEY = 'ceo-sim-save-v1';
 const SCORES_KEY = 'ceo-sim-scores-v1';
@@ -16,7 +16,8 @@ const MUSIC_KEY = 'ceo-sim-music';
 const app = document.getElementById('app');
 let game = null;
 let tab = 'play';
-let anim = null; // the results animation while it plays: { stop }
+let anim = null; // the quarter while it plays out: { results, canTap, stop }
+let deafUntil = 0; // ignore taps until then: whoever was tapping to lead shouldn't pick a Perk by accident
 let seenLog = 0; // log entries the player has seen in the Feed tab
 let testing = false; // opened from a test link: never touch the saved run or the scores
 let musicWanted = localStorage.getItem(MUSIC_KEY) !== 'off';
@@ -78,6 +79,11 @@ async function share(seed, cls) {
 // ---------------------------------------------------------------- music
 function musicButton() {
   return `<button class="icon-btn ${musicWanted ? 'on' : ''}" data-act="music" aria-label="Toggle music">${icon(musicWanted ? 'ui:music-on' : 'ui:music-off')}</button>`;
+}
+function toggleMusic() {
+  musicWanted = !musicWanted;
+  localStorage.setItem(MUSIC_KEY, musicWanted ? 'on' : 'off');
+  if (musicWanted) startMusic(); else stopMusic();
 }
 function ensureMusic() {
   if (musicWanted && !isPlaying()) startMusic();
@@ -149,7 +155,7 @@ function hud() {
 // ---------------------------------------------------------------- PLAY tab
 function playTab() {
   const s = game.s;
-  if (anim) return perkStrip() + stageHtml(s.results);
+  if (anim) return perkStrip() + stageHtml({ s, isOut: (e) => isOut(game, e) }, anim.results, anim);
   let body = '';
   if (s.phase === 'draft') body = draftPanel();
   else if (s.phase === 'plan') body = planPanel();
@@ -498,7 +504,7 @@ function actionsPanel() {
     </div>
     <div class="row gap mt">
       ${s.perks.filter((id) => PERKS[id].use).map((id) => `<button class="btn" data-act="useperk" data-id="${id}" ${game.perkState(id).ok ? '' : 'disabled'}>${esc(PERKS[id].use.label.toUpperCase())}</button>`).join('')}
-      <button class="btn primary grow" data-act="end">END QUARTER ▸</button>
+      <button class="btn primary grow" data-act="end">RUN THE QUARTER ▸</button>
     </div>
   </div>`;
 }
@@ -528,6 +534,8 @@ function reportPanel() {
       <div class="kpi"><small>REVENUE</small><b>${fmt(h.revenue)}</b></div>
       <div class="kpi"><small>NEXT TARGET</small><b>${fmt(game.target(s.quarter + 1))}</b></div>
     </div>
+    ${contributionHtml(s.results, s)}
+    ${stepsHtml(s.results)}
     <details class="ledger"><summary>▸ SHOW THE BOOKS</summary>
       <table>
         <tr><td>Recurring revenue</td><td>${fmt(h.revenue - s.tempRev)}</td></tr>
@@ -696,7 +704,7 @@ function renderSelect() {
           : '<p class="muted">No runs yet. Score = total profit (x1.5 if you IPO).</p>'}
       </div>
       <details class="box"><summary class="step">▸ HOW TO PLAY</summary>
-        <p>Pick a Perk, then play up to ${MAX_QUARTERS} quarters. Each quarter: <b>1)</b> <b>Staff Up</b>: settle any Staff Drama, then fill your four departments (buy seats, hire, fire) using Intel about what's coming. <b>2)</b> a <b>Curveball</b> hits: pick a response, or use a CEO Power. <b>3)</b> play up to 2 <b>Moves</b>. <b>4)</b> <b>Results</b>. Every quarter you finish, pick another Perk to keep for the run. Miss the target and you also get a strike. After a good quarter you can pitch the board to wipe a strike. On your last strike you get one final pitch to keep your job.</p>
+        <p>Pick a Perk, then play up to ${MAX_QUARTERS} quarters. Each quarter: <b>1)</b> <b>Staff Up</b>: settle any Staff Drama, then fill your four departments (buy seats, hire, fire) using Intel about what's coming. <b>2)</b> a <b>Curveball</b> hits: pick a response, or use a CEO Power. <b>3)</b> play up to 2 <b>Moves</b>. <b>4)</b> <b>Results</b>: watch the quarter play out, and tap to lead. Each tap earns $1,000. Every quarter you finish, pick another Perk to keep for the run. Miss the target and you also get a strike. After a good quarter you can pitch the board to wipe a strike. On your last strike you get one final pitch to keep your job.</p>
         <p>Profit = revenue − cost of goods (35%) − recurring costs − one-off spending. Growth fades over time, so keep investing. Blow past a target and Wall Street raises the next one part of the way toward what you made.</p>
       </details>
     </main>`;
@@ -705,16 +713,20 @@ function renderSelect() {
 // ---------------------------------------------------------------- input
 app.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
-  if (anim && el?.dataset.act !== 'music') return anim.stop(); // tap anywhere to skip the results
+  if (performance.now() < deafUntil) return;
+  if (anim) { // the quarter is playing out: tapping is leading (results.js), so only Skip and the music work here
+    ensureMusic();
+    if (el?.dataset.act === 'skip') anim.stop();
+    if (el?.dataset.act === 'music') { toggleMusic(); el.outerHTML = musicButton(); }
+    return;
+  }
   if (!el || el.disabled) return;
   ensureMusic();
   const act = el.dataset.act;
   sfx('click');
 
   if (act === 'music') {
-    musicWanted = !musicWanted;
-    localStorage.setItem(MUSIC_KEY, musicWanted ? 'on' : 'off');
-    if (musicWanted) startMusic(); else stopMusic();
+    toggleMusic();
     return render();
   }
   if (act === 'start') {
@@ -742,6 +754,7 @@ app.addEventListener('click', (e) => {
     return window.scrollTo(0, 0);
   }
 
+  if (act === 'end') { if (game.s.phase === 'actions') playQuarter(game.rehearse(), true); return; }
   if (act !== 'fire') fireArmed = null;
   const phaseBefore = game.s.phase;
   const quartersBefore = game.s.history.length;
@@ -762,7 +775,6 @@ app.addEventListener('click', (e) => {
   else if (act === 'choose') game.chooseEvent(Number(el.dataset.i));
   else if (act === 'play') game.playCard(Number(el.dataset.i));
   else if (act === 'ability') game.useAbility(el.dataset.id);
-  else if (act === 'end') game.endQuarter();
   else if (act === 'perk') { game.choosePerk(el.dataset.id); sfx('perk'); }
   else if (act === 'next') game.nextQuarter();
   else if (act === 'perkinfo') sheet = { kind: 'perk', id: el.dataset.id };
@@ -770,21 +782,37 @@ app.addEventListener('click', (e) => {
 
   const s = game.s;
   if (phaseBefore !== s.phase) sheet = null;
-  if (s.history.length !== quartersBefore) {
-    const verdict = () => sfx(s.phase === 'over' ? (s.over.win ? 'perk' : 'bad') : s.results.hit ? 'good' : 'bad');
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) verdict();
-    else {
-      anim = {};
-      app.classList.add('playing');
-      render();
-      window.scrollTo(0, 0);
-      anim.stop = playResults(app, s.results, { sfx, verdict, done: () => { anim = null; app.classList.remove('playing'); render(); window.scrollTo(0, 0); } });
-      return;
-    }
-  }
+  if (s.history.length !== quartersBefore) return playQuarter(s.results, false); // it ended without you: nothing to tap
   render();
   if (phaseBefore !== s.phase) scrollToStep();
 });
+
+/**
+ * Shows the quarter playing out. With `canTap` the results are a rehearsal: the quarter only ends for real when it's
+ * over, with your taps in it. Reloading half way puts you back on your Moves.
+ */
+function playQuarter(results, canTap) {
+  sheet = null;
+  anim = { results, canTap };
+  app.classList.add('playing');
+  render();
+  window.scrollTo(0, 0);
+  anim.stop = playResults(app, { s: game.s }, results, {
+    canTap, sfx, rush: setRush,
+    commit: (taps) => {
+      if (canTap) { game.endQuarter(taps); save(); }
+      return game.s.results;
+    },
+    verdict: (r) => { const { over } = game.s; sfx(over ? (over.win ? 'perk' : 'bad') : r.hit ? 'good' : 'bad'); },
+    done: (skipped) => {
+      anim = null;
+      if (!skipped) deafUntil = performance.now() + 450;
+      app.classList.remove('playing');
+      render();
+      window.scrollTo(0, 0);
+    },
+  });
+}
 
 /** Top of the page, except for a Curveball: its picture, story and choices should fit on one screen. */
 function scrollToStep() {

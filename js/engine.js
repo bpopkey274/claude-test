@@ -3,6 +3,7 @@ import { CEOS } from './ceos.js';
 import { ACTIONS, EVENTS, SCANDAL_EVENT, PENDING, companyName } from './content.js';
 import { PERKS } from './perks.js';
 import { BOARD_APPROACHES } from './board.js';
+import { countTaps, tapMoney } from './contribution.js';
 import * as Staff from './staff.js';
 
 export const MAX_QUARTERS = 12;
@@ -503,14 +504,25 @@ export class Game {
     this.from(`power:${id}`, () => ab.use(this));
   }
 
-  endQuarter() {
+  /** How this quarter ends if the CEO does nothing, with the same rolls the real one will use. Doesn't change the run. */
+  rehearse() {
+    const h = new Game(JSON.parse(JSON.stringify(this.s)));
+    h.endQuarter();
+    return h.s.results;
+  }
+
+  /** `taps`: how often the player tapped while the quarter played out. Each one is worth very little (contribution.js). */
+  endQuarter(taps = 0) {
     const s = this.s;
     if (s.phase !== 'actions') return;
+    const counted = s.lockedOut ? 0 : countTaps(taps);
+    const earned = tapMoney(counted);
 
     const staff = Staff.applyStaff(this);
     const staffGrowth = staff.growth;
     this.from(this.ceoId, () => this.cls.onEndQuarter?.(this));
     if (this.has('think_tank')) this.meter(5);
+    if (earned) this.overhead(-earned, 'Your personal contribution');
 
     // Low morale = attrition
     if (s.morale < 15) {
@@ -534,7 +546,7 @@ export class Game {
     const hit = profit >= target;
 
     s.history.push({ q: s.quarter, revenue: r2(qRev), costs: r2(cogs + s.costs + s.tempCost), cogs: r2(cogs), fixed: r2(s.costs), oneOff: r2(s.tempCost), profit: r2(profit), target, hit, growth: effGrowth });
-    s.results = this.breakdownSteps(profit, target, productRev, staff);
+    s.results = { ...this.breakdownSteps(profit, target, productRev, staff, earned), taps: counted, earned, moments: staff.moments };
     s.totalProfit += profit;
     s.lastProfit = profit;
     const oldComp = s.comp;
@@ -572,7 +584,7 @@ export class Game {
   }
 
   /** The quarter as a list of steps that add up exactly to the profit: the bills first, then everything that pays them. */
-  breakdownSteps(profit, target, productRev, { scores, parts, sales, ops }) {
+  breakdownSteps(profit, target, productRev, { scores, parts, sales, ops }, earned) {
     const s = this.s;
     const net = 1 - s.varCost;
     const perkSteps = Object.entries(s.perkMoney).map(([id, amount]) => ({ kind: 'perk', id, amount }));
@@ -585,11 +597,12 @@ export class Game {
     const perkRev = ['badpress', 'synergy'].reduce((a, id) => a + (s.perkMoney[id] || 0), 0); // already inside tempRev
     const deals = (s.tempRev - sales) * net - perkRev;
     const steps = [
-      { kind: 'bills', amount: profit - business - deals - deptSum - perkSum },
+      { kind: 'bills', amount: profit - business - deals - deptSum - perkSum - earned },
       { kind: 'business', amount: business },
       ...(Math.abs(deals) > 0.005 ? [{ kind: 'deals', amount: deals }] : []),
       ...depts,
       ...perkSteps,
+      ...(earned ? [{ kind: 'you', amount: earned }] : []),
     ];
     return { profit, target, hit: profit >= target, steps: steps.map((x) => ({ ...x, amount: r2(x.amount), ...(x.kind === 'dept' ? { gross: r2(x.gross) } : {}) })) };
   }

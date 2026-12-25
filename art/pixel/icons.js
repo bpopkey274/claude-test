@@ -56,4 +56,6 @@ export const icons = {
   'ui:armed': '☝', 'ui:board': '🏛️', 'ui:challenge': '⚔', 'ui:believer': '♥', 'ui:devoted': '🕯',
   'ui:hit': '✅', 'ui:miss': '❌', 'ui:pay': '🪂', 'ui:quit': '🚪', 'ui:hire': '🤝',
   'ui:fired': '📦', 'ui:growth': '📈', 'ui:missing': '🖼️',
+  'ui:bill': '🧾', 'ui:wallstreet': '🐂',
+  'ui:coin': '<svg width="16" height="16" viewBox="0 0 8 8" shape-rendering="crispEdges"><path d="M2 0h4v1h1v1h1v4H7v1H6v1H2V7H1V6H0V2h1V1h1z" fill="#17111f"/><path d="M2 1h4v1h1v4H6v1H2V6H1V2h1z" fill="#f7c844"/><path d="M3 2h1v4H3z" fill="#fff3b0"/><path d="M5 2h1v4H5z" fill="#b9862a"/></svg>',
 };

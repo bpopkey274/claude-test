@@ -32,6 +32,8 @@ import { ACTIONS, EVENTS, SCANDAL_EVENT, PENDING } from '../js/content.js';
 import { PERKS, STYLES } from '../js/perks.js';
 import { STAFF_NEWS, INTEL, UNIT_IDS, payroll } from '../js/staff.js';
 import { BOARD_APPROACHES } from '../js/board.js';
+import { TAP_MAX, tapMoney, countTaps, WORK, IDLE, ABSENT, REVIEWS } from '../js/contribution.js';
+import { playout, playoutMs } from '../js/playout.js';
 import { artChecks } from './art-checks.js';
 import { POLICIES, playRun, continueRun } from './policies.js';
 
@@ -84,6 +86,9 @@ function voiceChecks() {
     add(e.id, e.text);
     e.choices.forEach((c) => { add(e.id, c.label); add(e.id, c.desc); });
   }
+  for (const i of INTEL) { if (!i.yes || !i.no) fail(`intel ${i.id} needs a yes and a no line`); add(`intel ${i.id}`, i.yes); add(`intel ${i.id}`, i.no); }
+  [...WORK, IDLE, ABSENT].forEach((w) => { add('contribution', w.did); add('contribution', w.says); });
+  Object.values(REVIEWS).flat().forEach((x) => add('contribution', x));
   for (const [where, line] of lines) if (line.includes('!')) fail(`${where} has an exclamation mark: "${line}"`);
 }
 
@@ -268,9 +273,34 @@ function forecastChecks() {
   }
 }
 
+/** The quarter playing out: the rehearsal must tell the truth, and tapping may add its tiny amount and nothing else. */
+function playoutChecks() {
+  const MAX_SHARE = 0.07; // of the Target: what a full quarter of tapping may be worth, even in Q1
+  for (const cls of CLASSES) for (let i = 0; i < 5; i++) {
+    playRun(cls, `playout-${i}`, POLICIES.greedy, { onStep: (g) => {
+      if (g.s.phase !== 'actions') return;
+      const at = `${cls}/playout-${i} Q${g.s.quarter}`;
+      const before = JSON.stringify(g.s);
+      const r = g.rehearse();
+      if (JSON.stringify(g.s) !== before) fail(`${at}: rehearse() changed the run`);
+      const end = (taps) => { const h = new Game(JSON.parse(before)); h.endQuarter(taps); return h.s; };
+      const idle = end(0); const busy = end(60); const cheat = end(1e9);
+      if (JSON.stringify(idle.results) !== JSON.stringify(r)) fail(`${at}: the rehearsal and the real quarter differ`);
+      if (Math.abs(busy.results.profit - r.profit - tapMoney(60)) > 1e-6) fail(`${at}: 60 taps changed the profit by ${busy.results.profit - r.profit}`);
+      if (cheat.results.taps !== TAP_MAX || tapMoney(TAP_MAX) > r.target * MAX_SHARE) fail(`${at}: tapping is worth too much`);
+      for (const big of [false, true]) {
+        const p = playout(r, { big });
+        if (Math.abs(p.total(1) - r.profit) > 1e-6) fail(`${at}: the race ends on ${p.total(1)}, profit is ${r.profit}`);
+        if (playoutMs(p) < 8000 || playoutMs(p) > 15000) fail(`${at}: the quarter plays for ${playoutMs(p)} ms, want 8 to 15 seconds`);
+      }
+    } });
+  }
+  for (const odd of [NaN, undefined, -5, 'x']) if (countTaps(odd) !== 0) fail(`${odd} taps should count as none`);
+}
+
 /** Same seed, same game in every browser: a random sort comparator breaks that, and so does Math.random(). */
 function seedChecks() {
-  for (const f of ['engine.js', 'content.js', 'staff.js', 'ceos.js', 'board.js', 'perks.js']) {
+  for (const f of ['engine.js', 'content.js', 'staff.js', 'ceos.js', 'board.js', 'perks.js', 'contribution.js', 'playout.js']) {
     const code = readFileSync(join(HERE, '../js', f), 'utf8');
     if (/sort\([^\n]*(rand|chance)\(/.test(code)) fail(`js/${f} shuffles with sort(): use g.shuffle()`);
     if (f !== 'engine.js' && code.includes('Math.random')) fail(`js/${f} uses Math.random(): use g.rand()`);
@@ -309,6 +339,7 @@ function invariantChecks() {
     } catch (e) { fail(`${cls}: save/load run threw: ${e.message}`); }
   }
   forecastChecks();
+  playoutChecks();
   seedChecks();
   const loop = moneyLoop();
   if (loop > BANDS.loopMax) fail(`The Axe is a money machine: hiring and firing alone earns $${loop.toFixed(2)}M a quarter (want ≤$${BANDS.loopMax}M)`);

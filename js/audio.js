@@ -33,6 +33,7 @@ let playing = false;
 let step = 0;
 let nextTime = 0;
 let timer = null;
+let rush = 1; // how much faster than usual the music plays
 
 function init() {
   if (ctx) return;
@@ -139,7 +140,7 @@ function scheduler() {
   while (nextTime < ctx.currentTime + 0.25) {
     scheduleStep(step, nextTime);
     step = (step + 1) % 64;
-    nextTime += STEP;
+    nextTime += STEP / rush;
   }
 }
 
@@ -157,15 +158,21 @@ export function stopMusic() {
   clearInterval(timer);
 }
 
+/** Speeds the music up (1.5) for the end of a quarter, and back down (1). */
+export function setRush(x) {
+  rush = x;
+}
+
 export function isPlaying() {
   return playing;
 }
 
-/** Short 8-bit sound effects: 'click' | 'good' | 'bad' | 'perk' | 'step' | 'lit'. `n` raises the pitch of the last two. */
+/** Short 8-bit sound effects: 'click' | 'good' | 'bad' | 'perk' | 'step' | 'lit' | 'tap'. `n` moves the pitch of the last three. */
 export function sfx(kind, n = 0) {
   if (!ctx || ctx.state !== 'running') return;
   const t = ctx.currentTime + 0.01;
   if (kind === 'click') tone('square', 880, t, 0.05, 0.25, sfxBus);
+  else if (kind === 'tap') tone('square', midi([69, 72, 76, 72][n % 4]), t, 0.04, 0.14, sfxBus);
   else if (kind === 'step') tone('square', midi(57 + Math.min(n, 12) * 2), t, 0.09, 0.2, sfxBus);
   else if (kind === 'lit') [0, 7, 12].forEach((d, i) => tone('triangle', midi(69 + Math.min(n, 12) + d), t + i * 0.04, 0.08, 0.4, sfxBus));
   else if (kind === 'good') [72, 76, 79, 84].forEach((n, i) => tone('square', midi(n), t + i * 0.07, 0.09, 0.25, sfxBus));

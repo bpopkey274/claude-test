@@ -7,6 +7,7 @@ You play **Moves**, you keep **Perks**, people have **Quirks**, and **Curveballs
 | Run | one full game, up to 12 quarters | `Game` |
 | Quarter | Staff Up, Curveball, Moves, Results | `s.quarter`, `s.phase` |
 | Target | the profit you must make this quarter | `g.target()` |
+| Contribution | what you add by tapping while the quarter plays out: $1,000 a tap | `contribution.js`, `results.earned` |
 | Strike | one missed Target | `s.strikes` |
 | Board Meeting | your pitch to wipe a Strike | `board.js` |
 | Move | what you play in step 3 | `ACTIONS` |

@@ -542,16 +542,16 @@ export function resolveStaffNews(g, idx, choiceIdx) {
 
 // ---------------------------------------------------------------- intel (forecasts)
 export const INTEL = [
-  { id: 'window', unit: 'product', kind: 'opp', title: 'Market window opening', scene: 'An office window with a sale sign on the other side', win: '+2% growth, permanently', apply: (g, ok) => ok && g.growth(0.02) },
-  { id: 'rival', unit: 'product', kind: 'threat', title: 'Rival launch rumored', scene: "A rocket under a tarp in a neighbour's yard", lose: '−1.5% growth', apply: (g, ok) => !ok && g.growth(-0.015) },
-  { id: 'whale', unit: 'sales', kind: 'opp', title: 'Whale prospect in play', scene: 'A tail fin passing the conference room window', win: '+20% revenue this quarter', apply: (g, ok) => ok && g.tempRevPct(0.2, 'Whale landed (intel)') },
-  { id: 'churn', unit: 'sales', kind: 'threat', title: 'Key account wobbling', scene: 'A customer with one foot already out of the revolving door', lose: 'Revenue −5%', apply: (g, ok) => !ok && g.revPct(-0.05) },
-  { id: 'servers', unit: 'ops', kind: 'threat', title: 'Servers are on fire (literally)', scene: 'A server rack toasting marshmallows on itself', lose: 'Revenue −5%, −6 morale', apply: (g, ok) => { if (!ok) { g.revPct(-0.05); g.morale(-6); } } },
-  { id: 'supplier', unit: 'ops', kind: 'opp', title: 'Supplier contract up for renewal', scene: 'A fountain pen resting on a very long contract', win: 'Recurring costs −5%', apply: (g, ok) => ok && g.costsPct(-0.05) },
-  { id: 'probe', unit: 'legal', kind: 'threat', title: 'Regulator sniffing around', scene: 'A periscope coming up through the boardroom table', lose: '$2.5M fine, −6 rep', apply: (g, ok) => { if (!ok) { g.overhead(2.5, 'Regulator fine (intel)'); g.rep(-6); } } },
-  { id: 'troll', unit: 'legal', kind: 'threat', title: 'Patent troll circling', scene: 'A troll under a bridge made of patents', lose: '$2M settlement', apply: (g, ok) => !ok && g.overhead(2, 'Patent troll (intel)') },
-  { id: 'keynote', unit: 'sales', kind: 'opp', title: 'Keynote slot at a big conference', scene: 'An empty stage with one very expensive microphone', win: '+8 rep, +10% revenue this quarter', apply: (g, ok) => { if (ok) { g.rep(8); g.tempRevPct(0.1, 'Keynote buzz (intel)'); } } },
-  { id: 'audit', unit: 'legal', kind: 'opp', title: 'Clean-audit tax credit available', scene: 'A spotless ledger with a gold star on it', win: '+$2.5M', apply: (g, ok) => ok && g.tempRev(2.5, 'Tax credit (intel)') },
+  { id: 'window', unit: 'product', kind: 'opp', title: 'Market window opening', scene: 'An office window with a sale sign on the other side', yes: 'Shipped through it. Facilities has questions.', no: 'It was a window. It is now a wall.', win: '+2% growth, permanently', apply: (g, ok) => ok && g.growth(0.02) },
+  { id: 'rival', unit: 'product', kind: 'threat', title: 'Rival launch rumored', scene: "A rocket under a tarp in a neighbour's yard", yes: 'Theirs launched. Ours launched first and louder.', no: 'Theirs has a dark mode. Ours has a roadmap.', lose: '−1.5% growth', apply: (g, ok) => !ok && g.growth(-0.015) },
+  { id: 'whale', unit: 'sales', kind: 'opp', title: 'Whale prospect in play', scene: 'A tail fin passing the conference room window', yes: 'It signed. It would like a bigger tank.', no: 'It swam past. Sales waved.', win: '+20% revenue this quarter', apply: (g, ok) => ok && g.tempRevPct(0.2, 'Whale landed (intel)') },
+  { id: 'churn', unit: 'sales', kind: 'threat', title: 'Key account wobbling', scene: 'A customer with one foot already out of the revolving door', yes: 'Talked back in through the revolving door.', no: 'They have left. The door is still turning.', lose: 'Revenue −5%', apply: (g, ok) => !ok && g.revPct(-0.05) },
+  { id: 'servers', unit: 'ops', kind: 'threat', title: 'Servers are on fire (literally)', scene: 'A server rack toasting marshmallows on itself', yes: 'Put out with a policy. And an extinguisher.', no: 'The fire has been given a ticket number.', lose: 'Revenue −5%, −6 morale', apply: (g, ok) => { if (!ok) { g.revPct(-0.05); g.morale(-6); } } },
+  { id: 'supplier', unit: 'ops', kind: 'opp', title: 'Supplier contract up for renewal', scene: 'A fountain pen resting on a very long contract', yes: 'Renewed. We were the ones holding the pen.', no: 'Auto-renewed. For nine years.', win: 'Recurring costs −5%', apply: (g, ok) => ok && g.costsPct(-0.05) },
+  { id: 'probe', unit: 'legal', kind: 'threat', title: 'Regulator sniffing around', scene: 'A periscope coming up through the boardroom table', yes: 'The periscope has gone back down.', no: 'He has found the filing cabinet.', lose: '$2.5M fine, −6 rep', apply: (g, ok) => { if (!ok) { g.overhead(2.5, 'Regulator fine (intel)'); g.rep(-6); } } },
+  { id: 'troll', unit: 'legal', kind: 'threat', title: 'Patent troll circling', scene: 'A troll under a bridge made of patents', yes: 'Read our terms and went back under the bridge.', no: 'He walked out with $2M and the good chair.', lose: '$2M settlement', apply: (g, ok) => !ok && g.overhead(2, 'Patent troll (intel)') },
+  { id: 'keynote', unit: 'sales', kind: 'opp', title: 'Keynote slot at a big conference', scene: 'An empty stage with one very expensive microphone', yes: 'Standing ovation. The chairs were already gone.', no: 'The microphone was on the whole time.', win: '+8 rep, +10% revenue this quarter', apply: (g, ok) => { if (ok) { g.rep(8); g.tempRevPct(0.1, 'Keynote buzz (intel)'); } } },
+  { id: 'audit', unit: 'legal', kind: 'opp', title: 'Clean-audit tax credit available', scene: 'A spotless ledger with a gold star on it', yes: 'Spotless. The auditor kept a copy for himself.', no: 'The ledger had a lunch on it.', win: '+$2.5M', apply: (g, ok) => ok && g.tempRev(2.5, 'Tax credit (intel)') },
 ];
 
 export function intelNeed(q) {
@@ -577,13 +577,17 @@ export function intelDef(id) {
 }
 
 // ---------------------------------------------------------------- end of quarter
-/** Applies staffing results and employee growth. Returns what each department did, including the growth Product adds. */
+/** Applies staffing results and employee growth. Returns what each department did, including the growth Product adds,
+    and the moments worth showing while the quarter plays out: { id, unit, ok, title, line, amount, emp }. */
 export function applyStaff(g) {
   const s = g.s;
   const pay = payroll(g);
   if (pay) g.overhead(pay, `Payroll (${s.staff.length} staff)`);
 
   const ideating = s.staff.filter((e) => e.trait === 'visionary' && e.unit === 'product' && !isOut(g, e) && g.chance(0.25)).map((e) => e.id);
+  const moments = [];
+  const seen = []; // smaller moments, shown after the Intel if there's room
+  ideating.forEach((id) => seen.push({ id: 'quirk:visionary', unit: 'product', ok: false, title: `${s.staff.find((e) => e.id === id).name} is ideating`, line: 'Nothing shipped.', amount: 0 }));
   ideating.forEach((id) => g.log(`${s.staff.find((e) => e.id === id).name} spent the quarter "ideating." Nothing shipped.`, 'bad', 'quirk:visionary'));
 
   const scores = {};
@@ -602,7 +606,10 @@ export function applyStaff(g) {
   (s.forecasts || []).forEach((f) => {
     const def = intelDef(f.id);
     const ok = scores[f.unit] >= f.need;
+    const worth = () => (s.tempRev + s.revenue) * (1 - s.varCost) - s.tempCost;
+    const before = worth();
     g.from(`intel:${def.id}`, () => def.apply(g, ok));
+    moments.push({ id: `intel:${def.id}`, unit: f.unit, ok, title: def.title, line: ok ? def.yes : def.no, amount: r2(worth() - before) });
     if (def.kind === 'opp') g.log(ok ? `INTEL PAID OFF: ${def.title}. ${def.win}.` : `Missed: ${def.title} (${UNITS[f.unit].name} ${scores[f.unit]}/${f.need}).`, ok ? 'good' : 'info', `intel:${def.id}`);
     else g.log(ok ? `Threat handled: ${def.title}.` : `${def.title}: ${UNITS[f.unit].name} wasn't ready (${scores[f.unit]}/${f.need}). ${def.lose}.`, ok ? 'good' : 'bad', `intel:${def.id}`);
   });
@@ -630,18 +637,21 @@ export function applyStaff(g) {
     if (e.trait === 'vibes') g.morale(4);
     if (e.trait === 'workaholic' && e.unit) g.morale(-1);
     if (e.trait === 'diva' && !e.unit) { g.morale(-4); g.log(`${e.name} is sulking on the bench.`, 'bad', 'quirk:diva'); }
-    if (e.trait === 'lucky' && g.chance(0.12)) { g.tempRev(3, `${e.name}'s dumb luck`); g.log(`${e.name} accidentally closed a $3M deal while looking for the bathroom.`, 'good', 'quirk:lucky'); }
+    if (e.trait === 'lucky' && g.chance(0.12)) { g.tempRev(3, `${e.name}'s dumb luck`); g.log(`${e.name} accidentally closed a $3M deal while looking for the bathroom.`, 'good', 'quirk:lucky'); seen.unshift({ id: 'quirk:lucky', unit: e.unit || 'sales', ok: true, title: `${e.name} closed a deal`, line: 'They were looking for the bathroom.', amount: r2(3 * (1 - s.varCost)), emp: e.id }); }
     growEmployee(g, e);
   });
 
   // poaching
   if (!g.cls.noPoaching) {
     [...s.staff].forEach((e) => {
-      if (g.chance(poachRisk(g, e))) leaves(g, e, `${e.name} was poached by a competitor. They left a farewell GIF.`);
+      const { unit } = e;
+      if (!g.chance(poachRisk(g, e))) return;
+      const left = leaves(g, e, `${e.name} was poached by a competitor. They left a farewell GIF.`);
+      if (left && unit) seen.push({ id: 'ui:quit', unit, ok: false, title: `${e.name} was poached`, line: 'They left a farewell GIF.', amount: 0, emp: e.id });
     });
   }
 
-  return { growth: diminish(scores.product) * PRODUCT_GROWTH, scores, parts, sales, ops };
+  return { growth: diminish(scores.product) * PRODUCT_GROWTH, scores, parts, sales, ops, moments: [...moments, ...seen] };
 }
 
 /** Tenure: people get better the longer they stay in the same job, and ask for raises. */

@@ -56,6 +56,8 @@ Judge a change with `--runs 50`. Ten runs is only good for spotting crashes. Sav
 | Technoking Targets are 30% higher | Pays for the two changes above. |
 | Patriarch Targets climb an extra 5 points a quarter (`targetClimb`) | 40% higher from Q1 meant losing early and coasting late. This fits the long game. |
 | Emperor Targets are 50% higher | They won too often on autopilot. It's in their Weaknesses, so you know before you pick. |
+| Tapping while the quarter plays out earns $1,000 a tap, 100 taps at most | You should feel busy and matter very little. That's the joke. It can still tip a very close quarter, and the CEO will never let it go. |
+| The forecast stays exact | Tension comes from watching it happen, not from hiding numbers. |
 | Results are a list of steps that add up to the profit | The animation, the evals and the player all see the same sum. |
 | Content and art are separate | Text, rules and pictures change at different speeds, and by different hands. |
 

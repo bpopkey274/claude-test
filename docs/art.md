@@ -37,6 +37,8 @@ art/pixel/sprites.js    CEO portraits and employee faces, and what "blond" or "t
 art/memo/               a second, much simpler style
 ```
 
+A style also draws `desk(on)`, for the office while a quarter plays out.
+
 If a picture is missing, the game shows the icon. If that's missing too, it shows a placeholder with the scene.
 
 ## Adding a style
