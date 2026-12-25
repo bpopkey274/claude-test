@@ -418,7 +418,7 @@ button.card:active:not(:disabled) { transform: translateY(3px); }
 .flying svg { display: block; }
 .flying.bill { font-size: var(--t8); }
 .pop { position: absolute; z-index: 4; pointer-events: none; font: bold var(--t3) var(--body); font-style: normal; background: var(--well); padding: 1px 6px; animation: rise 1.2s forwards; }
-.race .pop { left: 50%; top: 22px; margin-left: -50px; white-space: nowrap; }
+.race .pop { right: 0; bottom: 26px; white-space: nowrap; } /* over the empty end of the track, clear of the numbers */
 .perk-pop { right: 6px; top: 4px; font: var(--t2) var(--head); color: var(--on-good); background: var(--good); }
 
 .lead { flex: none; }

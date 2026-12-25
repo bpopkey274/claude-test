@@ -5,7 +5,7 @@ export const icons = {
   // CEO Powers
   'power:pivot': '🔄', 'power:charisma': '✨', 'power:hijack': '📡', 'power:override': '☝️', 'power:post': '📱',
   'power:firstprinciples': '🧨', 'power:hardcore': '💀', 'power:shadow': '🕸️', 'power:whisper': '🗝️', 'power:capture': '📚',
-  // Moves
+  // Actions
   'action:marketing': '📣', 'action:headhunter': '🕵️', 'action:training': '🎓', 'action:layoffs': '🔪',
   'action:prices': '💸', 'action:offsite': '🧘', 'action:raise': '🏦', 'action:acquire': '🤝', 'action:corners': '✂️',
   'action:lobby': '🏛️', 'action:ai': '🤖', 'action:accounting': '📊', 'action:techdebt': '🛠️', 'action:expand': '🌍',

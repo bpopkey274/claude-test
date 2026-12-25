@@ -24,7 +24,7 @@ export const CEOS = {
     difficulty: 'Fast start · easily bored',
     meter: { label: 'Hype' },
     pros: [
-      'Relaunching costs half, and gives +12 Hype.',
+      'Relaunching costs half, and gives +8 Hype.',
       'Hype makes products in Launch and Boom earn more: +25% at 100, nothing at 50.',
       'Pivot! turns a product into a different one, back in Launch.',
     ],
@@ -40,7 +40,7 @@ export const CEOS = {
     fade: 2,
     init(g) { Object.assign(g.s.c, { meter: 70, clock: null, credibility: 3, pivots: 0 }); },
     earnMult: (g, p, st) => (st === 'launch' || st === 'boom' ? 1 + (g.s.c.meter - 50) / 200 : 1),
-    onRelaunch: (g) => g.meter(12),
+    onRelaunch: (g) => g.meter(8),
     onEnd(g) {
       const { c } = g.s;
       g.meter(g.has('hypeman') ? -4 : -8);
@@ -229,6 +229,7 @@ export const CEOS = {
       {
         id: 'firstprinciples', name: 'First Principles', scene: 'An office building taken apart and laid out neatly on the lawn', when: ['plan'], cooldown: 3, target: 'product',
         desc: 'Take a product apart. 65%: it is 60% bigger, all run. 35%: it goes to the graveyard. Every third quarter.',
+        can: (g) => g.s.products.length > 1 || 'Your only product',
         run(g, p) {
           if (g.luck(0.65)) { g.bigger(p, 0.6); g.log(`You rebuilt ${productName(p)} in a weekend. It has fewer parts. Nobody is asking which.`, 'good'); } else g.kill(p, `You took ${productName(p)} apart. There were parts left over. All of them.`);
         },

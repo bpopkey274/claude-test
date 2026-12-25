@@ -69,7 +69,7 @@ const BANDS = {
   styleWinMax: 85, // ...but not nearly always
   loopMax: 0.35, // laying everybody off, and nothing else, may earn this share of a quarter with every Axe Perk
   cardShareMax: 0.12, // no single random Action should be more than 12% of everything the smart bot does...
-  relaunchShareMax: 0.3, // ...and the one that's always there may be this much
+  relaunchShareMax: { pivot: 0.4 }, // ...and the one that's always there may be 0.3, or more for a CEO who is about that: Pivot King's products fade twice as fast
 };
 
 let failures = 0;
@@ -310,6 +310,24 @@ function moneyLoop() {
   return worst;
 }
 
+/** The Plan and the Run have to cope with a company that has nothing to sell, and nobody to sell it. */
+function emptyCompanyChecks() {
+  for (const cls of CLASSES) for (let i = 0; i < 12; i++) {
+    const g = Game.newRun(cls, `empty-${i}`);
+    g.choosePerk(g.s.perkChoices[0]);
+    g.s.products = []; g.s.cash = 50;
+    g.s.people = i % 3 ? g.s.people.map((e) => ({ ...e, on: null })) : [];
+    try {
+      g.forecast();
+      g.s.offers.forEach((_, n) => g.whyNotOffer(n));
+      g.powers('plan').forEach((a) => g.whyNotPower(a));
+      g.run();
+      while (g.s.stop) { const open = g.choices().flatMap((c, n) => (c.locked ? [] : [n])); g.answer(open[i % open.length]); }
+      g.endQuarter(10);
+    } catch (e) { fail(`${cls}/empty-${i}: ${e.message}`); }
+  }
+}
+
 /** The number on the Plan screen: looking must not change the run, and nothing happening must end exactly there. */
 function forecastChecks() {
   for (const cls of CLASSES) for (let i = 0; i < 5; i++) {
@@ -399,6 +417,7 @@ function invariantChecks() {
     } catch (e) { fail(`${cls}: save/load run threw: ${e.message}`); }
   }
   forecastChecks();
+  emptyCompanyChecks();
   playoutChecks();
   seedChecks();
   const loop = moneyLoop();
@@ -584,7 +603,7 @@ async function balance() {
     if (g.medRatio > BANDS.medianRatioMax) warn(`${cls}: runaway economy, final profit is ${g.medRatio}× target (want ≤${BANDS.medianRatioMax})`);
     if (g.boardWin < BANDS.boardWinMin || g.boardWin > BANDS.boardWinMax) warn(`${cls}: wins ${g.boardWin}% of Board Meetings (want ${BANDS.boardWinMin} to ${BANDS.boardWinMax}%)`);
     const always = g.topCards.find(([k]) => k === 'relaunch');
-    if (always && always[1] > BANDS.relaunchShareMax && RUNS >= 10) warn(`${cls}: relaunching is ${pct(always[1])}% of all Actions taken (want ≤${pct(BANDS.relaunchShareMax)}%)`);
+    if (always && always[1] > (BANDS.relaunchShareMax[cls] ?? 0.3) && RUNS >= 10) warn(`${cls}: relaunching is ${pct(always[1])}% of all Actions taken (want ≤${pct(BANDS.relaunchShareMax[cls] ?? 0.3)}%)`);
     const top = g.topCards.find(([k]) => !['relaunch', 'launch', 'squeeze'].includes(k));
     if (top && top[1] > BANDS.cardShareMax && RUNS >= 10) warn(`${cls}: "${top[0]}" is ${pct(top[1])}% of all Actions taken: may be a must-pick`);
   }

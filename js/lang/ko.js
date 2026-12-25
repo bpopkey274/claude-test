@@ -1022,7 +1022,7 @@ export default {
     // ---------- The CEOs (ceos.js)
     'Everything you make is new, or about to be new again. Relaunch early, relaunch often, and stay ahead of the invoice.': '귀하가 만드는 것은 모두 새것이거나, 곧 다시 새것이 됩니다. 일찍, 자주 재출시하고 청구서보다 앞서가세요.',
     'Fast start · easily bored': '빠른 출발 · 쉽게 싫증',
-    'Relaunching costs half, and gives +12 Hype.': '재출시 비용이 절반이고, 화제성이 12 오릅니다.',
+    'Relaunching costs half, and gives +8 Hype.': '재출시 비용이 절반이고, 화제성이 8 오릅니다.',
     'Hype makes products in Launch and Boom earn more: +25% at 100, nothing at 50.': '화제성이 높으면 출시·전성기 제품이 더 법니다. 100이면 +25%, 50이면 0%입니다.',
     'Pivot! turns a product into a different one, back in Launch.': "'피벗!'은 제품을 다른 제품으로 바꿔 출시 단계로 되돌립니다.",
     'Easily bored: your products fade twice as fast.': '쉽게 싫증을 냅니다: 제품이 두 배 빨리 쇠퇴합니다.',
@@ -1101,6 +1101,7 @@ export default {
     'spending money': '돈 쓰기',
     'cutting corners': '편법',
     'Walked past a desk.': '책상 옆을 지나갔습니다.',
+    'Your only product': '하나뿐인 제품',
 
     // ---------- Curveballs (content.js)
     "A bear in a three-piece suit sitting behind the CEO's desk": 'CEO 책상에 앉은 정장 차림의 곰',

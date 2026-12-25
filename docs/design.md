@@ -1,10 +1,31 @@
 # Design
 
-Goal: every run feels different, the end of a quarter is exciting, and the game is properly funny.
+Goal: every run feels different, you remember who worked for you, the end of a quarter is exciting, and the game is properly funny.
+
+## How a quarter works
+
+1. **Plan.** Put your people on your products and take 3 Actions. The forecast moves with every tap.
+2. **Run.** 13 weeks in 8 to 15 seconds. It stops for a Curveball and for a Staff Drama, and your answer counts from that week on.
+3. **After.** The results, then good news one screen at a time: a promotion, someone new, the Board Meeting (Q4 and Q8), a Perk.
+
+What a product earns is a multiplication: its size, its stage, the people on it, headcount, morale and rep, its odd rule, Perks. The product's sheet shows every factor. Profit is what the products earn minus pay, plus one-offs. Actions are paid in cash and never touch the profit.
+
+## What makes a good Action
+
+There are 60, and you see 6 random ones a quarter: 2 for products, 2 for people (one is usually a hire), 2 for the company. Launching, relaunching and adding a subscription take an Action too, but are always there.
+
+- It's a trade or a bet. If you'd always take it, it's not an Action, it's a bonus.
+- It has one or two effects, and you can see them on the card.
+- Somebody loves it and somebody hates it (`tags`). That's how a company-wide decision becomes personal.
+- It can be right in Q2 and wrong in Q7.
+
+## What makes a good product
+
+One odd rule that changes who you put on it or what you do to it. "Earns more" is not a rule. "Earns double while morale is under 40" is.
 
 ## What makes a good Perk
 
-- It changes what you **do**, not just what you have. "+2% growth" is a coupon. "Firing earns money" is a plan.
+- It changes what you **do**, not just what you have. "+2% growth" is a coupon. "Layoffs earn money" is a plan.
 - You can say what it wants in one sentence.
 - It gets better next to at least one other Perk, and awkward next to another.
 - It has a cost, a limit or a condition, so it isn't right for every run.
@@ -16,12 +37,14 @@ A run should lean toward one of these by the middle:
 
 | Playstyle | The idea |
 |---|---|
-| The Axe | Hire, fire, repeat. People are a renewable resource. |
+| The Axe | Headcount is a number. It can go down. |
 | The Closet | Scandals are a business model. |
 | The Tiny Team | Fewer people, bigger titles. |
 | The Candle | Rest is a competitor's strategy. |
+| The Relaunch | It isn't old. It's back. |
+| The Graveyard | We're best known for what we stopped. |
 
-Each has three Perks, marked with a `style` in `js/perks.js`. You pick one of three before Q1, always from three different playstyles. After that, Perks from a playstyle you already have are offered 1.8 times as often. The other 11 Perks belong to no playstyle.
+Each has three Perks, marked with a `style` in `js/perks.js`. You pick one of three before Q1, always from three different playstyles, and one after every quarter but the last. Perks from a playstyle you already have are offered 2.2 times as often. The other 11 Perks belong to no playstyle.
 
 The evals print a win rate per Perk and per playstyle, and force every pair inside a playstyle as an opening. They warn if one Perk is far above the rest, a playstyle almost never wins, or a pair nearly always does. Win rates for "owned" are flattered (long runs collect more Perks), so compare Perks with each other, not with the overall rate.
 
@@ -33,7 +56,8 @@ The bands are in `BANDS` in `tests/evals.js`, and that's the only place they're 
 - No CEO is far easier than the others.
 - Random tapping and doing nothing rarely win.
 - Few runs die in the first four quarters.
-- No single Move is a must-pick, and the economy doesn't run away.
+- The Board says no often enough to be worth preparing for.
+- No single Action is a must-pick, and the economy doesn't run away.
 
 Judge a change with `--runs 50`. Ten runs is only good for spotting crashes. Save a new baseline when a change is meant to move the numbers.
 
@@ -41,26 +65,26 @@ Judge a change with `--runs 50`. Ten runs is only good for spotting crashes. Sav
 
 | Decision | Why |
 |---|---|
-| Wall Street raises the bar 40% of the way toward a big quarter | One lucky quarter shouldn't carry the run, but should still feel good. |
-| Growth drifts back and counts half above 6% | Without it, compounding decided every run by Q6. |
-| Departments count half above 40 points | Makes spreading people out a real choice. |
-| Strikes go to a Board Meeting before you're fired | Losing should come with one last bad idea. |
+| 8 quarters, not 12 | 12 was too long, and the last ones felt the same. |
+| Products instead of Departments | You can like a toaster. Nobody ever liked Ops. A product is born, booms and fades, so the plan has to change every quarter. |
+| 8 people with names, and headcount as one number | You can't get attached to forty people, and you can't lay off forty people you're attached to. The Axe needs a crowd, the drama needs a face. |
+| Up to 3 people on a product, each adding less than the one before | One per product left a hole whenever somebody was poached or burned out. |
+| People learn by doing, and the right job teaches faster | The person you kept since Q1 should be the best you have. |
+| 3 Actions, not 2 | Launching and relaunching take one as well. With 2, the random ones were never worth it. |
+| Curveballs and Staff Drama interrupt the quarter | The quarter used to be a film about decisions you'd already made. Now some are made while it plays. |
+| Shareholders take half of every profit | With all of it, cash piled up by Q5 and prices stopped mattering. Losses are all yours, because they would be. |
+| Actions never come out of profit | Otherwise the best way to beat a Target is to do nothing. |
+| Two big Board Meetings instead of a small one after every Strike | It was a coin flip you could repeat. Now you know for four quarters who is coming and what they hate. |
+| Q8 ends at the Board, whatever the numbers say | The last quarter needs a last boss. |
+| You can't lose your only product | A company with nothing to sell has nothing to do either. |
+| A Vice President can turn up in a later run | A small thread between runs, without an upgrade tree. Never with a shared seed, so a challenge stays fair. |
+| Wall Street closes 45% of the gap after a big quarter | One lucky quarter shouldn't carry the run, but should still feel good. |
+| You pick a Perk after every quarter, hit or miss | A run that starts badly still gets to build a playstyle. |
+| You pick a Perk before Q1 | The run has a plan from the first tap. |
+| The Axe may earn 35% of a quarter's product money at most | Laying everybody off is a style, not an exploit. The evals check it. |
+| Pivot King may relaunch more than the others | Their products fade twice as fast. Relaunching is the character. |
+| Tapping while the quarter runs earns $1,000 a tap, 100 taps at most | You should feel busy and matter very little. That's the joke. It can still tip a very close quarter, and the CEO will never let it go. |
+| The forecast is exact when there is no luck in it, and absent when there is | Tension comes from watching it happen, not from hiding numbers. |
+| Shuffles use `g.shuffle()` | Sorting with a random comparator gave different games in different browsers. |
 | Codes stay, words change | Renaming ids breaks saves and seeds and helps nobody playing. |
-| You pick a Perk after every quarter, hit or miss | A run that starts badly still gets to build a playstyle, and doesn't fall further behind for it. |
-| You pick a Perk before Q1 | The run has a plan from the first tap, instead of from the first good quarter. |
-| Burned out is its own state | The Candle needs to tell burnout from a sabbatical. Both miss the quarter. |
-| The Axe pays for 3 firings a quarter | Hiring and firing everyone in sight earns under $1M a quarter. The evals check it. |
-| Shuffles use `g.shuffle()` | Sorting with a random comparator gave different games in different browsers, and favored some stats. |
-| Heat gives the Technoking growth, and legal fees only start above 40 Heat | Every other CEO's meter builds something. Heat only cost money, so the chaos never paid off. |
-| First Principles works better with a strong Product team | It was a coin flip you couldn't influence. Now skill helps. |
-| Technoking Targets are 30% higher | Pays for the two changes above. |
-| Patriarch Targets climb an extra 5 points a quarter (`targetClimb`) | 40% higher from Q1 meant losing early and coasting late. This fits the long game. |
-| Emperor Targets are 50% higher | They won too often on autopilot. It's in their Weaknesses, so you know before you pick. |
-| Tapping while the quarter plays out earns $1,000 a tap, 100 taps at most | You should feel busy and matter very little. That's the joke. It can still tip a very close quarter, and the CEO will never let it go. |
-| The forecast stays exact | Tension comes from watching it happen, not from hiding numbers. |
-| Results are a list of steps that add up to the profit | The animation, the evals and the player all see the same sum. |
 | Content and art are separate | Text, rules and pictures change at different speeds, and by different hands. |
-
-## Known issues
-
-- Random tapping wins 14% of runs with the Emperor on the evals' seeds, but about 20% over 300 other seeds. That's over the 15% band.

@@ -13,26 +13,33 @@ Phone only: 390 px wide, one hand, one thumb. Bigger screens just show a phone i
 
 | You want to... | Use |
 |---|---|
-| offer a Move, Perk, Curveball, CEO Power or board pitch | `card()` in `js/ui.js`, always |
-| show a Staff Drama | its picture with the person's face in the corner, or just the face if the style has no picture |
+| offer a Perk, or anything else with a picture, a joke and an effect | `card()` in `js/ui.js` |
+| offer an Action | a row: picture, name, effect, cost, and how many of your people love or hate it. The joke and the faces are in its sheet |
 | answer a Curveball or Staff Drama | `choiceButton()`: full width, stacked, label then effect |
-| show a fact about a person | a badge (`.tag`). Quirks say "QUIRK:" |
+| show a person | `face()`, with `jobTag()` for job and level |
+| show a fact about a person | a badge (`.tag`), and what it does right next to it |
 | show details or act on one thing without leaving the screen | a bottom sheet |
 | move the run forward | one `.btn.primary` per screen. Nothing else gets its color |
-| do something you can't undo | `.btn.danger`, and a second tap to confirm |
+| do something you can't undo | a second tap to confirm |
+
+## Less at once
+
+The game knows a lot. A screen shows what the next decision needs, and the rest is one tap away.
+
+- **Three steps, always on top:** Plan, Run, After. That's the whole quarter.
+- **The Plan is a list of products.** Each row has its picture, the people on it, what it earns and where it is in its life. Tap the product, a face or the plus for more.
+- **Actions have their own screen**, six rows and no jokes. The button for it shows how many you have left.
+- **One thing at a time after the quarter.** The results, then a promotion, then someone new, then the Board, then a Perk. Never two on one screen.
+- **Numbers on top, stories below.** Cash, Target and forecast are big. Headcount, morale, rep and the rest are small, and explained in Stats.
+- An effect gets two lines in a list. If it needs three, the sheet has the rest.
 
 ## Habits
 
-- Show the number and the consequence before the tap, not after.
-- If something is locked, say why on the card itself.
-- The most important thing is visible without scrolling.
-- Money in, money out and profit stay pinned under the top bar (not on a Curveball, which needs the room). A change slides the bars and shows the difference. It's a forecast, so it says so.
-- A department leads with what it's worth in dollars.
-- While staffing up, the news sits above the step. A Curveball and the results come before the news.
-- Your Perks are always on the Play screen. A gold edge means there's a button to press.
-- Every step says where you are: "STEP 2/4 · CURVEBALL".
+- Show the number and the consequence before the tap, not after. An Action's sheet shows the forecast before and after, and who gets happy or unhappy. If there's luck in it, it says that instead.
+- If something is locked, say why on the thing itself.
+- The most important thing is visible without scrolling. The button that moves the run forward sticks to the bottom.
+- Your Perks are always in the Plan. A gold edge means there's a button to press.
 - Respect `prefers-reduced-motion`. Any animation can be skipped.
-- The quarter plays out in 8 to 15 seconds, on one screen without scrolling. Tapping is leading there, so skipping has its own button. With reduced motion it runs just as long, so taps are worth the same, but nothing flies around.
-- When you tap, the CEO rises over the office for about a second, then sinks for at least three. The Departments' money stays readable the whole time.
-- `js/results.js` plays back a rehearsal of the quarter (`g.rehearse()`) and counts taps. It never decides anything: `g.endQuarter(taps)` does.
-- After a screen where people tap fast, ignore taps for half a second, or they'll pick a Perk by accident.
+- The quarter plays in 8 to 15 seconds, on one screen without scrolling. Tapping is leading there, so skipping to the next stop has its own button. With reduced motion it runs just as long, so taps are worth the same, but nothing flies around.
+- `js/results.js` plays back money the rules have already worked out, and counts taps. It never decides anything: `g.answer()` and `g.endQuarter(taps)` do.
+- After a screen where people tap fast, ignore taps for half a second, or they'll pick something by accident.
