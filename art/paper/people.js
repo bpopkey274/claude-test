@@ -1,5 +1,5 @@
 // CEO portraits (300x300), employee faces, and the desk in the office.
-import { C, F, R, line, G, cut, ring, beams, evilEyes, person, finger } from './paper.js';
+import { C, F, R, line, G, cut, ring, beams, evilEyes, person, finger, MOODS } from './paper.js';
 
 const svg = (w, h, inner, top = 0) => `<svg viewBox="0 ${top} ${w} ${h - top}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${inner.replace(/<!--s-->/g, '')}</svg>`;
 
@@ -45,7 +45,9 @@ export const bust = (id) => CEOS[id]();
 const made = {};
 export const portrait = (id) => (made[id] ??= svg(300, 300, beams(BEHIND[id], 300, 300) + bust(id)));
 
-// ---------- staff: tired. Legends know what they're worth, so they get the eyes.
+// ---------- staff: everyone has their own expression and keeps it. Legends know what they're worth, so they get the villain eyes.
+/** Always the same expression for the same person, picked from their name (or their look, for someone without one). */
+const moodOf = (e, look) => MOODS[[...(e.name || Object.values(look).join())].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7) % MOODS.length];
 const BACK = { common: ['#2f2752', '#3f356c'], rare: ['#12406a', '#1f64a0'], legend: ['#8a5210', '#d9921e'] };
 const rat = () => cut(F('M2 102L14 82L36 74H64L86 82L98 102Z', '#24387a'), 1) + F('M38 74L50 90L62 74L58 102H42Z', '#fff') + F('M46 82H54L52 88L56 102H44L48 88Z', C.red)
   + [0, 1].map((i) => G(i ? 'translate(100 0) scale(-1 1)' : '', cut(F('M34 34L28 12L14 8L4 20L6 34L20 42Z', '#6e6474'), 1) + F('M29 32L24 18L15 16L10 24L13 32Z', '#f09aa0'))).join('')
@@ -54,9 +56,10 @@ const rat = () => cut(F('M2 102L14 82L36 74H64L86 82L98 102Z', '#24387a'), 1) + 
 export function employee(e) {
   const look = e.look || {};
   const [a, b] = BACK[e.rarity] || BACK.common;
-  const key = `${e.rarity}|${look.species}|${look.skin}|${look.hair}|${look.style}|${look.shirt}`;
+  const mood = e.rarity === 'legend' ? 'evil' : moodOf(e, look);
+  const key = `${mood}|${e.rarity}|${look.species}|${look.skin}|${look.hair}|${look.style}|${look.shirt}`;
   return (made[key] ??= svg(100, 100, R(0, 0, 100, 100, a) + F('M50 130L-10 20V-10H14ZM50 130L36-10H64ZM50 130L110 20V-10H86Z', b)
-    + (look.species === 'rat' ? rat() : person({ ...look, mood: e.rarity === 'legend' ? 'evil' : 'tired' }))));
+    + (look.species === 'rat' ? rat() : person({ ...look, mood }))));
 }
 
 /** A desk seen from the front. `on`: somebody is working at it. */
