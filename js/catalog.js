@@ -6,15 +6,15 @@ import { EVENTS, SCANDAL_EVENT } from './content.js';
 import { STAFF_NEWS } from './dramas.js';
 import { PERKS } from './perks.js';
 import { PRODUCTS } from './products.js';
-import { CHARACTERS, JOBS, QUIRKS, PROMOTIONS } from './people.js';
+import { CHARACTERS, SKILLS, QUIRKS, PROMOTIONS } from './people.js';
 import { PITCHES, DIRECTORS } from './board.js';
 
 export const TYPES = {
   ceo: 'CEOs', product: 'Products', person: 'People', power: 'CEO Powers', action: 'Actions', perk: 'Perks', curveball: 'Curveballs', drama: 'Staff Drama',
-  job: 'Jobs', quirk: 'Quirks and Promotions', director: 'Directors', board: 'Board pitches',
+  skill: 'Skills', quirk: 'Quirks and Promotions', director: 'Directors', board: 'Board pitches',
 };
 /** Types that need a small icon but never a picture, and never a scene. */
-export const ICON_ONLY = ['job', 'quirk'];
+export const ICON_ONLY = ['skill', 'quirk'];
 
 /** Interface glyphs and log-entry marks. They need an icon, never a picture. */
 export const UI_ICONS = [
@@ -40,7 +40,7 @@ Object.entries(ACTIONS).forEach(([id, a]) => add('action', id, a));
 Object.entries(PERKS).forEach(([id, p]) => add('perk', id, p));
 [...EVENTS, SCANDAL_EVENT].forEach((e) => add('curveball', e.id, e));
 Object.entries(STAFF_NEWS).forEach(([id, n]) => add('drama', id, n));
-Object.entries(JOBS).forEach(([id, j]) => add('job', id, j));
+Object.entries(SKILLS).forEach(([id, x]) => add('skill', id, x));
 Object.entries({ ...QUIRKS, ...PROMOTIONS }).forEach(([id, q]) => add('quirk', id, q));
 Object.entries(DIRECTORS).forEach(([id, d]) => add('director', id, d));
 Object.entries(PITCHES).forEach(([id, b]) => add('board', id, b));

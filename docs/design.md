@@ -8,7 +8,16 @@ Goal: every run feels different, you remember who worked for you, the end of a q
 2. **Run.** 13 weeks in 8 to 15 seconds. It stops for a Curveball and for a Staff Drama, and your answer counts from that week on.
 3. **After.** The results, then good news one screen at a time: a promotion, someone new, the Board Meeting (Q4 and Q8), a Perk.
 
-What a product earns is a multiplication: its size, its stage, the people on it, headcount, morale and rep, its odd rule, Perks. The product's sheet shows every factor. Profit is what the products earn minus pay, plus one-offs. Actions are paid in cash and never touch the profit.
+What a product earns is a multiplication: its size, its Demand, how well its people cover its needs, headcount, morale and rep, its odd rule, Perks. The product's sheet shows every factor. Profit is what the products earn minus pay, plus one-offs. Actions are paid in cash and never touch the profit.
+
+## Demand, needs and skills
+
+- A product needs a mix of Tech, Sales and Ops. The people on it, plus or minus what the CEO is like, cover it. Points over a need are wasted, so three of the same person is a waste too.
+- How much is covered counts a bit for this quarter's money, and more for its **Demand**: 80% holds it, everything raises it, half drops it fast. The numbers are `HOLD`, `PULL` and `FIT` in `js/engine.js`.
+- The main need grows by 1 every quarter. A great team can keep a product in Boom for a whole run, but it ties up your best people while the others go without.
+- A relaunch resets the needs, and Demand with them. It saves a product that's Fading and wastes one that's booming.
+- A specialty is +1 in every skill on one product line. Four lines, so it's common enough to plan around.
+- A level is one skill point, in whatever the product is most short of. Where you put somebody is who they become.
 
 ## What makes a good Action
 
@@ -66,10 +75,13 @@ A sensible player should win 40 to 50% with every CEO. At 50 runs that's only go
 | Decision | Why |
 |---|---|
 | 8 quarters, not 12 | 12 was too long, and the last ones felt the same. |
-| Products instead of Departments | You can like a toaster. Nobody ever liked Ops. A product is born, booms and fades, so the plan has to change every quarter. |
+| Products instead of Departments | You can like a toaster. Nobody ever liked Ops. What it needs keeps growing, so the plan has to change. |
+| Demand instead of an age | Products used to boom and fade on a timer, whatever you did, and relaunching was always the answer. Now a product can boom late, hold, flop or come back, and who works on it decides which. |
+| Three skills and a specialty instead of four jobs | The right job was a yes or no that changed with the stage, so moving people was a chore on a schedule. A mix has better and worse answers, and people have a home. |
+| No market trends | People should be the reason a product does well. Luck would have hidden that. |
 | 8 people with names, and headcount as one number | You can't get attached to forty people, and you can't lay off forty people you're attached to. The Axe needs a crowd, the drama needs a face. |
-| Up to 3 people on a product, each adding less than the one before | One per product left a hole whenever somebody was poached or burned out. |
-| People learn by doing, and the right job teaches faster | The person you kept since Q1 should be the best you have. |
+| Up to 3 people on a product, and points over its needs are wasted | One per product left a hole whenever somebody was poached or burned out. |
+| People learn by doing, and on their specialty they learn faster | The person you kept since Q1 should be the best you have. |
 | 3 Actions, not 2 | Launching and relaunching take one as well. With 2, the random ones were never worth it. |
 | Curveballs and Staff Drama interrupt the quarter | The quarter used to be a film about decisions you'd already made. Now some are made while it plays. |
 | Shareholders take half of every profit | With all of it, cash piled up by Q5 and prices stopped mattering. Losses are all yours, because they would be. |
@@ -83,7 +95,7 @@ A sensible player should win 40 to 50% with every CEO. At 50 runs that's only go
 | You pick a Perk before Q1 | The run has a plan from the first tap. |
 | The Axe may earn 35% of a quarter's product money at most | Laying everybody off is a style, not an exploit. The evals check it. |
 | CEOs are balanced at the Board, not with Targets | A CEO who earns more gets higher Targets after every good quarter, so earnings and Targets mostly cancel out. Patience doesn't. One point for every director is worth up to 25 points of win rate, so change it in small steps. |
-| Pivot King may relaunch more than the others | Their products fade twice as fast. Relaunching is the character. |
+| Pivot King may relaunch more than the others | Their products' needs grow twice as fast. Relaunching is the character. |
 | Tapping while the quarter runs earns $1,000 a tap, 100 taps at most | You should feel busy and matter very little. That's the joke. It can still tip a very close quarter, and the CEO will never let it go. |
 | The forecast is exact when there is no luck in it, and absent when there is | Tension comes from watching it happen, not from hiding numbers. |
 | Shuffles use `g.shuffle()` | Sorting with a random comparator gave different games in different browsers. |

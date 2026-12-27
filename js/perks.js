@@ -86,7 +86,7 @@ export const PERKS = {
   burning: {
     name: 'Burning Both Ends', style: 'candle', scene: 'A candle in a tie, lit at both ends, holding a coffee',
     joke: 'She is fine. She has said so four times. She is shorter than yesterday.',
-    desc: 'Burned-out people keep working and count for 50% more. −3 morale a quarter for each of them.',
+    desc: 'Burned-out people keep working, with +1 in every skill. −3 morale a quarter for each of them.',
     status: (g) => { const n = g.s.people.filter((e) => g.isOut(e)).length; return n ? `${n} burning right now.` : 'Nobody is burned out yet.'; },
   },
   hamster: {
@@ -110,7 +110,7 @@ export const PERKS = {
     name: 'Ribbon Cutting', style: 'relaunch', scene: 'Enormous gold scissors about to cut a very small ribbon',
     joke: 'The scissors cost more than the product. The scissors are the product.',
     desc: 'Products in Launch earn 75% more.',
-    status: (g) => { const p = g.s.products.filter((x) => stageOf(g, x) === 'launch'); return p.length ? `Helping ${names(p)}.` : 'Nothing is in Launch.'; },
+    status: (g) => { const p = g.s.products.filter((x) => stageOf(x) === 'launch'); return p.length ? `Helping ${names(p)}.` : 'Nothing is in Launch.'; },
   },
   sequel: {
     name: 'The Sequel Department', style: 'relaunch', scene: 'A cinema poster of a toaster with a very large number 4',
@@ -134,7 +134,7 @@ export const PERKS = {
   compost: {
     name: 'Fertile Ground', style: 'graveyard', scene: 'A green shoot growing out of a small grave, wearing a tag that says V1',
     joke: 'We learned so much from the last one. Mostly where it is.',
-    desc: 'Once you have a graveyard, everything you launch is 40% bigger.',
+    desc: 'Once you have a graveyard, everything you launch is 25% bigger.',
     status: (g) => (g.s.graveyard.length ? 'The ground is ready.' : 'Nothing is buried yet.'),
   },
   // ---------------------------------------------------------------- everyone

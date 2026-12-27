@@ -1,15 +1,16 @@
 // CEO classes. Each one hooks into the engine:
-//   start: { products: [[id, quarters old]], jobs: [who you begin with] }, founder: you're one of your own people
+//   start: { products: [[id, quarters old]], people: [the best skill of who you begin with] }, founder: you're one of your own people
 //   init(g), onStart(g) a quarter, onRun(g), onEnd(g, hit), onLaunch(g, p), onRelaunch(g, p), onKill(g, p), onLayoff(g, n), onAction(g, id, a), onBoardLost(g)
 //   earnMult(g, p, stage)  what this CEO does to a product's earnings; flat(g): $M a quarter, shown as flatLabel
-//   fade         how fast Fading goes for them (2 is twice as fast)
+//   lean         { skill: points }  added on every product, whoever is on it
+//   needs        how fast the needs of a product grow for them (2 is twice as fast)
 //   spendMult, relaunchMult, targetMult, targetClimb, maxStrikes, repCap, calm (misses cost no morale), noPoaching, hireLevel, shrugOff, immune
 //   boardExtra(g, quarter)  extra patience for every director; below zero is less
 //   meter: { label } the CEO Meter, 0 to 100, stored in g.s.c.meter (its color lives in art/<style>/theme.css)
 //   abilities: CEO Powers [{ id, name, scene, when: ['plan'|'stop'], cooldown, cost, target, desc, can(g) -> true|why not, run(g, target) }]
 //   events: Curveballs only they get (same shape as content.js EVENTS)
 import { fmt, r1, r2, signed, clamp } from './util.js';
-import { PRODUCTS, productName, def } from './products.js';
+import { PRODUCTS, START, ROCK, productName, def } from './products.js';
 import { companyName } from './content.js';
 
 export const CEOS = {
@@ -26,18 +27,21 @@ export const CEOS = {
     pros: [
       'Relaunching costs half, and gives +8 Hype.',
       'Hype makes products in Launch and Boom earn more: +25% at 100, nothing at 50.',
+      'You could sell anything, and have: +1 Sales on every product.',
       'Pivot! turns a product into a different one, back in Launch.',
     ],
     cons: [
-      'Easily bored: your products fade twice as fast.',
+      'Easily bored: the needs of your products grow twice as fast.',
+      'The demo is the product: −1 Tech on every product.',
       'Hype fades by 8 every quarter.',
       'You said "the future" on stage: Targets are 10% higher.',
       'After a Charisma Raise you have three quarters to raise again. Then a journalist reads your numbers.',
     ],
-    start: { products: [['candle', 1], ['chair', 0]], jobs: ['maker', 'maker', 'seller', 'talker'] },
+    start: { products: [['candle', 1], ['chair', 0]], people: ['tech', 'tech', 'sales', 'ops'] },
+    lean: { sales: 1, tech: -1 },
     relaunchMult: 0.5,
     targetMult: 1.1,
-    fade: 2,
+    needs: 2,
     init(g) { Object.assign(g.s.c, { meter: 70, clock: null, credibility: 3, pivots: 0 }); },
     earnMult: (g, p, st) => (st === 'launch' || st === 'boom' ? 1 + (g.s.c.meter - 50) / 200 : 1),
     onRelaunch: (g) => g.meter(8),
@@ -62,7 +66,8 @@ export const CEOS = {
           const old = g.s.company;
           p.id = g.pick(Object.keys(PRODUCTS).filter((x) => !own.includes(x)));
           g.bigger(p, 0.15);
-          Object.assign(p, { version: 1, age: 0, squeezed: false, roll: undefined });
+          Object.assign(p, { version: 1, roll: undefined, demand: def(p).forever ? ROCK : START });
+          g.restart(p);
           def(p).start?.(g, p);
           g.s.c.pivots += 1;
           g.s.company = companyName(g);
@@ -120,22 +125,25 @@ export const CEOS = {
     difficulty: 'Slow start · compounds',
     meter: { label: 'Brand Loyalty' },
     pros: [
-      'Nothing dies on you: your products fade at half speed.',
-      'Brand Loyalty makes Fading products earn more: +8% for every 10 points. It grows by 6 every quarter.',
-      'You work here too: a level 3 Maker, paid $1.',
+      'You make things that last: the needs of your products grow half as fast.',
+      'Everything is labelled, twice: +1 Ops on every product.',
+      'Brand Loyalty makes Steady and Fading products earn more: +8% for every 10 points. It grows by 6 every quarter.',
+      'You work here too: level 3, best at Tech, paid $1.',
       'People are afraid to send you an invoice: everything costs 25% less.',
     ],
     cons: [
       'The Board was there the last time you did this: at the final Board Meeting every director has 1 more patience.',
+      'It should sell itself, you keep saying: −1 Sales on every product.',
       'Killing a product costs 12 Brand Loyalty.',
       'Stars would rather not: people you hire start a level lower.',
       'Every Founder Override gives every director 1 more patience at the next Board Meeting.',
     ],
-    start: { products: [['toaster', 1], ['rock', 2]], jobs: ['keeper', 'seller', 'talker'] },
+    start: { products: [['toaster', 1], ['rock', 2]], people: ['ops', 'sales', 'sales'] },
+    lean: { ops: 1, sales: -1 },
     founder: true,
     spendMult: 0.75,
     hireLevel: -1,
-    fade: 0.5,
+    needs: 0.5,
     init(g) { Object.assign(g.s.c, { meter: 20, overrides: 0, armed: false }); },
     earnMult: (g, p, st) => (st === 'fading' || st === 'steady' ? 1 + g.s.c.meter / 125 : 1),
     boardExtra: (g, quarter) => Math.min(2, g.s.c.overrides) + (quarter === 8 ? 1 : 0),
@@ -193,26 +201,29 @@ export const CEOS = {
     difficulty: 'Chaos · coin flips · fun to watch fail',
     meter: { label: 'Regulatory Heat' },
     pros: [
-      'All press is press: every 2.5 points of Regulatory Heat make all products earn 1% more.',
+      'All press is press: every 2 points of Regulatory Heat make all products earn 1% more.',
+      'You sleep next to the machines: +1 Tech on every product.',
       'Hardcore: everyone learns half as fast again.',
       'Cult of Personality: 30% of the time, losing rep just doesn\'t happen.',
-      'Nobody dares to predict you: Targets are 10% lower.',
-      "The directors follow you online and don't want a reply: each has 2 less patience.",
+      'Nobody dares to predict you: Targets are 25% lower.',
+      "The directors follow you online and don't want a reply: each has 1 less patience.",
     ],
     cons: [
       'Heat grows by 4 every quarter. Above 50 there are lawyers to pay. At 100 there is a hearing.',
+      'You let Ops go in a post: −1 Ops on every product.',
       'Everyone has a 7% chance to burn out, every quarter.',
       'Every third quarter you lay off 15% of the company. Automatically.',
       'You can wake up at 2am with your phone.',
     ],
-    start: { products: [['umbrella', 1], ['box', 0]], jobs: ['maker', 'seller', 'keeper', 'talker'] },
+    start: { products: [['umbrella', 1], ['box', 0]], people: ['tech', 'sales', 'ops', 'ops'] },
+    lean: { tech: 1, ops: -1 },
     shrugOff: 0.3,
-    targetMult: 0.9,
-    boardExtra: () => -2,
+    targetMult: 0.75,
+    boardExtra: () => -1,
     init(g) { Object.assign(g.s.c, { meter: 35, timer: 3 }); },
-    earnMult: (g) => 1 + g.s.c.meter / 250,
+    earnMult: (g) => 1 + g.s.c.meter / 200,
     flatLabel: 'Lawyers',
-    flat: (g) => (g.s.c.meter > 50 ? -g.worth((g.s.c.meter - 50) * 0.04) : 0),
+    flat: (g) => (g.s.c.meter > 50 ? -g.worth((g.s.c.meter - 50) * 0.01) : 0),
     onStart(g) { if (!g.has('burner') && g.s.quarter > 1 && g.chance(0.2)) { g.log('2:14am. You are awake. You have your phone.', 'class'); post(g, true); } },
     onEnd(g) {
       const { s } = g;
@@ -220,7 +231,7 @@ export const CEOS = {
       s.people.forEach((e) => { if (!g.isOut(e)) g.learn(e, 0.2); if (g.chance(0.07)) g.burn(e, `${e.name} collapsed after a 120-hour week. They miss next quarter.`); });
       s.c.timer -= 1;
       if (s.c.timer <= 0) { s.c.timer = 3; const n = g.layoff(s.headcount * 0.15, { morale: 8 }); g.log(`You have used the word "hardcore" in a meeting. ${n} people are gone.`, 'bad'); }
-      if (s.c.meter >= 100) { g.cash(-g.cost(3)); g.rep(-12); s.c.meter = 50; g.log('There has been a hearing. You wore a T-shirt. It went the way of the T-shirt. −12 rep.', 'bad'); }
+      if (s.c.meter >= 100) { g.cash(-g.cost(1)); g.rep(-12); s.c.meter = 50; g.log('There has been a hearing. You wore a T-shirt. It went the way of the T-shirt. −12 rep.', 'bad'); }
     },
     abilities: [
       {
@@ -290,20 +301,23 @@ export const CEOS = {
     pros: [
       'Long game: all products earn 3.5% more for every quarter that has passed.',
       'You get 15 Influence when a product dies, and 6 every quarter. It buys favors.',
+      'You read patents for pleasure: +1 Tech on every product.',
       'Your people are never poached. They would never.',
       '4 Strikes instead of 3, and a missed Target costs no morale.',
     ],
     cons: [
+      'You do not greet customers: −1 Sales on every product.',
       'Rep can never go above 60.',
       'Targets climb a little faster every quarter.',
       'Every third quarter you say what you really think: −12 rep.',
     ],
-    start: { products: [['tomb', 1], ['fridge', 0]], jobs: ['keeper', 'talker', 'seller', 'maker'] },
+    start: { products: [['tomb', 1], ['fridge', 0]], people: ['ops', 'sales', 'sales', 'tech'] },
+    lean: { tech: 1, sales: -1 },
     repCap: 60,
     calm: true,
     noPoaching: true,
     maxStrikes: 4,
-    targetClimb: 0.025,
+    targetClimb: 0.035,
     init(g) { Object.assign(g.s.c, { meter: 30, tell: 3 }); g.s.rep = 40; g.s.skeletons = 10; },
     earnMult: (g) => 1 + (g.s.quarter - 1) * 0.035,
     onKill: (g) => g.meter(15),

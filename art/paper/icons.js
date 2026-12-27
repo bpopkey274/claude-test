@@ -27,8 +27,8 @@ export const icons = {
 
 
   // The four jobs. Each has a color of its own, the same one as the stage of a product it's right for
-  'type:product': g(solid('M10 1L18 5V14L10 19L2 14V5ZM10 3.4L5 5.8L10 8.2L15 5.8Z', TEAL)), 'type:person': g(solid(PERSON, GOLD)), 'type:job': g(solid(CASE, GOLD)), 'type:director': g(solid(PERSON, VIOLET)),
-  'job:maker': g(solid('M10 1L18 9H14V18H6V9H2Z', '#6fe0f0')), 'job:seller': g(solid(STAR, GOLD)), 'job:keeper': g(solid('M10 1L18 4V11L15 16L10 19L5 16L2 11V4Z', '#6fe89a')), 'job:talker': g(solid(BUBBLE, PINK)),
+  'type:product': g(solid('M10 1L18 5V14L10 19L2 14V5ZM10 3.4L5 5.8L10 8.2L15 5.8Z', TEAL)), 'type:person': g(solid(PERSON, GOLD)), 'type:skill': g(solid(CASE, GOLD)), 'type:director': g(solid(PERSON, VIOLET)),
+  'skill:tech': g(solid('M12 1L4 11.5H9L7.4 19L16.4 8H10.8Z', '#6fe0f0')), 'skill:sales': g(solid(STAR, GOLD)), 'skill:ops': g(solid('M10 1L18 4V11L15 16L10 19L5 16L2 11V4Z', '#6fe89a')),
 
   // Quirks and Promotions. The rest share one mark
   'quirk:workaholic': g(solid(FLAME)), 'quirk:visionary': g(solid('M1 10L6 4H14L19 10L14 16H6ZM10 6L6.4 10L10 14L13.6 10Z')), 'quirk:closer': g(solid('M1 5H6L10 7L14 5H19V13L14 15L10 17L6 14L1 13Z')),

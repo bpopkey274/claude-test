@@ -3,7 +3,7 @@
 //   on      true, or (g, p) => bool: it's about one of your products, the best-earning one that fits. ctx.p in the effects.
 //   cond    hides a Curveball or a choice. `cost`: cash, greys out a choice you can't afford.
 //   run     (g, { p }) => what happens. Money for the quarter through g.earn(), cash through `cost` or g.cash().
-import { stageOf, productName } from './products.js';
+import { def, stageOf, productName } from './products.js';
 import { MAX_PEOPLE, makeOwn } from './people.js';
 import { r2, signed } from './util.js';
 
@@ -15,7 +15,8 @@ const money = (share) => (g) => `${signed(g.slice(share))} this quarter.`;
 const gain = (g, share, label) => g.earn(g.slice(share), label);
 const lose = (g, share, label) => g.earn(-g.slice(share), label);
 const NOW = { quarter: true };
-const likeable = (g) => g.s.people.filter((e) => e.job === 'talker' && !g.isOut(e)).sort((a, b) => b.level - a.level)[0];
+const moves = (g, p) => !def(p).forever; // Demand can go up and down
+const likeable = (g) => g.s.people.filter((e) => e.skills.sales >= 3 && !g.isOut(e)).sort((a, b) => b.skills.sales - a.skills.sales)[0];
 
 export const EVENTS = [
   {
@@ -28,20 +29,20 @@ export const EVENTS = [
     ],
   },
   {
-    id: 'clone', on: true, scene: 'A cat in a suit identical to the CEO\'s, presenting the same slide deck', title: 'A Competitor Clones You',
+    id: 'clone', on: moves, scene: 'A cat in a suit identical to the CEO\'s, presenting the same slide deck', title: 'A Competitor Clones You',
     text: 'The rival CEO is a copycat. He is an actual cat. He is wearing your exact outfit and is on slide nine of your deck.',
     choices: [
-      { label: 'Knock his prices off the table', desc: 'It earns 15% less, all run. +8 rep.', run: (g, { p }) => { g.boost(p, -0.15); g.rep(8); } },
+      { label: 'Knock his prices off the table', desc: '−15 Demand. +8 rep.', run: (g, { p }) => { g.demand(p, -15); g.rep(8); } },
       { label: 'Serve him papers', cost: 1.5, desc: (g) => `50%: ${signed(g.slice(0.35))} this quarter. 50%: nothing.`, run: (g) => { if (g.luck(0.5)) { gain(g, 0.35, 'A Competitor Clones You'); g.log('The judge had a dog. We won.', 'good'); } else g.log('He sat on the papers. He is still sitting on them.', 'bad'); } },
       { label: 'Pretend you own a dog', desc: '−8% Skeleton risk. −6 rep.', run: (g) => { g.skeletons(-8); g.rep(-6); } },
     ],
   },
   {
-    id: 'viral', on: true, scene: 'A phone with little legs dancing in front of a crowd', title: 'You Went Viral',
+    id: 'viral', on: moves, scene: 'A phone with little legs dancing in front of a crowd', title: 'You Went Viral',
     text: 'Your product has learned to dance. 40 million people have watched it. None of them can say what it does.',
     choices: [
       { label: 'Give the dance a budget', cost: 1, desc: 'It earns double for the rest of this quarter. +5 rep.', run: (g, { p }) => { g.boost(p, 1, NOW); g.rep(5); } },
-      { label: 'Let it dance', desc: 'It earns 15% more, all run.', run: (g, { p }) => g.boost(p, 0.15) },
+      { label: 'Let it dance', desc: '+20 Demand.', run: (g, { p }) => g.demand(p, 20) },
     ],
   },
   {
@@ -162,8 +163,8 @@ export const EVENTS = [
     choices: [
       { label: 'Escort him out', cost: 1, desc: '−12% Skeleton risk.', run: (g) => g.skeletons(-12) },
       {
-        label: 'Promote him', desc: 'He joins your people: a Seller at level 3 who counts for 50% more. +4% Skeleton risk every quarter.', cond: (g) => g.s.people.length < MAX_PEOPLE,
-        run: (g) => { const e = makeOwn(g, { quirk: 'snake', joke: 'Has a 4.8 performance rating. He gave it to himself.', job: 'seller', level: 3 }); g.join({ ...e, name: 'The Rat', title: 'Head of Information', look: { ...e.look, species: 'rat' } }); },
+        label: 'Promote him', desc: 'He joins your people: level 3, best at Sales, +1 in every skill. +4% Skeleton risk every quarter.', cond: (g) => g.s.people.length < MAX_PEOPLE,
+        run: (g) => { const e = makeOwn(g, { quirk: 'snake', joke: 'Has a 4.8 performance rating. He gave it to himself.', best: 'sales', level: 3 }); g.join({ ...e, name: 'The Rat', title: 'Head of Information', look: { ...e.look, species: 'rat' } }); },
       },
       { label: 'Put out some cheese', desc: '50%: −18% Skeleton risk. 50%: −8 morale.', run: (g) => { if (g.luck(0.5)) { g.skeletons(-18); g.log('He took the cheese. He also took minutes.', 'good'); } else { g.morale(-8); g.log('Accounting ate the cheese.', 'bad'); } } },
     ],
@@ -178,10 +179,10 @@ export const EVENTS = [
     ],
   },
   {
-    id: 'cow', on: (g, p) => stageOf(g, p) === 'boom', scene: 'A cow in pearls standing on a pile of money in a boardroom', title: 'The Cash Cow',
+    id: 'cow', on: (g, p) => stageOf(p) === 'boom', scene: 'A cow in pearls standing on a pile of money in a boardroom', title: 'The Cash Cow',
     text: 'She accounts for 60% of revenue. She would like to discuss her future.',
     choices: [
-      { label: 'Milk her', desc: (g) => `${signed(g.slice(0.35))} this quarter. Your best product in Boom ends its Boom.`, run: (g, { p }) => { gain(g, 0.35, 'The Cash Cow'); p.age += 3; } },
+      { label: 'Milk her', desc: (g) => `${signed(g.slice(0.35))} this quarter. Your best product in Boom loses 35 Demand.`, run: (g, { p }) => { gain(g, 0.35, 'The Cash Cow'); g.demand(p, -35); } },
       { label: 'Let her graze', desc: 'It earns 20% more, all run.', run: (g, { p }) => g.boost(p, 0.2) },
     ],
   },

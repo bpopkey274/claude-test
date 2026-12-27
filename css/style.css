@@ -119,8 +119,22 @@ small { display: block; font: var(--t1)/1.4 var(--head); color: var(--muted); le
 .mini-portrait { width: 28px; height: 28px; flex: none; }
 .face { display: block; aspect-ratio: 1; overflow: hidden; }
 .face.out svg { filter: grayscale(1); opacity: .6; }
-.job { font: var(--t3) var(--head); white-space: nowrap; }
-.job-maker { color: var(--job-maker); } .job-seller { color: var(--job-seller); } .job-keeper { color: var(--job-keeper); } .job-talker { color: var(--job-talker); }
+.skill { font: var(--t3) var(--head); white-space: nowrap; }
+.skill-tech { color: var(--skill-tech); } .skill-sales { color: var(--skill-sales); } .skill-ops { color: var(--skill-ops); }
+.skills { display: inline-flex; gap: 8px; }
+.skills .skill:not(.best) { opacity: .75; }
+.skill-rows, .cover { display: grid; gap: 3px; margin-top: 6px; }
+.skill-rows > div, .cover > div { display: flex; align-items: center; gap: 8px; }
+.skill-rows .skill, .cover .skill { width: 62px; }
+.cover { margin: 8px 0; }
+.cover b { margin-left: auto; font: var(--t4) var(--head); }
+.cover .pips { flex-wrap: wrap; }
+.pips:is(.skill-tech, .skill-sales, .skill-ops) i.on { background: currentColor; }
+.drift { font: var(--t2) var(--head); white-space: nowrap; }
+.demand { display: block; position: relative; height: 9px; margin-top: 4px; background: var(--rule); }
+.demand i { display: block; height: 100%; background: currentColor; }
+.demand em { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--ink); }
+.demand-news { display: block; }
 .pips { display: inline-flex; gap: 4px; vertical-align: middle; }
 .pips i { width: 13px; height: 11px; background: var(--rule); }
 .pips i.on { background: var(--gold); }
@@ -160,22 +174,23 @@ small { display: block; font: var(--t1)/1.4 var(--head); color: var(--muted); le
 .prod-top b { font: var(--t5)/1.2 var(--head); }
 .prod-top strong { font: var(--t6)/1.2 var(--head); color: var(--good); }
 .prod-low { display: flex; justify-content: space-between; align-items: flex-end; gap: 6px; margin-top: 3px; }
-.prod-stage { width: 74px; flex: none; text-align: right; }
+.prod-stage { width: 84px; flex: none; text-align: right; }
 .team { display: flex; gap: 5px; align-items: flex-start; min-width: 0; }
 .mate { width: 40px; text-align: center; flex: none; }
 .mate .face { border-bottom: var(--bw) solid var(--rule); }
 .mate.fit .face { border-color: var(--good); }
-.mate.off .face { border-color: var(--bad); }
 .mate b { font: var(--t2)/1.25 var(--head); display: block; white-space: nowrap; }
 .mate.is-out b { color: var(--bad); }
 .mate.none { height: 40px; border: var(--bw-thin) var(--dash) var(--edge-empty); color: var(--muted); font: var(--t6)/1.5 var(--head); }
 .nobody { font-size: var(--t1); line-height: 1.2; color: var(--muted); max-width: 92px; align-self: center; }
 .stage-name { font: var(--t2) var(--head); display: inline-block; }
-.is-launch { color: var(--job-maker); } .is-boom { color: var(--job-seller); } .is-fading { color: var(--bad); } .is-steady { color: var(--muted); }
-.life { display: block; width: 100%; height: 24px; margin-top: 2px; overflow: visible; }
-.life-all { fill: none; stroke: var(--rule); stroke-width: 5; vector-effect: non-scaling-stroke; stroke-width: 3; }
-.life-now { fill: none; stroke: currentColor; stroke-width: 4; vector-effect: non-scaling-stroke; }
-.life-dot { fill: var(--ink); }
+.is-launch { color: var(--skill-tech); } .is-boom { color: var(--skill-sales); } .is-fading { color: var(--bad); } .is-steady { color: var(--muted); }
+.needs, .needs-line { display: flex; gap: 14px; margin-top: 4px; }
+.needs { width: 100%; }
+.needs-line { margin: 6px 0 10px; }
+.need { font: var(--t3)/1.3 var(--head); color: var(--bad); white-space: nowrap; }
+.need.met { color: var(--good); }
+.need i { font-style: normal; }
 .prod-new { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--buy); color: var(--good); padding: 10px 14px; min-height: 48px; clip-path: var(--slant); }
 .prod-new b { font: var(--t5) var(--head); }
 .prod-new span { font-size: var(--t3); color: var(--ink-2); }
@@ -194,7 +209,7 @@ small { display: block; font: var(--t1)/1.4 var(--head); color: var(--muted); le
 .offer b { font: var(--t4)/1.2 var(--head); display: block; }
 .offer .grow > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: var(--t2); line-height: 1.25; color: var(--ink-2); }
 .offer em { font-style: normal; font-size: var(--t2); color: var(--gold); display: block; line-height: 1.25; }
-.offer .job { font-size: var(--t2); }
+.offer .skill { font-size: var(--t2); }
 .offer-end { text-align: right; flex: none; min-width: 46px; font: var(--t3)/1.3 var(--head); }
 .offer-end strong { display: block; font: var(--t5) var(--head); color: var(--gold); }
 .offer-end i { font-style: normal; margin-left: 5px; }
@@ -221,17 +236,18 @@ small { display: block; font: var(--t1)/1.4 var(--head); color: var(--muted); le
 .sheet-pic .pic { width: 100%; }
 .sheet-pic .pic-icon { font-size: var(--t9); text-align: center; }
 .curve { background: var(--well); padding: 9px 12px 5px; }
-.curve .life { height: 48px; }
+.curve .demand { height: 16px; }
+.curve .curve-now { margin: 0 0 7px; color: inherit; }
+.curve-now b, .curve-now .drift { font: var(--t5) var(--head); }
 .curve > div { display: flex; justify-content: space-between; font: var(--t2) var(--head); color: var(--muted); margin-top: 5px; }
 .curve .here { color: currentColor; }
-.curve.is-launch .here { color: var(--job-maker); } .curve.is-boom .here { color: var(--job-seller); } .curve.is-fading .here { color: var(--bad); }
+.curve.is-launch .here { color: var(--skill-tech); } .curve.is-boom .here { color: var(--skill-sales); } .curve.is-fading .here { color: var(--bad); }
 .why { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; margin: 8px 0 10px; }
 .why span { display: flex; justify-content: space-between; font-size: var(--t2); color: var(--ink-2); border-bottom: var(--bw-thin) var(--dash) var(--rule); }
 .why b { font: var(--t3) var(--head); }
 .person { display: flex; gap: 12px; align-items: flex-start; padding-right: 40px; }
 .person-face { width: 104px; flex: none; }
 .person .title { font-size: var(--t3); color: var(--gold); line-height: 1.2; }
-.person .job { font-size: var(--t5); margin-right: 4px; }
 .person .tags { margin-top: 6px; }
 .quirk-row { display: flex; gap: 8px; align-items: baseline; margin: 6px 0; font-size: var(--t3); line-height: 1.3; }
 .quirk-row .tag { font-size: var(--t2); }
@@ -241,6 +257,9 @@ small { display: block; font: var(--t1)/1.4 var(--head); color: var(--muted); le
 .to strong { font: var(--t5) var(--head); white-space: nowrap; }
 .to em { font: var(--t3) var(--head); font-style: normal; color: var(--muted); }
 .to:disabled { filter: none; opacity: .6; }
+.to .from { display: block; }
+.card .needs-line { margin: 4px 0 0; font: var(--t3) var(--head); color: var(--muted); }
+.to-end { text-align: right; display: grid; }
 .to-pic { width: 62px; flex: none; }
 .to-face { width: 44px; flex: none; }
 .targets { display: grid; grid-template-columns: repeat(auto-fit, minmax(82px, 1fr)); gap: 6px; margin: 10px 0; }
@@ -297,7 +316,7 @@ small { display: block; font: var(--t1)/1.4 var(--head); color: var(--muted); le
 .moment-pic { position: relative; margin: 8px 10px 0; background: var(--panel-board); display: grid; place-items: center; }
 .moment-pic .face { width: 216px; }
 .stamp { position: absolute; right: 8px; bottom: 14px; background: var(--gold); color: var(--on-gold); font: var(--t7)/1.2 var(--head); padding: 4px 18px 4px 14px; clip-path: var(--label); animation: stamp .3s; }
-.moment-pic + .pad .job { font-size: var(--t6); }
+.moment-pic + .pad .skill { font-size: var(--t5); }
 .room { background: var(--panel-board); padding: 1px 0 12px; }
 .dirs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 7px; margin: 0 10px; }
 .dir { background: var(--panel); padding: 5px 5px 8px; text-align: center; border: var(--bw-thin) solid transparent; min-width: 0; display: flex; flex-direction: column; align-items: center; }

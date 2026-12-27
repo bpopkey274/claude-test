@@ -16,7 +16,7 @@ Phone only: 390 px wide, one hand, one thumb. Bigger screens just show a phone i
 | offer a Perk, or anything else with a picture, a joke and an effect | `card()` in `js/ui.js` |
 | offer an Action | a row: picture, name, effect, cost, and how many of your people love or hate it. The joke and the faces are in its sheet |
 | answer a Curveball or Staff Drama | `choiceButton()`: full width, stacked, label then effect |
-| show a person | `face()`, with `jobTag()` for job and level |
+| show a person | `face()`, with `skillTags()` for the three skills and `lineTag()` for the specialty |
 | show a fact about a person | a badge (`.tag`), and what it does right next to it |
 | show details or act on one thing without leaving the screen | a bottom sheet |
 | move the run forward | one `.btn.primary` per screen. Nothing else gets its color |
@@ -27,7 +27,7 @@ Phone only: 390 px wide, one hand, one thumb. Bigger screens just show a phone i
 The game knows a lot. A screen shows what the next decision needs, and the rest is one tap away.
 
 - **Three steps, always on top:** Plan, Run, After. That's the whole quarter.
-- **The Plan is a list of products.** Each row has its picture, the people on it, what it earns and where it is in its life. Tap the product, a face or the plus for more.
+- **The Plan is a list of products.** Each row has its picture, the people on it, what it earns, what it needs, and its Demand with an arrow for where that's going. Tap the product, a face or the plus for more.
 - **Actions have their own screen**, six rows and no jokes. The button for it shows how many you have left.
 - **One thing at a time after the quarter.** The results, then a promotion, then someone new, then the Board, then a Perk. Never two on one screen.
 - **Numbers on top, stories below.** Cash, Target and forecast are big. Headcount, morale, rep and the rest are small, and explained in Stats.

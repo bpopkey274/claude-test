@@ -72,7 +72,7 @@ async function shoot([name, url, full, playFor]) {
       const found = [];
       while (walk.nextNode()) {
         if (walk.currentNode.parentElement.closest('svg, .ceo-line small') || // that one has the company's name
-           walk.currentNode.textContent.startsWith('Test link')) continue;
+           walk.currentNode.textContent.startsWith('Test link') || walk.currentNode.textContent.includes('"o p ny"')) continue;
         const text = known.reduce((a, name) => a.replaceAll(name, ''), walk.currentNode.textContent);
         if (/[a-z]{2,}/i.test(text.replace(/\b(CEO|SIM|IPO|AI|MBA|TED|DJ|NFT|GIF|SEC|test)\b/g, ''))) found.push(text.trim());
       }

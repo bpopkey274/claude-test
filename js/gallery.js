@@ -2,9 +2,10 @@
 // needs a picture. ?style=memo opens a style, ?compare=memo puts a second one next to it, ?only=perk shows one type.
 import { STYLES, DEFAULT_STYLE, setStyle, withStyle, icon, pictureSvg, portrait, employee } from '../art/index.js';
 import { CATALOG, TYPES, ICON_ONLY, UI_ICONS, byType } from './catalog.js';
-import { esc, card, choiceButton, quirkBadge, jobTag, pips } from './ui.js';
+import { esc, card, choiceButton, quirkBadge, skillName, pips } from './ui.js';
 import { Game } from './engine.js';
-import { LOOKS, JOB_IDS } from './people.js';
+import { LOOKS } from './people.js';
+import { SKILL_IDS } from './products.js';
 import { SCREENS } from './testlinks.js';
 
 const params = new URLSearchParams(location.search);
@@ -26,7 +27,7 @@ function textOf(item) {
   if (item.type === 'ceo') return def.summary;
   if (item.type === 'person') return `"${def.joke}"`;
   if (item.type === 'director') return `"${def.says}"`;
-  if (item.type === 'job') return def.does;
+  if (item.type === 'skill') return def.name;
   const t = def.text ?? def.desc;
   return typeof t === 'function' ? t(g, at) : t;
 }
@@ -47,7 +48,7 @@ function itemCard(item) {
   </div>`;
 }
 
-const COLORS = ['--bg', '--well', '--panel', '--panel-2', '--panel-dim', '--panel-action', '--panel-perk', '--panel-power', '--panel-board', '--panel-curveball', '--panel-drama', '--ink', '--ink-2', '--muted', '--good', '--bad', '--accent', '--gold', '--gold-dim', '--class', '--violet', '--edge', '--rule', '--outline', '--meter-pivot', '--meter-emperor', '--meter-technoking', '--meter-patriarch', '--job-maker', '--job-seller', '--job-keeper', '--job-talker', '--speech', '--on-speech'];
+const COLORS = ['--bg', '--well', '--panel', '--panel-2', '--panel-dim', '--panel-action', '--panel-perk', '--panel-power', '--panel-board', '--panel-curveball', '--panel-drama', '--ink', '--ink-2', '--muted', '--good', '--bad', '--accent', '--gold', '--gold-dim', '--class', '--violet', '--edge', '--rule', '--outline', '--meter-pivot', '--meter-emperor', '--meter-technoking', '--meter-patriarch', '--skill-tech', '--skill-sales', '--skill-ops', '--speech', '--on-speech'];
 const section = (id, title, html) => `<section id="${id}"><h2>${title}</h2>${html}</section>`;
 
 function basics() {
@@ -58,15 +59,15 @@ function basics() {
       <button class="btn wide" disabled>DISABLED</button>
       <button class="btn wide danger">DANGER</button>
       ${choiceButton({ label: 'A choice', desc: 'The effect line, plain and exact.', data: {} })}
-      <div class="tags">${quirkBadge('snake', 'Snake')}${JOB_IDS.map((job) => jobTag({ job, level: 2 })).join(' ')} ${pips(2, 5)}</div>`)
+      <div class="tags">${quirkBadge('snake', 'Snake')}${SKILL_IDS.map(skillName).join(' ')} ${pips(2, 5)}</div>`)
     + section('type', 'Text', `${['t9', 't8', 't7', 't6', 't5', 't4', 't3', 't2', 't1'].map((t) => `<p class="tight" style="font:var(--${t})/1.3 var(--head)">--${t} Heading</p>`).join('')}
       <p>Body text. Everything you actually read is set in this, at a size you can read on a train.</p>
       <p><b class="good">Good news</b> · <b class="bad">Bad news</b> · <span class="muted">Muted</span></p>`)
     + section('colors', 'Colors', `<div class="g-colors">${COLORS.map((c) => `<div><i style="background:var(${c})"></i><code>${c}</code></div>`).join('')}</div>`)
     + section('glyphs', 'Interface glyphs', `<div class="g-colors">${UI_ICONS.map((k) => `<div><b class="g-glyph">${icon(k)}</b><code>${k}</code></div>`).join('')}</div>`)
     + section('people', 'CEOs and faces', `<div class="g-faces">${byType('ceo').map((c) => `<div><span class="portrait big">${portrait(c.id)}</span></div>`).join('')}</div>
-      <div class="g-faces small">${byType('person').map(({ def }) => `<div><span class="face">${employee({ ...def, level: 2, face: def.mood, mood: 0 })}</span><small>${esc(def.name.split(' ')[0])}</small></div>`).join('')}
-      ${looks.map((look, i) => `<div><span class="face">${employee({ look, name: `Someone ${i}`, job: JOB_IDS[i % 4], level: 1, mood: 0 })}</span></div>`).join('')}</div>
+      <div class="g-faces small">${byType('person').map(({ def }) => `<div><span class="face">${employee({ ...def, skill: SKILL_IDS[def.skills.indexOf(Math.max(...def.skills))], level: 2, face: def.mood, mood: 0 })}</span><small>${esc(def.name.split(' ')[0])}</small></div>`).join('')}
+      ${looks.map((look, i) => `<div><span class="face">${employee({ look, name: `Someone ${i}`, skill: SKILL_IDS[i % 3], level: 1, mood: 0 })}</span></div>`).join('')}</div>
       <p>Unhappy, fine, Happy, out</p><div class="g-faces small">${[{ mood: -1 }, { mood: 0 }, { mood: 1 }, { mood: 0, out: true }].map((x) => `<div><span class="face">${employee({ ...byType('person')[0].def, level: 2, ...x })}</span></div>`).join('')}</div>`);
 }
 

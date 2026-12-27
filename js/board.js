@@ -1,25 +1,26 @@
 // The Board Meeting, in Q4 and Q8. Three directors, each with patience you have to talk down. Three rounds, one of your
 // people a round, plus one pitch of your own. Convince two of the three.
 //   hates   what makes a director start with more patience. count(g) says how much more, 0 to 2.
-//   likes   the job they listen to: counts double
+//   likes   the skill they listen to
 //   says    what they open with
 import { stageOf } from './products.js';
+import { bestSkill } from './people.js';
 import { clamp } from './util.js';
 
 export const BOARD_QUARTERS = [4, 8];
 export const ROUNDS = 3;
 export const NEEDED = 2;
-export const PATIENCE = { 4: 5, 8: 7 };
+export const PATIENCE = { 4: 6, 8: 6 };
 
 export const DIRECTORS = {
-  finch: { name: 'Mr. Finch', scene: 'A thin old director with round glasses, checking a pocket watch', hates: 'Missed Targets', likes: 'keeper', count: (g) => g.s.strikes, says: 'I read the numbers on the way up. It is a short elevator.', look: { skin: 'pale', hair: 'grey', style: 'bald', shirt: 'navy' }, mood: 'skeptical' },
-  okoro: { name: 'Ms. Okoro', scene: 'A composed director with a folder of newspaper clippings', hates: 'Stunts', likes: 'maker', count: (g) => Math.floor((g.s.did.stunts || 0) / 2), says: 'I saw the video. So did my mother. She has shares.', look: { skin: 'brown', hair: 'black', style: 'long', shirt: 'maroon' }, mood: 'calm' },
-  todd: { name: 'Todd', scene: 'A young director in a vest, holding a product upside down', hates: 'Old products', likes: 'seller', count: (g) => g.s.products.filter((p) => ['fading', 'steady'].includes(stageOf(g, p))).length, says: 'We make a thing. It was the same thing last quarter.', look: { skin: 'light', hair: 'red', style: 'spiky', shirt: 'black' }, mood: 'smug' },
-  vander: { name: 'Mrs. Vanderpool', scene: 'A grand old director in pearls with a very small dog', hates: 'Layoffs', likes: 'talker', count: (g) => Math.floor(g.s.fired / 40), says: 'You let my nephew go. I do not have a nephew. It is the principle.', look: { skin: 'light', hair: 'grey', style: 'long', shirt: 'violet' }, mood: 'grumpy' },
-  lindqvist: { name: 'Dr. Lindqvist', scene: 'A director with a magnifying glass and a stack of invoices', hates: 'Skeletons', likes: 'talker', count: (g) => Math.floor(g.s.skeletons / 15), says: 'There is a closet in the annual report. Page nine. It is locked.', look: { skin: 'tan', hair: 'blond', style: 'short', shirt: 'steel' }, mood: 'focused' },
-  gerald: { name: 'Gerald', scene: 'A director in a cardigan covering his eyes', hates: 'New things', likes: 'keeper', count: (g) => g.s.products.filter((p) => stageOf(g, p) === 'launch').length, says: 'I liked the old one. I also liked the one before it.', look: { skin: 'dark', hair: 'grey', style: 'bald', shirt: 'brown' }, mood: 'nervous' },
-  tran: { name: 'Ms. Tran', scene: 'A director holding up a survey with one word on it', hates: 'Low morale', likes: 'seller', count: (g) => (g.s.morale < 30 ? 2 : g.s.morale < 50 ? 1 : 0), says: 'I asked your receptionist how it is going. We are both still sad.', look: { skin: 'light', hair: 'black', style: 'short', shirt: 'coral' }, mood: 'surprised' },
-  pip: { name: 'Pip', scene: 'A 24-year-old heir in a hoodie looking at a phone', hates: 'Being boring', likes: 'maker', count: (g) => (g.s.rep < 25 ? 2 : g.s.rep < 45 ? 1 : 0), says: 'I inherited this seat. I would like to inherit a better one.', look: { skin: 'pale', hair: 'pink', style: 'spiky', shirt: 'teal' }, mood: 'happy' },
+  finch: { name: 'Mr. Finch', scene: 'A thin old director with round glasses, checking a pocket watch', hates: 'Missed Targets', likes: 'ops', count: (g) => g.s.strikes, says: 'I read the numbers on the way up. It is a short elevator.', look: { skin: 'pale', hair: 'grey', style: 'bald', shirt: 'navy' }, mood: 'skeptical' },
+  okoro: { name: 'Ms. Okoro', scene: 'A composed director with a folder of newspaper clippings', hates: 'Stunts', likes: 'tech', count: (g) => Math.floor((g.s.did.stunts || 0) / 2), says: 'I saw the video. So did my mother. She has shares.', look: { skin: 'brown', hair: 'black', style: 'long', shirt: 'maroon' }, mood: 'calm' },
+  todd: { name: 'Todd', scene: 'A young director in a vest, holding a product upside down', hates: 'Old products', likes: 'sales', count: (g) => g.s.products.filter((p) => stageOf(p) !== 'launch' && p.age > 2).length, says: 'We make a thing. It was the same thing last quarter.', look: { skin: 'light', hair: 'red', style: 'spiky', shirt: 'black' }, mood: 'smug' },
+  vander: { name: 'Mrs. Vanderpool', scene: 'A grand old director in pearls with a very small dog', hates: 'Layoffs', likes: 'sales', count: (g) => Math.floor(g.s.fired / 40), says: 'You let my nephew go. I do not have a nephew. It is the principle.', look: { skin: 'light', hair: 'grey', style: 'long', shirt: 'violet' }, mood: 'grumpy' },
+  lindqvist: { name: 'Dr. Lindqvist', scene: 'A director with a magnifying glass and a stack of invoices', hates: 'Skeletons', likes: 'tech', count: (g) => Math.floor(g.s.skeletons / 15), says: 'There is a closet in the annual report. Page nine. It is locked.', look: { skin: 'tan', hair: 'blond', style: 'short', shirt: 'steel' }, mood: 'focused' },
+  gerald: { name: 'Gerald', scene: 'A director in a cardigan covering his eyes', hates: 'New things', likes: 'ops', count: (g) => g.s.products.filter((p) => stageOf(p) === 'launch').length, says: 'I liked the old one. I also liked the one before it.', look: { skin: 'dark', hair: 'grey', style: 'bald', shirt: 'brown' }, mood: 'nervous' },
+  tran: { name: 'Ms. Tran', scene: 'A director holding up a survey with one word on it', hates: 'Low morale', likes: 'sales', count: (g) => (g.s.morale < 30 ? 2 : g.s.morale < 50 ? 1 : 0), says: 'I asked your receptionist how it is going. We are both still sad.', look: { skin: 'light', hair: 'black', style: 'short', shirt: 'coral' }, mood: 'surprised' },
+  pip: { name: 'Pip', scene: 'A 24-year-old heir in a hoodie looking at a phone', hates: 'Being boring', likes: 'tech', count: (g) => (g.s.rep < 25 ? 2 : g.s.rep < 45 ? 1 : 0), says: 'I inherited this seat. I would like to inherit a better one.', look: { skin: 'pale', hair: 'pink', style: 'spiky', shirt: 'teal' }, mood: 'happy' },
 };
 
 /** What you can do yourself, once a meeting. `cls`: only that CEO has it. The rest take turns. */
@@ -53,12 +54,10 @@ export function openBoard(g) {
   if (g.s.c.whisper) { g.s.c.whisper = false; g.s.board.directors[0].left = 0; }
 }
 
-/** How far one person gets with one director. Talkers are made for this. The job a director listens to counts double. */
+/** How far one person gets with one director: as far as the skill that director listens to. */
 export function argument(g, e, d) {
   if (g.isOut(e)) return 0;
-  const talks = e.job === 'talker' || g.can(e, 'showman') || g.can(e, 'elevator');
-  let n = talks ? 1 + Math.ceil(e.level / 2) : e.level >= 4 ? 2 : 1;
-  if (e.job === DIRECTORS[d.id].likes) n *= 2;
+  let n = e.skills[g.can(e, 'showman') || g.can(e, 'elevator') ? bestSkill(e) : DIRECTORS[d.id].likes];
   if (g.can(e, 'room')) n += 2;
   if (e.mood > 0) n += 1;
   if (e.mood < 0) n -= 1;

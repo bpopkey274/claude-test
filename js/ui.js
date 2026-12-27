@@ -2,7 +2,8 @@
 // Hand these the text as the rules wrote it: they translate it.
 import { icon, pictureSvg, hasIcon, employee } from '../art/index.js';
 import { sceneOf } from './catalog.js';
-import { firstName, JOBS } from './people.js';
+import { firstName, bestSkill, SKILLS } from './people.js';
+import { SKILL_IDS, LINES, BOOM, FADING } from './products.js';
 import { t } from './i18n.js';
 
 export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -25,9 +26,10 @@ const attrs = (data) => Object.entries(data).map(([k, v]) => ` data-${k}="${esc(
  *   data:   data-* attributes that make it tappable. Leave out for a card that is only shown.
  *   joke:   the memo line, above the plain effect in `text`
  *   tag:    small label, side: something on the right of the name (board odds), note: a last line (why it's locked)
+ *   extra:  HTML under the text, inside the text column (what a product needs)
  *   body:   extra HTML under the text (Curveball choices)
  */
-export function card({ id, layout = 'row', name, joke, text, tag, side, note, body = '', data, disabled = false }) {
+export function card({ id, layout = 'row', name, joke, text, tag, side, note, extra = '', body = '', data, disabled = false }) {
   const type = id.split(':')[0];
   const el = data ? 'button' : 'div';
   return `<${el} class="card ${layout} is-${type}"${data ? attrs(data) : ''}${data && disabled ? ' disabled' : ''}>
@@ -37,6 +39,7 @@ export function card({ id, layout = 'row', name, joke, text, tag, side, note, bo
       <span class="card-name">${esc(t(name))}${side ? `<span class="card-side">${esc(side)}</span>` : ''}</span>
       ${joke ? `<span class="card-joke">${esc(t(joke))}</span>` : ''}
       <span class="card-text">${esc(t(text))}</span>
+      ${extra}
       ${note ? `<span class="card-note">${esc(t(note))}</span>` : ''}
     </span>${body}</${el}>`;
 }
@@ -50,16 +53,15 @@ export const quirkBadge = (id, name) => `<i class="tag quirk">${esc(t(name))}</i
 
 /** What a person is called on a small label. */
 export const shortName = (e) => (e.founder ? t`YOU` : t(firstName(e)));
-export const jobTag = (e, { level = true } = {}) => `<span class="job job-${e.job}">${icon(`job:${e.job}`)} ${t(JOBS[e.job].name)}${level ? ` ${e.level}` : ''}</span>`;
+export const skillName = (id) => `<span class="skill skill-${id}">${icon(`skill:${id}`)} ${t(SKILLS[id].name)}</span>`;
+/** Somebody's three skills in one line, the best one in full color. */
+export const skillTags = (e) => `<span class="skills">${SKILL_IDS.map((id) => `<span class="skill skill-${id} ${id === bestSkill(e) ? 'best' : ''}" aria-label="${t(SKILLS[id].name)} ${e.skills[id]}">${icon(`skill:${id}`)}${e.skills[id]}</span>`).join('')}</span>`;
+export const lineTag = (id, match = false) => `<i class="tag line ${match ? 'good' : ''}">${t(LINES[id])}</i>`;
 export const pips = (n, of, cls = '') => `<span class="pips ${cls}">${Array.from({ length: of }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
 /** A face with whatever is wrong with it: out for the quarter, unhappy, happy. `out` comes from the rules. */
-export const face = (e, out = false) => `<span class="face ${out ? 'out' : ''}">${employee({ ...e, out })}</span>`;
+export const face = (e, out = false) => `<span class="face ${out ? 'out' : ''}">${employee({ ...e, skill: e.skills ? bestSkill(e) : e.skill, out })}</span>`;
 
-// ---------- the life of a product: up, over the top, and down, with a dot where it is now
-const curveY = (x) => 44 - 38 * Math.sin(Math.PI * x ** 0.72) ** 1.25;
-const path = (a, b) => Array.from({ length: 25 }, (_, i) => { const x = a + ((b - a) * i) / 24; return `${i ? 'L' : 'M'}${(x * 190 + 5).toFixed(1)} ${curveY(x).toFixed(1)}`; }).join('');
-/** `where`: 0 to 1, or null for something that never changes. */
-export function lifeCurve(where) {
-  const [all, now, x, y] = where === null ? ['M5 28H195', 'M5 28H195', 100, 28] : [path(0, 1), path(0, where), where * 190 + 5, curveY(where)];
-  return `<svg class="life" viewBox="0 0 200 52" preserveAspectRatio="none" aria-hidden="true"><path d="${all}" class="life-all"/><path d="${now}" class="life-now"/><ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="8" ry="7" class="life-dot"/></svg>`;
-}
+// ---------- Demand: a bar with a mark where Fading ends and one where Boom begins
+export const demandBar = (p) => `<span class="demand"><i style="width:${p.demand}%"></i><em style="left:${FADING}%"></em><em style="left:${BOOM}%"></em></span>`;
+/** Which way Demand is going, and how far. */
+export const drift = (n) => `<span class="drift ${n > 0 ? 'good' : n < 0 ? 'bad' : 'muted'}">${n > 0 ? `▲${n}` : n < 0 ? `▼${-n}` : '='}</span>`;

@@ -36,7 +36,7 @@ export function artChecks({ fail: report, ok, listPictures }) {
       try { if (!/^<svg[\s\S]*<\/svg>$/.test(draw())) throw new Error('is not an SVG'); } catch (e) { fail(`style "${id}" picture ${k} ${e.message}`); }
     }
     for (const { def } of byType('person')) for (const mood of [-1, 0, 1]) if (!/<svg/.test(style.employee({ ...def, level: 2, mood }))) fail(`style "${id}" can't draw ${def.name}`);
-    for (const { key } of byType('job')) if (!style.icons[key]) fail(`style "${id}" has no icon for ${key}`);
+    for (const { key } of byType('skill')) if (!style.icons[key]) fail(`style "${id}" has no icon for ${key}`);
     for (const k of UI_ICONS) if (!style.icons[k]) fail(`style "${id}" has no icon for ${k}`);
   }
   const defined = new Set([...wanted, ...(read('css/style.css').match(/--[\w-]+(?=:)/g) || [])]);

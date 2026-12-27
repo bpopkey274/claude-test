@@ -14,7 +14,7 @@ import { ACTIONS } from './actions.js';
 import { EVENTS } from './content.js';
 import { STAFF_NEWS } from './dramas.js';
 import { PERKS } from './perks.js';
-import { stepUp, makeCharacter } from './people.js';
+import { stepUp, makeCharacter, raiseTo } from './people.js';
 
 /** Does `step` until `done`. A link that gets stuck says so instead of hanging the page. */
 function until(done, step) { for (let i = 0; !done(); i++) { if (i > 40) throw new Error('this test link got stuck'); step(); } }
@@ -25,8 +25,8 @@ function advance(g, quarter) {
   while (g.s.quarter < quarter) {
     prop(g);
     if (g.freeFloors > 0 && g.s.launchable.length) g.launch(g.s.launchable[0]);
-    const old = [...g.s.products].sort((a, b) => b.age - a.age)[0];
-    if (old.age > 2) g.doRelaunch(old.uid);
+    const old = [...g.s.products].sort((a, b) => a.demand - b.demand)[0];
+    if (old.demand < 35 && old.age > 0) g.doRelaunch(old.uid);
     finish(g, true);
     until(() => g.s.phase !== 'after', () => click(g));
   }
@@ -97,7 +97,7 @@ export const SCREENS = {
   drama: (g, id) => { stopAt(g, 'drama', id); return {}; },
   results: (g) => { finish(g, true); return {}; },
   missed: (g) => { finish(g, false); return {}; },
-  promote: after('promote', (g) => { const e = g.s.people.find((x) => !x.founder); e.level = 3; e.promos = []; return { emp: e.id, picks: g.promotionsFor(e) }; }),
+  promote: after('promote', (g) => { const e = g.s.people.find((x) => !x.founder); raiseTo(e, 3); e.promos = []; return { emp: e.id, picks: g.promotionsFor(e) }; }),
   stepup: after('stepup', (g) => { g.s.people = g.s.people.slice(0, 7); return { who: stepUp(g) }; }),
   board: (g) => board(g),
   boardwon: (g) => { board(g); g.s.board.directors.forEach((d) => { d.left = 0; }); g.judge(); return { read: true }; },
