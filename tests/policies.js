@@ -176,6 +176,49 @@ function after(g, pick) {
   else if (now.kind === 'board') { if (g.s.board.result) g.leaveBoard(); else argueWell(g); } else if (now.kind === 'perk') g.choosePerk(pick(g));
 }
 
+// ---------------------------------------------------------------- the casual player
+// Somebody playing for the first time, paying attention but not working anything out: launches into a free floor, relaunches
+// what is Fading, moves someone when the screen shows it clearly helps, takes whatever Actions catch their eye, and
+// answers whatever. No lookahead. Don't make it cleverer to make a number pass: it stands for a person.
+export function casualPolicy(g, stats = {}) {
+  const { s } = g;
+  const rnd = policyRng(g, `c${s.history.length}${s.week}${s.queue.length}${s.board?.round || 0}`);
+  const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
+  if (s.phase === 'draft') g.choosePerk(pick(s.perkChoices));
+  else if (s.phase === 'plan') {
+    const did = (id, ok) => { if (ok) stats[id] = (stats[id] || 0) + 1; };
+    if (g.freeFloors > 0 && s.launchable.length) did('launch', g.launch(pick(s.launchable)));
+    s.products.forEach((p) => { if (p.demand < 35 && p.age > 0) did('relaunch', g.doRelaunch(p.uid)); });
+    for (let i = 0; i < 6 && s.ap > 0; i++) {
+      const open = s.offers.map((_, n) => n).filter((n) => !g.whyNotOffer(n));
+      if (!open.length) break;
+      const n = pick(open);
+      const a = ACTIONS[s.offers[n].id];
+      const to = a.target ? pick(g.targetsOf(a)) : null;
+      did(`action:${s.offers[n].id}`, g.take(n, to && (to.uid || to.id)));
+      if (!s.offers[n].done) break;
+    }
+    seatByEye(g);
+    g.run();
+  } else if (s.phase === 'run') {
+    if (!s.stop) { g.endQuarter(100); return; }
+    g.answer(pick(g.choices().map((c, i) => ({ c, i })).filter((x) => !x.c.locked)).i);
+  } else if (s.phase === 'after') after(g, (x) => pick(x.s.perkChoices));
+}
+/** One look round the office: each person moves once, if the screen says it's clearly better. */
+function seatByEye(g) {
+  for (const e of g.s.people) {
+    const now = g.forecast();
+    let best = null; let bv = Math.max(0.2, Math.abs(now) * 0.03);
+    for (const p of g.s.products) {
+      if (p.uid === e.on || g.team(p).length >= 3) continue;
+      const gain = g.ifMoved(e.id, p.uid).forecast - now;
+      if (gain > bv) { bv = gain; best = p.uid; }
+    }
+    if (best) g.move(e.id, best);
+  }
+}
+
 // ---------------------------------------------------------------- the button masher
 // Random but legal choices. A floor: if this wins a lot, the game has no decisions in it.
 export function randomPolicy(g, stats = {}) {
@@ -218,7 +261,7 @@ export function idlePolicy(g) {
   }
 }
 
-export const POLICIES = { greedy: greedyPolicy, random: randomPolicy, idle: idlePolicy };
+export const POLICIES = { greedy: greedyPolicy, casual: casualPolicy, random: randomPolicy, idle: idlePolicy };
 
 /** Plays one full run. `onStep(g)` is called after every decision (used by invariant checks).
  *  `perks` forces the opening Perks, to test a combination. */
