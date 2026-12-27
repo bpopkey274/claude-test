@@ -5,7 +5,8 @@
 //   apply   runs once, when you pick it
 //   status  optional: what it's doing right now, shown when you tap it
 //   use     optional: a button you can press once a quarter, in the Plan: { label, target, ok, can(g) -> true | why not, run }
-// What a Perk does to earnings is in bonuses() in engine.js. The rest is where it happens: layoff(), kill(), relaunch().
+// What a Perk does to earnings is in bonuses() in engine.js if it's in %, and in multipliers() if it has an ×. Each playstyle
+// has one Perk with an ×: % add up, but an × multiplies everything, so that one is what a build is built around. The rest is where it happens: layoff(), kill(), relaunch().
 import { stageOf, productName } from './products.js';
 import { MAX_PEOPLE } from './people.js';
 import { dealActions } from './actions.js';
@@ -20,6 +21,7 @@ export const STYLES = {
   graveyard: { name: 'The Graveyard', idea: "We're best known for what we stopped." },
 };
 
+const times = (x) => x.toFixed(2);
 const names = (list) => list.map(productName).join(', ');
 
 export const PERKS = {
@@ -27,8 +29,8 @@ export const PERKS = {
   scapegoat: {
     name: 'Scapegoat Program', style: 'axe', scene: 'A goat in a suit carrying a cardboard box of desk things',
     joke: 'He has resigned from eleven companies this year. Excellent references.',
-    desc: 'All products earn 2% more for every 20 people you have laid off this run, up to 30%.',
-    status: (g) => `${g.s.fired} laid off: +${Math.round(g.goats * 100)}%.`,
+    desc: 'All products earn ×1.03 for every 20 people you have laid off this run.',
+    status: (g) => `${g.s.fired} laid off: ×${times(g.goats)}.`,
   },
   severance: {
     name: 'Severance Package', style: 'axe', scene: 'A cardboard parcel with two legs in dress shoes sticking out',
@@ -47,8 +49,8 @@ export const PERKS = {
   skeletoncrew: {
     name: 'Skeleton Crew', style: 'closet', scene: 'A skeleton wearing an office lanyard and badge',
     joke: 'Low salary, no lunch breaks, knows where everything is buried.',
-    desc: 'All products earn 1% more for every 2% of Skeleton risk.',
-    status: (g) => `+${Math.round(g.s.skeletons / 2)}% right now.`,
+    desc: 'All products earn ×1.05 for every 10% of Skeleton risk.',
+    status: (g) => `×${times(1.05 ** (g.s.skeletons / 10))} right now.`,
   },
   badpress: {
     name: 'No Such Thing as Bad Press', style: 'closet', scene: 'A CEO giving a thumbs up in front of a burning headquarters',
@@ -67,8 +69,8 @@ export const PERKS = {
   hats: {
     name: 'Wearing Many Hats', style: 'tiny', scene: 'One man wearing a tower of nine different hats',
     joke: 'He is also the fire marshal. There has been a fire.',
-    desc: `All products earn 6% more for every one of your ${MAX_PEOPLE} people you don't have.`,
-    status: (g) => `${MAX_PEOPLE - g.s.people.length} empty: +${6 * (MAX_PEOPLE - g.s.people.length)}%.`,
+    desc: `All products earn ×1.06 for every one of your ${MAX_PEOPLE} people you don't have.`,
+    status: (g) => `${MAX_PEOPLE - g.s.people.length} empty: ×${times(1.06 ** (MAX_PEOPLE - g.s.people.length))}.`,
   },
   lonewolf: {
     name: 'Lone Wolf', style: 'tiny', scene: 'A wolf in a blazer, alone at a desk, typing',
@@ -92,7 +94,7 @@ export const PERKS = {
   hamster: {
     name: 'The Hamster Wheel', style: 'candle', scene: 'Three hamsters in lanyards running in a wheel wired to the servers',
     joke: 'Renewable energy. The hamsters have asked what "renewable" means.',
-    desc: 'All products earn 20% more. Every quarter, one of your people burns out.',
+    desc: 'All products earn ×1.2. Every quarter, one of your people burns out.',
   },
   nappods: {
     name: 'Nap Pods', style: 'candle', scene: 'An open coffin with a pillow, a USB port and a company logo',
@@ -115,8 +117,8 @@ export const PERKS = {
   sequel: {
     name: 'The Sequel Department', style: 'relaunch', scene: 'A cinema poster of a toaster with a very large number 4',
     joke: 'They have written parts five to nine. They are waiting for part two to fail.',
-    desc: 'Every relaunch makes all products earn 6% more, all run.',
-    status: (g) => `${g.s.did.relaunches || 0} relaunches this run.`,
+    desc: 'All products earn ×1.06 for every relaunch from now on.',
+    status: (g) => `×${times(1.06 ** (g.s.perkData.sequels || 0))} right now.`,
   },
   // ---------------------------------------------------------------- The Graveyard
   wake: {
@@ -128,8 +130,8 @@ export const PERKS = {
   uncancelled: {
     name: 'Nobody Cancelled', style: 'graveyard', scene: 'A ghost at a kitchen table, opening a monthly bill',
     joke: 'The product is gone. The subscription is thriving.',
-    desc: 'All products earn 8% more for every product in your graveyard.',
-    status: (g) => `+${8 * g.s.graveyard.length}% right now.`,
+    desc: 'All products earn ×1.08 for every product in your graveyard.',
+    status: (g) => `×${times(1.08 ** g.s.graveyard.length)} right now.`,
   },
   compost: {
     name: 'Fertile Ground', style: 'graveyard', scene: 'A green shoot growing out of a small grave, wearing a tag that says V1',

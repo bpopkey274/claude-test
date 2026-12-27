@@ -29,16 +29,16 @@ const attrs = (data) => Object.entries(data).map(([k, v]) => ` data-${k}="${esc(
  *   extra:  HTML under the text, inside the text column (what a product needs)
  *   body:   extra HTML under the text (Curveball choices)
  */
-export function card({ id, layout = 'row', name, joke, text, tag, side, note, extra = '', body = '', data, disabled = false }) {
+export function card({ id, layout = 'row', name, joke, text, tag, tagTone = '', side, note, extra = '', body = '', data, disabled = false }) {
   const type = id.split(':')[0];
   const el = data ? 'button' : 'div';
   return `<${el} class="card ${layout} is-${type}"${data ? attrs(data) : ''}${data && disabled ? ' disabled' : ''}>
     ${picture(id)}
     <span class="card-main">
-      ${tag ? `<span class="card-tag">${esc(t(tag))}</span>` : ''}
+      ${tag ? `<span class="card-tag ${tagTone}">${esc(t(tag))}</span>` : ''}
       <span class="card-name">${esc(t(name))}${side ? `<span class="card-side">${esc(side)}</span>` : ''}</span>
       ${joke ? `<span class="card-joke">${esc(t(joke))}</span>` : ''}
-      <span class="card-text">${esc(t(text))}</span>
+      ${text ? `<span class="card-text">${esc(t(text))}</span>` : ''}
       ${extra}
       ${note ? `<span class="card-note">${esc(t(note))}</span>` : ''}
     </span>${body}</${el}>`;

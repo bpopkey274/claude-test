@@ -50,7 +50,7 @@ art/paper/index.js      ties it together, including id -> picture
 art/paper/paper.js      the toolkit: colors, light, shapes, shadows, faces, hands, small props
 art/paper/props.js      bigger props that turn up in more than one picture
 art/paper/people.js     CEO portraits, the faces of your people, the desk
-art/paper/perks.js      the Perk pictures. Also actions.js, products.js, curveballs.js, dramas.js, directors.js, and powers.js (with the Board pitches)
+art/paper/perks.js      the Perk pictures. Also actions.js, products.js, curveballs.js, dramas.js, agendas.js, directors.js, and powers.js (with the Board pitches)
 art/pixel/              the original pixel style: Perks and Curveballs drawn, icons for the rest
 art/memo/               a third, much simpler style: no pictures at all
 ```

@@ -41,6 +41,9 @@ A Korean company notice: -습니다, dry, and very polite to a CEO who hasn't ea
 | Curveball | 돌발 상황 | | Regulatory Heat | 규제 압박 |
 | Staff Drama | 직원 사연 | | Influence | 영향력 |
 | Quirk | 특이사항 | | Burned out | 번아웃 |
+| Agenda | 안건 | | Combo | 콤보 |
+| Matching set | 같은 제품군 | | Multiplier | 배수 |
+| Collection | 컬렉션 | | Unlocked | 해금 |
 | Demand / needs | 수요 / 요구 | | Skill / Specialty | 역량 / 전문 분야 |
 
 Money stays "$1.5M", company names stay in English, and people's names are spelled in Hangul. Words inside the pictures ("ROOM 2") are part of the drawing and stay in English.

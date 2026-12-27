@@ -29,13 +29,14 @@ import { availableParallelism } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Game, MAX_QUARTERS, WEEKS } from '../js/engine.js';
 import { CEOS } from '../js/ceos.js';
-import { ACTIONS } from '../js/actions.js';
+import { ACTIONS, setsUp } from '../js/actions.js';
 import { EVENTS, SCANDAL_EVENT } from '../js/content.js';
 import { STAFF_NEWS } from '../js/dramas.js';
 import { PERKS, STYLES } from '../js/perks.js';
 import { PRODUCTS, SKILL_IDS, LINES, stageOf } from '../js/products.js';
 import { CHARACTERS, PROMOTIONS, ORIGINS, TOPIC_IDS, QUIRKS, bestSkill, MAX_SKILL, MAX_PEOPLE, TEAM, MAX_LEVEL, makeCharacter } from '../js/people.js';
 import { PITCHES, DIRECTORS, openBoard } from '../js/board.js';
+import { AGENDAS, SAFE } from '../js/agendas.js';
 import { TAP_MAX, tapMoney, countTaps, WORK, IDLE, REVIEWS } from '../js/contribution.js';
 import { playout, WEEK_MS } from '../js/playout.js';
 import { artChecks } from './art-checks.js';
@@ -63,7 +64,7 @@ const BANDS = {
   randomWinMax: 15, // random clicking shouldn't win
   skillGapMin: 20, // smart bot should beat random bot by this many points
   idleWinMax: 10, // doing nothing shouldn't win
-  medianRatioMax: 3.5, // final-quarter profit / target: above this the economy is running away
+  medianRatioMax: 10, // final-quarter profit / target, for a player who tries everything first. Builds have no cap, so that's a lot; above this it's a money loop
   boardWinMin: 40, // the Board should lose some and win some
   boardWinMax: 85,
   perkLeadMax: 25, // a run that opens with one Perk shouldn't win this many points more than the average opening
@@ -89,7 +90,8 @@ function voiceChecks() {
     const text = typeof v === 'function' ? v(g, at) : v;
     if (typeof text !== 'string' || !text) fail(`${where} has a text missing`); else lines.push([where, text]);
   };
-  for (const [id, p] of [...Object.entries(PERKS), ...Object.entries(ACTIONS), ...Object.entries(PRODUCTS)]) { add(`${id} (joke)`, p.joke); add(id, p.desc); }
+  for (const [id, p] of [...Object.entries(PERKS), ...Object.entries(ACTIONS), ...Object.entries(PRODUCTS)]) { add(`${id} (joke)`, p.joke); add(id, p.desc); if (p.combo) add(`${id} (Combo)`, p.combo.desc); }
+  for (const [id, a] of Object.entries(AGENDAS)) { add(`${id} (joke)`, a.joke); add(id, a.catch); if (id !== SAFE) add(`${id} (reward)`, a.reward); }
   for (const e of [...EVENTS, SCANDAL_EVENT, ...CLASSES.flatMap((c) => CEOS[c].events), ...Object.entries(STAFF_NEWS).map(([id, n]) => ({ id, ...n }))]) {
     add(e.id, e.text);
     if (e.choices.length < 2) fail(`${e.id} needs at least two choices`);
@@ -110,6 +112,7 @@ function castChecks() {
   const used = new Set([...Object.values(ACTIONS), ...CLASSES.flatMap((c) => CEOS[c].abilities)].flatMap((a) => a.tags || []));
   for (const t of used) if (!TOPIC_IDS.includes(t)) fail(`an Action is tagged "${t}", which nobody can love or hate`);
   for (const t of TOPIC_IDS) if (!used.has(t)) fail(`no Action is about "${t}"`);
+  for (const [id, a] of Object.entries(ACTIONS)) if (a.combo && a.combo.after !== 'launch' && !Object.values(ACTIONS).some((x) => x !== a && setsUp(x, a) && (!x.cls || !a.cls || x.cls === a.cls))) fail(`nothing sets up the Combo of ${id}`);
   for (const c of CHARACTERS) {
     for (const t of [c.loves, c.hates]) if (!TOPIC_IDS.includes(t)) fail(`${c.name} feels something about "${t}", which isn't a topic`);
     if (c.loves === c.hates) fail(`${c.name} loves and hates ${c.loves}`);
@@ -176,6 +179,18 @@ function contentChecks() {
           checkState(g, `Action ${id}`);
           finish(g);
           checkState(g, `the quarter after ${id}`);
+        }
+        if (a.combo && !why) { // the same dice, with and without something before it: the Combo has to do something
+          const outcome = (tag) => [1, 2, 3, 4, 5, 6].map((roll) => {
+            const g = new Game(JSON.parse(JSON.stringify(g0.s)));
+            Object.assign(g.s, { rngState: roll * 77777, tagged: tag ? [tag] : [], rep: Math.min(g.s.rep, 50), morale: 50 });
+            if (!g.take(0, targets[0])) throw new Error('refused as a Combo');
+            if ((g.s.did.combos || 0) !== (tag ? 1 : 0)) throw new Error('the Combo is not counted');
+            checkState(g, `${id} as a Combo`);
+            const { tagged, did, log, rngState, ...rest } = g.s;
+            return JSON.stringify(rest);
+          }).join();
+          if (outcome(a.combo.after) === outcome(null)) throw new Error('the Combo makes no difference');
         }
         if (a.later) for (const roll of [1, 2, 3, 4]) { const g = fresh(); g.s.rngState = roll * 9999; a.later(g, { id: `action:${id}`, emp: g.s.people.at(-1).id, on: g.s.products[0].uid, uid: g.s.products[0].uid }); checkState(g, `${id}, later`); }
       });
@@ -248,6 +263,24 @@ function contentChecks() {
       if (!g.pitch(id, 0)) throw new Error('refused');
       checkState(g, id);
     });
+    for (const id of Object.keys(AGENDAS)) for (const beat of [true, false]) attempt(`${cls}: Agenda ${id}, Target ${beat ? 'beaten' : 'missed'}`, () => {
+      const g = fresh();
+      Object.assign(g.s, { phase: 'after', queue: [{ kind: 'agenda' }], agendaChoices: [id] });
+      if (!g.chooseAgenda(id)) throw new Error('refused');
+      while (g.s.phase === 'after') skip(g);
+      if (g.s.agenda !== id) throw new Error(`the quarter is about ${g.s.agenda}`);
+      checkState(g, id);
+      const strikes = g.s.strikes;
+      g.run();
+      while (g.s.stop) if (!g.answer(g.choices().findIndex((c) => !c.locked))) throw new Error('no answer fits');
+      g.s.banked = beat ? 5000 : 0;
+      if (!g.endQuarter(0)) throw new Error('the quarter does not end');
+      checkState(g, id);
+      const { agenda } = g.s.report;
+      if (id === SAFE ? agenda : agenda?.paid !== beat) throw new Error('the results say something else');
+      if (id === 'bet' && !beat && g.s.strikes !== strikes + 2) throw new Error(`${g.s.strikes - strikes} Strikes instead of 2`);
+      if (id === 'stretch' && beat && g.s.queue.filter((x) => x.kind === 'perk').length !== 2) throw new Error('no extra Perk');
+    });
     for (const [id, p] of Object.entries(PERKS)) if (!p.cls || p.cls === cls) attempt(`${cls}: Perk ${id}`, () => {
       const g = fresh();
       if (!g.has(id)) { g.s.perks.push(id); p.apply?.(g); }
@@ -262,17 +295,17 @@ function contentChecks() {
       checkState(finish(g), id);
     });
   }
-  if (!failures) ok(`${n} Actions, Curveballs, Staff Dramas, products, Quirks, Perks, Powers and pitches ran cleanly for every CEO`);
+  if (!failures) ok(`${n} Actions, Curveballs, Staff Dramas, products, Quirks, Perks, Agendas, Powers and pitches ran cleanly for every CEO`);
 }
 /** Clicks through one piece of good news, without caring. */
 function skip(g) {
   const { kind } = g.now;
-  if (kind === 'promote') g.promote(0); else if (kind === 'stepup') g.welcome(false); else if (kind === 'perk') g.choosePerk(g.s.perkChoices[0]); else { g.concede(); g.leaveBoard(); }
+  if (kind === 'promote') g.promote(0); else if (kind === 'stepup') g.welcome(false); else if (kind === 'perk') g.choosePerk(g.s.perkChoices[0]); else if (kind === 'agenda') g.chooseAgenda('usual'); else { g.concede(); g.leaveBoard(); }
   if (g.s.phase !== 'after') g.s.queue = [];
 }
 
 // ---------------------------------------------------------------- 2. invariants
-const NUMS = ['cash', 'morale', 'rep', 'skeletons', 'headcount', 'strikes', 'totalProfit', 'banked', 'mult', 'qmult', 'bar', 'comp', 'ap'];
+const NUMS = ['cash', 'morale', 'rep', 'skeletons', 'headcount', 'strikes', 'totalProfit', 'banked', 'mult', 'times', 'qmult', 'comp', 'ap'];
 function checkState(g, where) {
   const { s } = g;
   for (const k of NUMS) if (typeof s[k] !== 'number' || !Number.isFinite(s[k])) throw new Error(`${where}: s.${k} is ${s[k]}`);
@@ -318,6 +351,30 @@ function moneyLoop() {
     worst = Math.max(worst, g.s.banked / quarter);
   }
   return worst;
+}
+
+/** What builds are made of: an × multiplies everything, products from one line help each other, and a big win raises no Target. */
+function buildChecks() {
+  const g = Game.newRun('pivot', 'builds');
+  g.choosePerk(g.s.perkChoices[0]);
+  g.s.perks = [];
+  const p = g.s.products[0];
+  const near = (a, b) => Math.abs(a / b - 1) < 0.01; // it rounds to $10K
+  const plain = g.earns(p);
+  g.s.perks = ['hamster'];
+  const one = g.earns(p);
+  g.s.times = 1.12;
+  if (!near(one, plain * 1.2) || !near(g.earns(p), plain * 1.2 * 1.12)) fail(`an × doesn't multiply: ${plain}, ${one}, ${g.earns(p)}`);
+  g.s.products = [p];
+  const alone = g.earns(p);
+  const friend = Object.keys(PRODUCTS).find((id) => id !== p.id && PRODUCTS[id].line === PRODUCTS[p.id].line && !PRODUCTS[id].feeds);
+  g.addProduct(friend);
+  if (!(g.earns(p) > alone)) fail('a second product from the same line helps nothing');
+  const step = g.step(p);
+  g.addProduct('water');
+  if (!(g.step(p) > step)) fail('Dehydrated Water sends nobody to the other products');
+  const [a, b] = [1, 1000].map((profit) => { const h = Game.newRun('emperor', 'builds'); h.choosePerk(h.s.perkChoices[0]); h.run(); while (h.s.stop) h.answer(h.choices().findIndex((c) => !c.locked)); h.s.banked = profit; h.endQuarter(0); return h.target(2); });
+  if (a !== b) fail(`winning big changes the next Target: ${a} or ${b}`);
 }
 
 /** The Plan and the Run have to cope with a company that has nothing to sell, and nobody to sell it. */
@@ -385,7 +442,7 @@ function playoutChecks() {
 
 /** Same seed, same game in every browser: a random sort comparator breaks that, and so does Math.random(). */
 function seedChecks() {
-  for (const f of ['engine.js', 'actions.js', 'content.js', 'dramas.js', 'products.js', 'people.js', 'ceos.js', 'board.js', 'perks.js', 'contribution.js', 'playout.js']) {
+  for (const f of ['engine.js', 'actions.js', 'content.js', 'dramas.js', 'products.js', 'people.js', 'ceos.js', 'board.js', 'perks.js', 'agendas.js', 'contribution.js', 'playout.js']) {
     const code = readFileSync(join(HERE, '../js', f), 'utf8');
     if (/sort\([^\n]*(rand|chance)\(/.test(code)) fail(`js/${f} shuffles with sort(): use g.shuffle()`);
     if (f !== 'engine.js' && code.includes('Math.random')) fail(`js/${f} uses Math.random(): use g.rand()`);
@@ -445,10 +502,13 @@ function play(cls, pname, from, to, perks) {
   const runs = [];
   const stats = {};
   for (let i = from; i < to; i++) {
+    let lastReport = null; let best = 0; let risks = 0; let paid = 0;
     let boards = 0; let boardsWon = 0; let seenBoard = -1;
     const { g } = playRun(cls, `bal-${i}`, policy, {
       stats, perks,
       onStep: (x) => {
+        const r = x.s.report;
+        if (r && r !== lastReport) { lastReport = r; best = Math.max(best, r.profit / r.target); if (r.agenda) { risks++; if (r.agenda.paid) paid++; } }
         const b = x.s.board;
         if (b?.result && seenBoard !== b.quarter) { seenBoard = b.quarter; boards++; if (b.result === 'won') boardsWon++; }
       },
@@ -459,7 +519,7 @@ function play(cls, pname, from, to, perks) {
       win: !!s.over.win,
       quarter: s.quarter,
       score: g.score(),
-      cause: s.over.win ? 'won' : s.over.reason.split('.')[0].replace(/after \d+ missed Targets/, '').trim(),
+      cause: s.over.win ? 'won' : s.over.reason.split('.')[0].replace(/after \d+ Strikes/, '').trim(),
       hitRate: s.history.filter((h) => h.hit).length / Math.max(1, s.history.length),
       ratio: last.profit / Math.max(0.1, last.target),
       people: s.people.length,
@@ -468,6 +528,10 @@ function play(cls, pname, from, to, perks) {
       cash: s.cash,
       boards,
       boardsWon,
+      best,
+      risks,
+      paid,
+      combos: s.did.combos || 0,
       perks: s.perks,
     });
   }
@@ -492,9 +556,14 @@ function summarize(runs, stats) {
     cash: +median(runs.map((r) => r.cash)).toFixed(0),
     boardWin: pct(runs.reduce((a, r) => a + r.boardsWon, 0) / Math.max(1, runs.reduce((a, r) => a + r.boards, 0))),
     board: `${runs.reduce((a, r) => a + r.boardsWon, 0)}/${runs.reduce((a, r) => a + r.boards, 0)}`,
+    peak: +median(runs.map((r) => r.best)).toFixed(2),
+    topPeak: +[...runs.map((r) => r.best)].sort((a, b) => a - b)[Math.floor(runs.length * 0.9)].toFixed(2),
+    risks: +mean(runs.map((r) => r.risks)).toFixed(1),
+    paid: pct(runs.reduce((a, r) => a + r.paid, 0) / Math.max(1, runs.reduce((a, r) => a + r.risks, 0))),
+    combos: +mean(runs.map((r) => r.combos)).toFixed(1),
     causes,
     topCards: cards.sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => [k.replace('action:', ''), +(v / Math.max(1, totalCards)).toFixed(2)]),
-    abilities: Object.fromEntries(Object.entries(stats).filter(([k]) => /^(power|perk):/.test(k)).map(([k, v]) => [k.split(':')[1], +(v / RUNS).toFixed(1)])),
+    abilities: Object.fromEntries(Object.entries(stats).filter(([k]) => /^(power|perk|agenda):/.test(k)).map(([k, v]) => [k.split(':')[1], +(v / RUNS).toFixed(1)])),
     actions: +(totalCards / RUNS).toFixed(1),
     variety: cards.length,
   };
@@ -594,9 +663,10 @@ async function balance() {
   for (const cls of CLASSES) {
     const g = out[cls].greedy;
     console.log(`  ${pad(cls, 11)} ends with ${g.people} people at level ${g.level} · ${g.products} products · $${g.cash}M cash · ${g.actions} Actions a run, ${g.variety} different ones`);
+    console.log(`  ${pad('', 11)} best quarter ${g.peak}× its Target (one run in ten: ${g.topPeak}×) · ${g.risks} risky Agendas a run, ${g.paid}% paid off · ${g.combos} Combos`);
     console.log(`  ${pad('', 11)} ends: ${Object.entries(g.causes).map(([k, v]) => `${k} ×${v}`).join(' · ')}`);
     console.log(`  ${pad('', 11)} top Actions: ${g.topCards.map(([k, v]) => `${k} ${pct(v)}%`).join(', ')}`);
-    console.log(`  ${pad('', 11)} Powers and Perk buttons a run: ${Object.entries(g.abilities).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}`);
+    console.log(`  ${pad('', 11)} Powers, Perk buttons and Agendas a run: ${Object.entries(g.abilities).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}`);
   }
 
   // bands
@@ -651,6 +721,7 @@ async function main() {
   }
   const t0 = Date.now();
   contentChecks();
+  buildChecks();
   artChecks({ fail, ok, listPictures: flag('--pictures') });
   languageChecks({ fail, ok });
   invariantChecks();

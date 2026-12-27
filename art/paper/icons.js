@@ -21,6 +21,7 @@ const GOLD = '#ffc42b'; const RED = '#ff5a45'; const TEAL = '#5fe0d8'; const VIO
 
 export const icons = {
   // one per type
+  'type:agenda': g(solid('M7 1H13V3H17V19H3V3H7ZM6 7V9H14V7ZM6 11V13H11V11Z', GOLD)),
   'type:action': g(solid(BOLT, GOLD)), 'type:perk': g(solid(STAR, GOLD)), 'type:curveball': g(solid('M10 1L17 4L19 11L15 18H6L1 12L3 4Z', VIOLET) + draw('M5 4Q9 10 6 17M15 4Q11 10 15 16', 1.8, '#3a1a6a')),
   'type:drama': g(solid(BUBBLE, PINK)), 'type:power': g(solid('M1.6 17L1 5L6 9L10 2L14 9L19 5L18.4 17Z', GOLD)), 'type:board': g(solid('M1 7L10 1.6L19 7V9H1ZM3 10H6V15H3ZM8.5 10H11.5V15H8.5ZM14 10H17V15H14ZM1 16H19V19H1Z', BLUE)),
   'type:ceo': g(solid(PERSON, GOLD)), 'type:quirk': g(solid(STAR)), 'type:ui': g(solid(BOLT)),

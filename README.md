@@ -18,6 +18,7 @@ Plain HTML + CSS + JavaScript modules. No build step, no dependencies.
 | `js/people.js` | Your people: skills, specialties, levels, Quirks, promotions, and who steps up from the headcount |
 | `js/actions.js` | Actions, and which ones you're offered |
 | `js/perks.js` | Perks and playstyles |
+| `js/agendas.js` | Agendas: what the next quarter is about |
 | `js/ceos.js` | The four CEOs: Strengths and Weaknesses, CEO Powers, their own Curveballs |
 | `js/content.js` | Curveballs |
 | `js/dramas.js` | Staff Drama |
@@ -70,7 +71,7 @@ The evals play the real engine headlessly with three bots and fixed seeds, so th
 - **idle**: never takes an Action. Shows what the game does on its own.
 
 Checks:
-1. **Content**: every Action, CEO Power, Curveball, Staff Drama, pitch and Perk runs for every CEO without crashing, also for a company with no products left.
+1. **Content**: every Action, CEO Power, Curveball, Staff Drama, pitch, Perk, Agenda and Combo runs for every CEO without crashing, also for a company with no products left.
 2. **Art**: every item has a scene, no style draws something that doesn't exist, nothing visual lives outside `art/`, every test link opens.
 3. **Languages**: everything a player can read is translated, and nothing in a language file is out of date.
 4. **Invariants** (hard failures): no NaN, stats in range, no product with too many people, same seed means the same game, save/load mid-run doesn't change the outcome, every run ends by Q8, the results add up to the profit, the forecast is right, laying people off isn't a money machine.
@@ -84,7 +85,7 @@ Before Q1 you pick 1 of 3 Perks, each from a different playstyle: The Axe, The C
 
 1. **Plan**: you have up to 4 products and up to 8 people you know by name. Every product needs its own mix of Tech, Sales and Ops, and up to 3 people cover it with their skills. Everyone has a specialty, one line of products where they're better at everything. Cover the needs and the product's Demand goes up, fall short and it drops, and the needs keep growing. Then take 3 Actions, from 6 random ones (out of 60) and the three that are always there: launch a product, relaunch one, or add a subscription. Some of your people will love what you do, and some will hate it.
 2. **Run**: 13 weeks go by in 8 to 15 seconds, and your profit races Wall Street to the Target. The quarter stops for a Curveball and for a Staff Drama, and your answer counts from that week on. Tap to lead: each tap earns $1,000, up to $100,000.
-3. **After**: miss the Target and you take a Strike. 3 Strikes = fired. Shareholders take half of a profit, the other half is your cash. Then someone gets promoted, someone steps out of the headcount, and you pick a Perk.
+3. **After**: miss the Target and you take a Strike. 3 Strikes = fired. Shareholders take half of a profit, the other half is your cash. Then someone gets promoted, someone steps out of the headcount, you pick a Perk, and you set the Agenda: a safe quarter, or a risk with a reward.
 
 After Q4 and Q8 the Board meets. Three directors, each with something they hate and a skill they listen to. Talk two of them out of all their patience in three rounds. Win in Q4 and a Strike is gone, lose and they sell your best product. Win in Q8 and you take the company public.
 

@@ -24,6 +24,7 @@ function textOf(item) {
   const { def } = item;
   const at = { p: g.s.products[0], e: g.s.people.find((e) => !e.founder) };
   if (item.type === 'drama') return def.text(g, at);
+  if (item.type === 'agenda') return [def.catch, def.reward].filter(Boolean).map((x) => (typeof x === 'function' ? x(g) : x)).join(' ▸ ');
   if (item.type === 'ceo') return def.summary;
   if (item.type === 'person') return `"${def.joke}"`;
   if (item.type === 'director') return `"${def.says}"`;

@@ -11,6 +11,9 @@ const only = args.includes('--only') ? args[args.indexOf('--only') + 1].split(',
 const OUT = args[0] && !args[0].startsWith('--') ? args[0] : 'screenshots';
 const SCREENS = [ // [name, address, whole page?, milliseconds to let the quarter play]
   ['start', 'test=start', true],
+  ['collection', 'test=collection', true],
+  ['collection-perks', 'test=collection&id=perk', true],
+  ['collection-item', 'test=collection&id=action:marketing'],
   ['draft', 'test=draft&ceo=pivot', true],
   ['plan', 'test=plan&ceo=pivot&q=5', true],
   ['product', 'test=product&ceo=pivot&q=5'],
@@ -30,6 +33,8 @@ const SCREENS = [ // [name, address, whole page?, milliseconds to let the quarte
   ['board', 'test=board&ceo=patriarch&q=4', true],
   ['boardwon', 'test=boardwon&ceo=patriarch&q=4', true],
   ['perk', 'test=perk&ceo=technoking&q=5', true],
+  ['agenda', 'test=agenda&ceo=emperor&q=4', true],
+  ['targets', 'test=targets&ceo=emperor&q=5'],
   ['perk-details', 'test=owned&ceo=patriarch&q=5&id=shredder'],
   ['stats', 'test=stats&ceo=patriarch&q=8', true],
   ['feed', 'test=feed&ceo=technoking&q=8', true],

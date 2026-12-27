@@ -18,7 +18,8 @@ const params = new URLSearchParams(location.search);
 const app = document.getElementById('app');
 
 let game = null;
-let view = 'plan';     // or 'actions'
+let view = 'plan';     // or 'actions'. Without a run: 'collection', anything else is the start screen
+let shelf = 'person';  // what the Collection shows
 let sheet = null;      // what's open at the bottom: { kind, id, ... }
 let read = false;      // the results have been read, so show the news
 let pick = 0;          // the director you're talking to
@@ -98,7 +99,7 @@ function chooseLanguage(id) {
 }
 
 // ---------------------------------------------------------------- drawing
-const ui = () => ({ game, view, sheet, read, pick, armed, music, unread: game ? Math.max(0, game.s.log.length - seenLog) : 0, seed: params.get('seed') || '', forced: params.get('ceo'), scores: game ? [] : scores() });
+const ui = () => ({ game, view, shelf, sheet, read, pick, armed, music, unread: game ? Math.max(0, game.s.log.length - seenLog) : 0, seed: params.get('seed') || '', forced: params.get('ceo'), scores: game ? [] : scores() });
 function render() {
   if (game?.s.phase === 'over') record(game);
   if (sheet?.kind === 'feed' && game) seenLog = game.s.log.length;
@@ -165,13 +166,16 @@ const DO = {
     if (game && game.s.phase !== 'over' && !confirm(t`Abandon this run?`)) return 'quiet';
     game = null;
     sheet = null;
+    view = 'plan';
   },
   share() { share(game ? game.s.seed : randomSeed(), game ? game.s.classId : null); return 'quiet'; },
   view(d) { view = d.id; sheet = null; },
+  shelf(d) { shelf = d.id; },
   sheet(d) { sheet = { kind: d.kind, id: d.id, i: d.i === undefined ? undefined : Number(d.i) }; },
   close() { sheet = null; },
   target(d) { sheet = { ...sheet, target: d.id }; },
   perk(d) { if (game.choosePerk(d.id)) sfx('perk'); },
+  agenda(d) { if (game.chooseAgenda(d.id)) sfx('perk'); },
   // Plan
   move(d) { if (game.move(d.id, d.to)) sheet = null; },
   launch(d) { if (game.launch(d.id)) { sheet = null; sfx('perk'); } },
@@ -179,7 +183,13 @@ const DO = {
   squeeze(d) { game.squeeze(d.id); },
   kill(d) { if (armed !== d.id) armed = d.id; else { armed = null; if (game.bury(d.id)) { sheet = null; sfx('bad'); } } return 'armed'; },
   letgo(d) { if (armed !== d.id) armed = d.id; else { armed = null; if (game.letGo(d.id)) { sheet = null; sfx('bad'); } } return 'armed'; },
-  take(d) { if (game.take(Number(d.i), d.to || null)) { sheet = null; sfx('perk'); } },
+  take(d) {
+    const { combos = 0 } = game.s.did;
+    if (!game.take(Number(d.i), d.to || null)) return;
+    sheet = null;
+    sfx('perk');
+    if (game.s.did.combos > combos) { sfx('good'); toast(t`COMBO`); }
+  },
   power(d) { if (game.usePower(d.id, d.to || null)) { sheet = null; sfx('perk'); } },
   useperk(d) { if (game.usePerk(d.id, d.to || null)) { sheet = null; sfx('perk'); } },
   run() { taps = 0; game.run(); },
@@ -196,7 +206,7 @@ const DO = {
   leaveboard() { game.leaveBoard(); },
 };
 /** Changes when the player should be looking at something new, so the page goes back to the top. */
-const place = () => (game ? [game.s.phase, game.s.quarter, game.s.queue.length, view, read, game.s.stop?.id].join() : '');
+const place = () => (game ? [game.s.phase, game.s.quarter, game.s.queue.length, view, read, game.s.stop?.id].join() : view);
 
 app.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
@@ -229,6 +239,7 @@ function boot() {
   if (testing) {
     const link = openTestLink(params);
     ({ game, view, sheet, press } = link);
+    shelf = link.shelf || shelf;
     read = !!link.read;
   } else game = params.get('seed') ? null : load();
   if (game) seenLog = game.s.log.length;

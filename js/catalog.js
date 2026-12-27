@@ -8,9 +8,10 @@ import { PERKS } from './perks.js';
 import { PRODUCTS } from './products.js';
 import { CHARACTERS, SKILLS, QUIRKS, PROMOTIONS } from './people.js';
 import { PITCHES, DIRECTORS } from './board.js';
+import { AGENDAS } from './agendas.js';
 
 export const TYPES = {
-  ceo: 'CEOs', product: 'Products', person: 'People', power: 'CEO Powers', action: 'Actions', perk: 'Perks', curveball: 'Curveballs', drama: 'Staff Drama',
+  ceo: 'CEOs', product: 'Products', person: 'People', power: 'CEO Powers', action: 'Actions', perk: 'Perks', agenda: 'Agendas', curveball: 'Curveballs', drama: 'Staff Drama',
   skill: 'Skills', quirk: 'Quirks and Promotions', director: 'Directors', board: 'Board pitches',
 };
 /** Types that need a small icon but never a picture, and never a scene. */
@@ -38,6 +39,7 @@ Object.entries(PRODUCTS).forEach(([id, p]) => add('product', id, p));
 CHARACTERS.forEach((c) => add('person', c.key, c));
 Object.entries(ACTIONS).forEach(([id, a]) => add('action', id, a));
 Object.entries(PERKS).forEach(([id, p]) => add('perk', id, p));
+Object.entries(AGENDAS).forEach(([id, a]) => add('agenda', id, a));
 [...EVENTS, SCANDAL_EVENT].forEach((e) => add('curveball', e.id, e));
 Object.entries(STAFF_NEWS).forEach(([id, n]) => add('drama', id, n));
 Object.entries(SKILLS).forEach(([id, x]) => add('skill', id, x));

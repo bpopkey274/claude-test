@@ -69,21 +69,21 @@ export function artChecks({ fail: report, ok, listPictures }) {
   }
 
   // 5. every test link opens on the right screen
-  const PHASE = { draft: 'draft', plan: 'plan', product: 'plan', person: 'plan', place: 'plan', launch: 'plan', actions: 'plan', action: 'plan', hire: 'plan', owned: 'plan', stats: 'plan', feed: 'plan', run: 'plan', curveball: 'run', drama: 'run', results: 'after', missed: 'after', promote: 'after', stepup: 'after', board: 'after', boardwon: 'after', boardlost: 'after', perk: 'after', won: 'over', lost: 'over' };
-  const NEWS = { promote: 'promote', stepup: 'stepup', board: 'board', boardwon: 'board', boardlost: 'board', perk: 'perk' };
+  const PHASE = { draft: 'draft', plan: 'plan', product: 'plan', person: 'plan', place: 'plan', launch: 'plan', actions: 'plan', action: 'plan', hire: 'plan', owned: 'plan', stats: 'plan', feed: 'plan', run: 'plan', curveball: 'run', drama: 'run', results: 'after', missed: 'after', promote: 'after', stepup: 'after', board: 'after', boardwon: 'after', boardlost: 'after', perk: 'after', agenda: 'after', targets: 'plan', won: 'over', lost: 'over' };
+  const NEWS = { promote: 'promote', stepup: 'stepup', board: 'board', boardwon: 'board', boardlost: 'board', perk: 'perk', agenda: 'agenda' };
   const FIXED = { start: 1, draft: 1, won: 8 };
   let links = 0;
   const open = (query) => { links++; try { return openTestLink(new URLSearchParams(query)); } catch (e) { fail(`test link ?${query} broke: ${e.message}`); return null; } };
-  for (const test of Object.keys(SCREENS)) if (test !== 'start' && !PHASE[test]) fail(`test link ?test=${test} isn't in the PHASE list of art-checks.js`);
+  for (const test of Object.keys(SCREENS)) if (!['start', 'collection'].includes(test) && !PHASE[test]) fail(`test link ?test=${test} isn't in the PHASE list of art-checks.js`);
   for (const ceo of Object.keys(CEOS)) {
     for (const test of Object.keys(SCREENS)) for (const q of [1, 4, 8]) {
       const at = `test link ?test=${test}&ceo=${ceo}&q=${q}`;
       const v = open(at.split('?')[1]);
-      if (!v || test === 'start') continue;
+      if (!v || !v.game) continue;
       const { s } = v.game;
       if (s.phase !== PHASE[test]) fail(`${at} lands on "${s.phase}"`);
       const board = ['board', 'boardwon', 'boardlost'].includes(test);
-      const want = FIXED[test] || (board ? (q > 4 ? 8 : 4) : ['promote', 'stepup', 'perk', 'results', 'missed'].includes(test) ? Math.min(q, 7) : q);
+      const want = test === 'agenda' ? Math.min(q, 6) : FIXED[test] || (board ? (q > 4 ? 8 : 4) : ['promote', 'stepup', 'perk', 'results', 'missed'].includes(test) ? Math.min(q, 7) : q);
       if (s.quarter !== want) fail(`${at} lands on Q${s.quarter}, not Q${want}`);
       if (NEWS[test] && v.game.now?.kind !== NEWS[test]) fail(`${at} shows "${v.game.now?.kind}"`);
       if (['curveball', 'drama'].includes(test) && s.stop?.kind !== test) fail(`${at} stops for "${s.stop?.kind}"`);
