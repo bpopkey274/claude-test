@@ -171,7 +171,7 @@ function preview(game, fn) {
   return `<div class="preview"><span>${t`Forecast`}</span><b><i class="${tone(before >= target)}">${fmt(before)}</i> ▸ <i class="${tone(after >= target)}">${fmt(after)}</i></b></div>`;
 }
 const delta = (v) => `<strong class="${Math.abs(v) < 0.05 ? 'muted' : tone(v > 0)}">${Math.abs(v) < 0.05 ? '±$0.0M' : signed(v)}</strong>`;
-const reasons = () => ({ demand: t`Its Demand`, people: t`Needs covered`, crew: t`Headcount`, mood: t`Morale and rep`, rule: t`Its odd rule`, ceo: t`You`, bonus: t`Bonuses`, quarter: t`This quarter only` });
+const reasons = () => ({ demand: t`Its Demand`, people: t`Needs covered`, spare: t`Spare points`, crew: t`Headcount`, mood: t`Morale and rep`, rule: t`Its odd rule`, ceo: t`You`, bonus: t`Bonuses`, quarter: t`This quarter only` });
 
 function productSheet({ game, sheet: at, armed }) {
   const p = game.product(at.id);
@@ -232,7 +232,7 @@ function placeSheet({ game, sheet: at }) {
   if (!p) return '';
   const now = game.forecast();
   const list = game.s.people.filter((e) => e.on !== p.uid).map((e) => ({ e, ...game.ifMoved(e.id, p.uid) })).map((x) => ({ ...x, v: x.forecast - now })).sort((a, b) => b.v - a.v || b.step - a.step);
-  return `<h1>${t`WHO JOINS ${esc(t(productName(p)))}?`}</h1><p class="muted tight">${t`Points over what it needs are wasted. The arrow is where its Demand goes after this quarter.`}</p>
+  return `<h1>${t`WHO JOINS ${esc(t(productName(p)))}?`}</h1><p class="muted tight">${t`Points over what it needs earn a little extra. The arrow is where its Demand goes after this quarter.`}</p>
     <div class="needs-line">${needsRow(game, p)}</div>
     ${list.map(({ e, v, step }) => `<button class="to" data-act="move" data-id="${e.id}" data-to="${p.uid}"><span class="to-face">${face(e, game.isOut(e))}</span><span class="grow"><b>${esc(t(e.name))}</b>${skillTags(e)} ${game.isSpecialist(e, p) ? lineTag(PRODUCTS[p.id].line, true) : ''} ${e.on ? `<span class="muted from">${t`from ${esc(t(productName(game.product(e.on))))}`}</span>` : ''}</span><span class="to-end">${delta(v)}${drift(step)}</span></button>`).join('')}`;
 }

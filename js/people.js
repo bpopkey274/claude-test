@@ -188,7 +188,8 @@ export function skillsOn(g, e, p, mates = g.team(p).filter((x) => x.id !== e.id)
   if (g.isStar(e)) times += 1;
   return Object.fromEntries(SKILL_IDS.map((id) => [id, Math.max(0, e.skills[id] + all + (id === best ? top : 0)) * times]));
 }
-/** What a product needs, what it gets, and how much of the need that covers (0 to 1). Points over the need are wasted. */
+/** What a product needs, what it gets, how much of the need that covers (0 to 1), and the points to spare.
+ *  Spare points do nothing for Demand, but each one earns a little more. */
 export function coverage(g, p) {
   const team = g.team(p);
   const need = needsOf(p);
@@ -199,7 +200,8 @@ export function coverage(g, p) {
   SKILL_IDS.forEach((id) => { have[id] = Math.max(0, have[id]); });
   const total = sum(SKILL_IDS, (id) => need[id]);
   const met = def(p).anySkill ? Math.min(total, sum(SKILL_IDS, (id) => have[id])) : sum(SKILL_IDS, (id) => Math.min(need[id], have[id]));
-  return { need, have, total, fit: met / total };
+  const spare = def(p).anySkill ? Math.max(0, sum(SKILL_IDS, (id) => have[id]) - total) : sum(SKILL_IDS, (id) => Math.max(0, have[id] - need[id]));
+  return { need, have, total, fit: met / total, spare };
 }
 
 /** What a person makes of an Action: 1 loves it, -1 hates it, 0 has a meeting. */
