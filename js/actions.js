@@ -1,5 +1,5 @@
-// Actions: what you do in the Plan. Three a quarter, picked from a few random ones: some for a product, some for people,
-// some for the whole company. Launching, relaunching and squeezing a product also take an Action, but are always there.
+// Actions: the hand you play in the Plan. You draw three a quarter: one for a product, one for people, one for the company.
+// Each can be played for what it says, or on the Curveball. Launching and relaunching are releases, in engine.js.
 //   joke    the memo line (docs/voice.md)
 //   desc    what it does, plain and exact. A function when the number depends on the run.
 //   cost    in $M of cash, before the price rise. Never comes out of profit.
@@ -14,7 +14,7 @@ import { stageOf, productName, def, BOOM, PRODUCTS } from './products.js';
 import { MAX_PEOPLE, MAX_LEVEL, CHARACTERS, TOPICS, makeCharacter, makeOwn, raiseTo, stepUp } from './people.js';
 import { fmt, r2, signed, plus } from './util.js';
 
-const room = (g) => g.s.people.length < MAX_PEOPLE || 'You already know 8 people';
+const room = (g) => (g.s.people.length >= MAX_PEOPLE ? 'You already know 8 people' : g.levels < g.payrollMax || 'Over the payroll limit');
 const floor = (g) => g.freeFloors > 0 || 'Every floor is taken';
 const NOW = { quarter: true };
 const later = (g, id, quarters, data) => g.later(`action:${id}`, quarters, data);
@@ -66,7 +66,13 @@ export const ACTIONS = {
   skunkworks: {
     name: 'Skunkworks', kind: 'product', cost: 0.5, tags: ['gadgets', 'shady'], gamble: true, scene: 'A garage door with a skunk in a lab coat behind it',
     joke: 'The team is secret. The smell is not.', desc: 'Launches a random product that nobody has approved. It starts 25% bigger.', can: floor,
-    run: (g) => { const own = [...g.s.products, ...g.s.graveyard].map((p) => p.id); const id = g.pick(Object.keys(PRODUCTS).filter((x) => !own.includes(x))); g.addProduct(id, { big: 0.25 }); g.log(`The garage door opened. It is ${PRODUCTS[id].name}.`, 'good'); },
+    run: (g) => { const [id] = g.unseen(); g.addProduct(id, { big: 0.25 }); g.log(`The garage door opened. It is ${PRODUCTS[id].name}.`, 'good'); },
+  },
+  subscription: {
+    name: 'Add a Subscription', kind: 'product', tags: ['shady', 'money'], target: 'product', ok: (g, p) => !def(p).forever && !p.squeezed, scene: 'A light switch with a coin slot and a monthly bill hanging from it',
+    joke: 'You own it. You are welcome to use it on the Premium plan.', desc: 'It earns 50% more this quarter, then loses 30 Demand. −3 rep.',
+    combo: { after: 'rules', desc: 'It earns 90% more this quarter instead.' },
+    run: (g, p, combo) => { p.squeezed = true; g.boost(p, combo ? 0.9 : 0.5, NOW); g.rep(-3); },
   },
   consultants: {
     name: 'Bring In Consultants', kind: 'product', cost: 1.5, tags: ['rules', 'money'], target: 'product', scene: 'A consultant looking at your watch and writing an invoice',
@@ -124,10 +130,6 @@ export const ACTIONS = {
   },
 
   // =============================================================== people
-  hire: {
-    name: 'Hire Someone', kind: 'people', scene: 'An open door with a coffee waiting on the other side', joke: 'References available. We called them. They were lovely about it.',
-    desc: 'They join your people.', can: room, cost: (g) => hireCost(g.offer?.who), run: (g) => { const { who } = g.offer; g.s.cast = g.s.cast.filter((k) => k !== who.key); g.join({ ...who, joined: g.s.quarter }); },
-  },
   headhunter: {
     name: 'Hire a Headhunter', kind: 'people', cost: 3.5, tags: ['money'], scene: 'A hunter in a safari hat with a butterfly net and a business card',
     joke: 'He does not take their résumé. He takes them.', desc: 'Someone at level 3 joins. You find out who.', can: room, gamble: true,
@@ -236,7 +238,7 @@ export const ACTIONS = {
   acquire: {
     name: 'Acquire a Startup', kind: 'company', cost: 5, tags: ['money'], scene: 'A big fish in a tie swallowing a small fish in a hoodie', joke: 'We bought it for the people. The people have left.',
     desc: 'A random product joins, already in Boom. +25 headcount.', can: floor, gamble: true,
-    run: (g) => { const own = [...g.s.products, ...g.s.graveyard].map((p) => p.id); const id = g.pick(Object.keys(PRODUCTS).filter((x) => !own.includes(x))); g.addProduct(id, { age: 1, big: 0.1 }); g.heads(25); g.log(`It came with ${PRODUCTS[id].name}. And a foosball table.`, 'good'); },
+    run: (g) => { const [id] = g.unseen(); g.addProduct(id, { age: 1, big: 0.1 }); g.heads(25); g.log(`It came with ${PRODUCTS[id].name}. And a foosball table.`, 'good'); },
   },
   raise: {
     name: 'Raise a Round', kind: 'company', tags: ['money'], scene: 'An investor handing over a bag of money with a very long string on it', joke: 'They love the vision. They have asked for most of it.',
@@ -340,7 +342,7 @@ export const KINDS = { product: 'Products', people: 'People', company: 'Company'
 const smallest = (g) => [...g.s.products].sort((a, b) => g.earns(a) - g.earns(b))[0];
 const lowest = (g) => [...g.s.people].filter((e) => e.level < MAX_LEVEL && !e.founder).sort((a, b) => a.level - b.level || (a.id < b.id ? -1 : 1))[0];
 /** What a character asks for, in $M. */
-export const hireCost = (e) => (e ? (e.own ? 0.5 : 0.8) + 0.7 * e.level : 0);
+export const hireCost = (e) => (e.own && !e.back ? 0 : (e.own ? 0.5 : 0.8) + 0.7 * e.level);
 function star(g, lvl) {
   const level = lvl + (g.cls.hireLevel || 0);
   const key = g.s.cast.length ? g.pick(g.s.cast) : null;
@@ -350,40 +352,50 @@ function star(g, lvl) {
   g.log(`${e.name} has joined.`, 'good', 'ui:hire');
 }
 
-/** This quarter's offers: someone to hire, and a random mix for products, people and the company. */
-export function dealActions(g) {
+/** One more for the hand: something that can be played, and likes what's already in it. */
+function draw(g, kind, hand, not = []) {
   const { s } = g;
-  const offers = [];
-  const add = (kind, n) => {
-    const pool = Object.keys(ACTIONS).filter((id) => {
-      const a = ACTIONS[id];
-      if (a.kind !== kind || id === 'hire' || (a.cls && a.cls !== s.classId) || offers.some((o) => o.id === id)) return false;
-      if (a.target && !g.targetsOf(a).length) return false;
-      return !a.can || a.can(g) === true;
-    });
-    for (let i = 0; i < n && pool.length; i++) {
-      const fits = (x) => offers.some((o) => setsUp(ACTIONS[o.id], ACTIONS[x]) || setsUp(ACTIONS[x], ACTIONS[o.id])); // Combos have to turn up to be planned
-      const id = g.weightedPick(pool, (x) => (ACTIONS[x].cls ? 1.8 : 1) * (fits(x) ? 1.8 : 1) * ((s.lastOffers || []).includes(x) ? 0.25 : 1));
-      pool.splice(pool.indexOf(id), 1);
-      offers.push({ id });
-    }
-  };
-  add('product', 2);
-  const who = candidate(g);
-  if (who) offers.push({ id: 'hire', who });
-  add('people', who ? 1 : 2);
-  add('company', 2);
-  const more = s.extraOffers + (s.people.some((e) => g.can(e, 'organizer')) ? 1 : 0);
-  for (let i = 0; i < more; i++) add(['company', 'product', 'people'][i % 3], 1);
-  s.offers = offers;
-  s.lastOffers = offers.map((o) => o.id);
+  const pool = Object.keys(ACTIONS).filter((id) => {
+    const a = ACTIONS[id];
+    if (a.kind !== kind || (a.cls && a.cls !== s.classId) || hand.some((o) => o.id === id) || not.includes(id)) return false;
+    if (a.target && !g.targetsOf(a).length) return false;
+    return !a.can || a.can(g) === true;
+  });
+  if (!pool.length) return null;
+  const fits = (x) => hand.some((o) => setsUp(ACTIONS[o.id], ACTIONS[x]) || setsUp(ACTIONS[x], ACTIONS[o.id])); // Combos have to turn up to be planned
+  return { id: g.weightedPick(pool, (x) => (ACTIONS[x].cls ? 1.8 : 1) * (fits(x) ? 2.5 : 1) * ((s.lastOffers || []).includes(x) ? 0.25 : 1)) };
+}
+const HAND = ['product', 'people', 'company'];
+/** This quarter's hand: as many as you can play, one of each kind first. What you held comes on top. */
+export function dealActions(g, held = []) {
+  const { s } = g;
+  const hand = held.map((o) => ({ id: o.id, kept: true }));
+  const n = s.apMax + s.extraOffers + (s.people.some((e) => g.can(e, 'organizer')) ? 1 : 0);
+  for (let i = 0; i < n; i++) { const o = draw(g, HAND[i % 3], hand); if (o) hand.push(o); }
+  s.offers = hand;
+  s.lastOffers = hand.map((o) => o.id);
+}
+/** Another Action in place of this one, of any kind. */
+export function redraw(g, i) {
+  const { offers } = g.s;
+  const old = offers[i].id;
+  offers[i] = draw(g, g.pick(HAND), offers.filter((o, k) => k !== i), [old]) || offers[i];
+  g.s.lastOffers.push(offers[i].id);
+}
+/** Who's at the door after a quarter: two from outside, and one who steps out of the headcount. */
+export function rollRecruits(g) {
+  const out = [];
+  for (let i = 0; i < 2; i++) { const e = candidate(g, i === 0); if (e) out.push(e); }
+  const own = stepUp(g);
+  if (own) out.push(own);
+  g.s.recruits = out;
 }
 /** What people saved as Vice President before there were skills were best at. */
 const OLD_JOBS = { maker: 'tech', seller: 'sales', keeper: 'ops', talker: 'sales' };
-/** Who's at the door: a character, or in Q3 somebody who made Vice President in an earlier run. */
-function candidate(g) {
+/** Who's at the door: a character, or once somebody who made Vice President in an earlier run. */
+function candidate(g, first) {
   const { s } = g;
-  if (s.quarter === 3 && s.vps.length) {
+  if (first && s.quarter === 2 && s.vps.length) {
     const vp = s.vps[Math.floor(s.vps.length * 0.999 * ((s.rngState >>> 0) / 4294967296))];
     if (!s.people.some((e) => e.name === vp.name)) return { ...makeOwn(g, { quirk: vp.quirk, joke: vp.joke || '', best: vp.skill || OLD_JOBS[vp.job], specialty: vp.specialty, level: 3 }), name: vp.name, title: vp.title, look: vp.look, face: vp.face, key: vp.key, loves: vp.loves, hates: vp.hates, own: true, back: true };
   }

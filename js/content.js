@@ -1,4 +1,5 @@
-// Curveballs ("events" in code): one stops the quarter somewhere around week 5. Every item has a `scene`: one plain
+// Curveballs ("events" in code): one a quarter, known before you plan. It stops the quarter around week 5 unless you play an
+// Action on it. weak: the kind of Action (TOPICS) that pays when you do. Every item has a `scene`: one plain
 // sentence saying what its picture shows. How it is drawn lives in art/<style>/, looked up by id.
 //   on      true, or (g, p) => bool: it's about one of your products, the best-earning one that fits. ctx.p in the effects.
 //   cond    hides a Curveball or a choice. `cost`: cash, greys out a choice you can't afford.
@@ -20,7 +21,7 @@ const likeable = (g) => g.s.people.filter((e) => e.skills.sales >= 3 && !g.isOut
 
 export const EVENTS = [
   {
-    id: 'downturn', scene: 'A bear in a three-piece suit sitting behind the CEO\'s desk', title: 'Market Downturn',
+    id: 'downturn', weak: 'money', scene: 'A bear in a three-piece suit sitting behind the CEO\'s desk', title: 'Market Downturn',
     text: 'A bear in a three-piece suit is sitting at your desk. He has moved your family photos.',
     choices: [
       { label: 'Offer him your chair', desc: (g) => `${signed(-g.slice(0.15))} this quarter.`, run: (g) => lose(g, 0.15, 'Market Downturn') },
@@ -29,7 +30,7 @@ export const EVENTS = [
     ],
   },
   {
-    id: 'clone', on: moves, scene: 'A cat in a suit identical to the CEO\'s, presenting the same slide deck', title: 'A Competitor Clones You',
+    id: 'clone', weak: 'stunts', on: moves, scene: 'A cat in a suit identical to the CEO\'s, presenting the same slide deck', title: 'A Competitor Clones You',
     text: 'The rival CEO is a copycat. He is an actual cat. He is wearing your exact outfit and is on slide nine of your deck.',
     choices: [
       { label: 'Knock his prices off the table', desc: '−15 Demand. +8 rep.', run: (g, { p }) => { g.demand(p, -15); g.rep(8); } },
@@ -38,7 +39,7 @@ export const EVENTS = [
     ],
   },
   {
-    id: 'viral', on: moves, scene: 'A phone with little legs dancing in front of a crowd', title: 'You Went Viral',
+    id: 'viral', weak: 'stunts', on: moves, scene: 'A phone with little legs dancing in front of a crowd', title: 'You Went Viral',
     text: 'Your product has learned to dance. 40 million people have watched it. None of them can say what it does.',
     choices: [
       { label: 'Give the dance a budget', cost: 1, desc: 'It earns double for the rest of this quarter. +5 rep.', run: (g, { p }) => { g.boost(p, 1, NOW); g.rep(5); } },
@@ -46,7 +47,7 @@ export const EVENTS = [
     ],
   },
   {
-    id: 'talent_show', scene: 'A microphone on a stand and 212 raised hands', title: 'All-Hands Q&A Goes Off Script',
+    id: 'talent_show', weak: 'rest', scene: 'A microphone on a stand and 212 raised hands', title: 'All-Hands Q&A Goes Off Script',
     text: 'Question one, live, in front of everyone: why did executive bonuses go up the week the snacks went away? There are 212 hands behind it.',
     choices: [
       { label: (g) => { const e = likeable(g); return e ? `Pass the microphone to ${e.name}` : 'Pass the microphone to someone likeable'; }, desc: (g) => (likeable(g) ? '+14 morale.' : 'There is nobody like that. −14 morale.'), run: (g) => g.morale(likeable(g) ? 14 : -14) },
@@ -55,7 +56,7 @@ export const EVENTS = [
     ],
   },
   {
-    id: 'glassdoor', scene: 'A glass front door covered in one-star stickers', title: 'Glassdoor Exposé',
+    id: 'glassdoor', weak: 'rest', scene: 'A glass front door covered in one-star stickers', title: 'Glassdoor Exposé',
     text: 'The front door is covered in one-star stickers. One review calls the culture "a hostage situation with snacks." It is the most helpful review.',
     choices: [
       { label: 'Apologize from behind the glass', desc: '−8 rep. +8 morale.', run: (g) => { g.rep(-8); g.morale(8); } },
@@ -64,7 +65,7 @@ export const EVENTS = [
     ],
   },
   {
-    id: 'regulator', cond: (g) => g.s.quarter >= 2, scene: 'A very large eye behind a magnifying glass at the office window', title: 'Regulators Come Knocking',
+    id: 'regulator', weak: 'rules', cond: (g) => g.s.quarter >= 2, scene: 'A very large eye behind a magnifying glass at the office window', title: 'Regulators Come Knocking',
     text: 'A very large magnifying glass has appeared at the window. There is an eye in it. The eye has a few questions.',
     choices: [
       { label: 'Draw the blinds and pay', cost: 2, desc: 'Nothing else happens.' },
@@ -73,7 +74,7 @@ export const EVENTS = [
     ],
   },
   {
-    id: 'union', cond: (g) => g.s.headcount >= 120, scene: 'A forklift holding a very well-made picket sign', title: 'Unionization Drive',
+    id: 'union', weak: 'rest', cond: (g) => g.s.headcount >= 120, scene: 'A forklift holding a very well-made picket sign', title: 'Unionization Drive',
     text: 'The forklifts are on strike. They have signs. The signs are very well made, which is the first anyone has heard of the design team.',
     choices: [
       { label: "Shake the forklift's fork", desc: 'Headcount costs 10% more, all run. +16 morale. +4 rep.', run: (g) => { g.s.headPay = r2(g.s.headPay * 1.1); g.morale(16); g.rep(4); } },
@@ -82,7 +83,7 @@ export const EVENTS = [
     ],
   },
   {
-    id: 'whale', on: true, scene: 'A whale in a tie wedged into a small meeting room', title: 'Enterprise Whale',
+    id: 'whale', weak: 'money', on: true, scene: 'A whale in a tie wedged into a small meeting room', title: 'Enterprise Whale',
     text: (g, { p }) => `A whale is wedged into the small meeting room. He would like 4,000 of ${productName(p)}, and a bigger door.`,
     choices: [
       { label: 'Remove the wall and sign', desc: (g) => `${signed(g.slice(0.35))} this quarter. Someone burns out.`, run: (g, { p }) => { gain(g, 0.35, 'Enterprise Whale'); const team = g.team(p).filter((e) => !g.isOut(e)); g.burn(team.length ? g.pick(team) : g.anyone()); } },
@@ -90,7 +91,7 @@ export const EVENTS = [
     ],
   },
   {
-    id: 'breach', scene: 'A server leaking into a bucket labelled "Cloud"', title: 'Data Breach',
+    id: 'breach', weak: 'gadgets', scene: 'A server leaking into a bucket labelled "Cloud"', title: 'Data Breach',
     text: 'A server is leaking. Facilities has put a bucket under it. The bucket is labelled "Cloud".',
     choices: [
       { label: 'Tell the customers what was in the bucket', cost: 1, desc: '−8 rep.', run: (g) => g.rep(-8) },
@@ -99,7 +100,7 @@ export const EVENTS = [
     ],
   },
   {
-    id: 'activist', cond: (g) => !!g.s.nextBoard && g.s.quarter >= 2, scene: 'A shark in a suit dripping on a boardroom carpet', title: 'Activist Investor',
+    id: 'activist', weak: 'cuts', cond: (g) => !!g.s.nextBoard && g.s.quarter >= 2, scene: 'A shark in a suit dripping on a boardroom carpet', title: 'Activist Investor',
     text: 'A shark in a suit is dripping on the boardroom carpet. He owns 6% of the company and has notes.',
     choices: [
       { label: 'Give him a seat and a towel', desc: 'Every Target from now on is 5% lower. Every director starts the next Board Meeting with 1 more patience.', run: (g) => { g.s.targetMult = r2(g.s.targetMult * 0.95); g.s.boardBonus += 1; } },
@@ -108,7 +109,7 @@ export const EVENTS = [
     ],
   },
   {
-    id: 'celebrity', on: true, scene: 'A film star holding a keyboard upside down', title: 'Celebrity Endorsement',
+    id: 'celebrity', weak: 'stunts', on: true, scene: 'A film star holding a keyboard upside down', title: 'Celebrity Endorsement',
     text: 'A film star would like to be your Chief Creative Officer. They are holding the keyboard upside down and getting better results.',
     choices: [
       { label: 'Do not correct the keyboard', cost: 2, desc: 'It earns 25% more, all run. +8 rep.', run: (g, { p }) => { g.boost(p, 0.25); g.rep(8); } },
@@ -116,7 +117,7 @@ export const EVENTS = [
     ],
   },
   {
-    id: 'nft', scene: 'An intern holding up a picture of a monkey, and a falling price', title: 'Your Intern Suggests NFTs',
+    id: 'nft', weak: 'shady', scene: 'An intern holding up a picture of a monkey, and a falling price', title: 'Your Intern Suggests NFTs',
     text: 'The intern has a picture of a monkey. It was worth $4M on Tuesday. It is now Wednesday.',
     choices: [
       { label: 'Buy the monkey', cost: 1.5, desc: (g) => `30%: ${signed(g.slice(1.1))} this quarter. 70%: −8 rep.`, run: (g) => { if (g.luck(0.3)) { gain(g, 1.1, 'Your Intern Suggests NFTs'); g.log('It is Thursday. The monkey is back.', 'good'); } else { g.rep(-8); g.log('It is Thursday. The monkey has a second monkey. Neither is worth anything.', 'bad'); } } },
@@ -124,7 +125,7 @@ export const EVENTS = [
     ],
   },
   {
-    id: 'metaverse', scene: 'A consultant in a headset shaking hands with a potted plant', title: 'Pivot to the Metaverse?',
+    id: 'metaverse', weak: 'gadgets', scene: 'A consultant in a headset shaking hands with a potted plant', title: 'Pivot to the Metaverse?',
     text: 'A consultant in a headset is shaking hands with a potted plant. He says the meeting is going very well.',
     choices: [
       { label: 'Join the meeting', cost: 1.5, desc: '15%: all products earn 40% more, all run. 85%: nothing.', run: (g) => { if (g.luck(0.15)) { g.all(0.4); g.log('The plant signed. It has a very large network.', 'good'); } else g.log('The plant will circle back.', 'bad'); } },
@@ -132,7 +133,7 @@ export const EVENTS = [
     ],
   },
   {
-    id: 'supply', on: true, scene: 'An enormous chain with one link missing, and a postcard hanging in the gap', title: 'Supply Chain Crisis',
+    id: 'supply', weak: 'money', on: true, scene: 'An enormous chain with one link missing, and a postcard hanging in the gap', title: 'Supply Chain Crisis',
     text: 'We depend on an enormous chain. One link is missing. The link is on vacation.',
     choices: [
       { label: 'Hold the chain together by hand', desc: 'Someone burns out.', cond: (g) => g.s.people.some((e) => !e.founder && !g.isOut(e)), run: (g) => { if (!g.burn(g.anyone((e) => e.quirk !== 'loyal'))) g.log('Everyone had a turn. Nobody minded.', 'good'); } },
@@ -141,7 +142,7 @@ export const EVENTS = [
     ],
   },
   {
-    id: 'grant', scene: 'A fire hose spraying banknotes at people with umbrellas held upside down', title: 'Government Subsidy',
+    id: 'grant', weak: 'rules', scene: 'A fire hose spraying banknotes at people with umbrellas held upside down', title: 'Government Subsidy',
     text: 'The government is spraying money at anyone with "innovation" in their mission statement. We have added it. Twice.',
     choices: [
       { label: 'Stand in the spray', desc: money(0.25), run: (g) => gain(g, 0.25, 'Government Subsidy') },
@@ -150,7 +151,7 @@ export const EVENTS = [
     ],
   },
   {
-    id: 'rto', scene: 'An office building with arms pulling in people on their sofas', title: 'Return-to-Office Debate',
+    id: 'rto', weak: 'rest', scene: 'An office building with arms pulling in people on their sofas', title: 'Return-to-Office Debate',
     text: 'The office has grown arms. It is dragging people back in, some of them still on their sofas.',
     choices: [
       { label: 'Let the building have them', desc: 'All products earn 8% more, all run. −14 morale.', run: (g) => { g.all(0.08); g.morale(-14); } },
@@ -158,7 +159,7 @@ export const EVENTS = [
     ],
   },
   {
-    id: 'rat', scene: 'A rat in a navy suit and a red tie', title: 'Rat in the Company',
+    id: 'rat', weak: 'shady', scene: 'A rat in a navy suit and a red tie', title: 'Rat in the Company',
     text: 'Someone has been leaking secrets. Security checked the vents. He has a badge, a corner office and a 4.8 performance rating.',
     choices: [
       { label: 'Escort him out', cost: 1, desc: '−12% Skeleton risk.', run: (g) => g.skeletons(-12) },
@@ -170,7 +171,7 @@ export const EVENTS = [
     ],
   },
   {
-    id: 'elephant', scene: 'An elephant with a notepad in a crowded meeting room', title: 'The Elephant in the Room',
+    id: 'elephant', weak: 'rules', scene: 'An elephant with a notepad in a crowded meeting room', title: 'The Elephant in the Room',
     text: 'He has been in every meeting since March. Nobody has said anything. He has the notes.',
     choices: [
       { label: 'Address him directly', desc: '−8 morale. −18% Skeleton risk.', run: (g) => { g.morale(-8); g.skeletons(-18); } },
@@ -179,7 +180,7 @@ export const EVENTS = [
     ],
   },
   {
-    id: 'cow', on: (g, p) => stageOf(p) === 'boom', scene: 'A cow in pearls standing on a pile of money in a boardroom', title: 'The Cash Cow',
+    id: 'cow', weak: 'gadgets', on: (g, p) => stageOf(p) === 'boom', scene: 'A cow in pearls standing on a pile of money in a boardroom', title: 'The Cash Cow',
     text: 'She accounts for 60% of revenue. She would like to discuss her future.',
     choices: [
       { label: 'Milk her', desc: (g) => `${signed(g.slice(0.35))} this quarter. Your best product in Boom loses 35 Demand.`, run: (g, { p }) => { gain(g, 0.35, 'The Cash Cow'); g.demand(p, -35); } },
@@ -187,7 +188,7 @@ export const EVENTS = [
     ],
   },
   {
-    id: 'ducks', scene: 'Six ducks in ties, in a perfect line, outside your office', title: 'Your Ducks Are in a Row',
+    id: 'ducks', weak: 'rules', scene: 'Six ducks in ties, in a perfect line, outside your office', title: 'Your Ducks Are in a Row',
     text: 'It took eleven months. They are looking at you. Nobody planned for what happens next.',
     choices: [
       { label: 'Give them a product', desc: 'Your weakest product earns 60% more, all run.', run: (g) => { const p = [...g.s.products].sort((a, b) => g.earns(a) - g.earns(b))[0]; if (p) { g.boost(p, 0.6); g.log(`The ducks now run ${productName(p)}. They have cancelled every meeting that isn't in a line.`, 'good'); } } },
@@ -197,7 +198,7 @@ export const EVENTS = [
 ];
 
 export const SCANDAL_EVENT = {
-  id: 'scandal', scene: 'A closet bursting open, and skeletons in lanyards walking out', title: 'The Skeletons Come Out',
+  id: 'scandal', weak: 'shady', scene: 'A closet bursting open, and skeletons in lanyards walking out', title: 'The Skeletons Come Out',
   text: 'The closet has burst open. The skeletons have lanyards and a spokesperson. The spokesperson is very good.',
   choices: [
     { label: 'Point at the CFO', desc: '−14 rep. −12 morale.', run: (g) => { g.rep(-14); g.morale(-12); } },

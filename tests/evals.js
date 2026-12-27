@@ -64,9 +64,9 @@ const BANDS = {
   randomWinMax: 15, // random clicking shouldn't win
   skillGapMin: 20, // smart bot should beat random bot by this many points
   idleWinMax: 10, // doing nothing shouldn't win
-  medianRatioMax: 10, // final-quarter profit / target, for a player who tries everything first. Builds have no cap, so that's a lot; above this it's a money loop
+  medianRatioMax: 18, // final-quarter profit / target, for a player who tries everything first. Builds have no cap, so that's a lot; Pivot King's two releases make the most of it. Above this it's a money loop
   boardWinMin: 40, // the Board should lose some and win some
-  boardWinMax: 85,
+  boardWinMax: 92, // somebody who tries every argument first. The casual player loses more than a third
   perkLeadMax: 25, // a run that opens with one Perk shouldn't win this many points more than the average opening
   styleWinMin: 15, // opening with two Perks of the same playstyle should win at least this often...
   styleWinMax: 95, // ...but not nearly always
@@ -128,6 +128,7 @@ function castChecks() {
     if (Object.values(PRODUCTS).filter((p) => p.line === line).length < 4) fail(`fewer than 4 products in ${line}`);
     if (CHARACTERS.filter((c) => c.specialty === line).length < 4) fail(`fewer than 4 people specialize in ${line}`);
   }
+  for (const e of [...EVENTS, SCANDAL_EVENT, ...CLASSES.flatMap((c) => CEOS[c].events)]) if (!TOPIC_IDS.includes(e.weak)) fail(`${e.id} is weak against "${e.weak}", which isn't a topic`);
   for (const kind of ['product', 'people', 'company']) { const n = Object.values(ACTIONS).filter((a) => a.kind === kind && !a.cls).length; if (n < 12) fail(`only ${n} Actions about ${kind}: they'd repeat too often`); }
 }
 
@@ -165,7 +166,7 @@ function contentChecks() {
       if (a.cls && a.cls !== cls) continue;
       attempt(`${cls}: Action ${id}`, () => {
         const g0 = fresh();
-        g0.s.offers = [{ id, ...(id === 'hire' ? { who: makeCharacter(g0, g0.s.cast[0], 2) } : {}) }];
+        g0.s.offers = [{ id }];
         text(a.desc, g0);
         const why = g0.whyNotOffer(0);
         if (why && !a.can && !a.target) throw new Error(`can't be taken in a normal quarter: ${why}`);
@@ -243,7 +244,8 @@ function contentChecks() {
       const p = g.s.products.at(-1);
       if (!(g.earns(p) > 0)) throw new Error(`earns ${g.earns(p)}`);
       p.age = 1;
-      if ((!g.squeeze(p.uid) && !PRODUCTS[id].forever) || !g.doRelaunch(p.uid)) throw new Error("can't be squeezed or relaunched");
+      g.s.releases = 1;
+      if (!g.doRelaunch(p.uid)) throw new Error("can't be relaunched");
       checkState(finish(g), id);
       while (g.now) skip(g);
       if (!g.bury(p.uid)) throw new Error("can't be killed");
@@ -284,7 +286,12 @@ function contentChecks() {
     for (const [id, p] of Object.entries(PERKS)) if (!p.cls || p.cls === cls) attempt(`${cls}: Perk ${id}`, () => {
       const g = fresh();
       if (!g.has(id)) { g.s.perks.push(id); p.apply?.(g); }
+      text(p.desc?.call ? p.desc(g) : p.desc);
       if (p.status) text(p.status(g));
+      if (p.tiers) {
+        if (p.tiers.length !== 3 || p.tiers.some((x, i) => i && x <= p.tiers[i - 1])) throw new Error('needs three tiers, each better than the last');
+        if (new Set([1, 2, 3].map((n) => p.desc(g, n))).size !== 3) throw new Error('the tiers read the same');
+      }
       if (p.use) {
         const why = g.whyNotPerk(id);
         if (why) throw new Error(`button refused: ${why}`);
@@ -300,7 +307,7 @@ function contentChecks() {
 /** Clicks through one piece of good news, without caring. */
 function skip(g) {
   const { kind } = g.now;
-  if (kind === 'promote') g.promote(0); else if (kind === 'stepup') g.welcome(false); else if (kind === 'perk') g.choosePerk(g.s.perkChoices[0]); else if (kind === 'agenda') g.chooseAgenda('usual'); else { g.concede(); g.leaveBoard(); }
+  if (kind === 'promote') g.promote(0); else if (kind === 'recruit') g.passRecruits(); else if (kind === 'perk') g.choosePerk(g.s.perkChoices[0]); else if (kind === 'agenda') g.chooseAgenda('usual'); else { g.concede(); g.leaveBoard(); }
   if (g.s.phase !== 'after') g.s.queue = [];
 }
 
@@ -375,6 +382,64 @@ function buildChecks() {
   if (!(g.step(p) > step)) fail('Dehydrated Water sends nobody to the other products');
   const [a, b] = [1, 1000].map((profit) => { const h = Game.newRun('emperor', 'builds'); h.choosePerk(h.s.perkChoices[0]); h.run(); while (h.s.stop) h.answer(h.choices().findIndex((c) => !c.locked)); h.s.banked = profit; h.endQuarter(0); return h.target(2); });
   if (a !== b) fail(`winning big changes the next Target: ${a} or ${b}`);
+}
+
+/** The quarter as docs/design.md describes it: the Curveball is known, the hand is played, hiring and releases happen once. */
+function quarterChecks() {
+  for (const cls of CLASSES) {
+    const start = () => { const g = Game.newRun(cls, 'quarter'); g.choosePerk(g.s.perkChoices[0]); g.s.cash = 90; return g; };
+    const want = (ok, what) => { if (!ok) fail(`${cls}: ${what}`); };
+    if (['hire', 'launch', 'relaunch'].some((id) => ACTIONS[id])) fail('hiring and releases are not Actions');
+    let g = start();
+    const size = g.s.apMax + (g.s.people.some((e) => g.can(e, 'organizer')) ? 1 : 0);
+    want(g.s.offers.length === size && new Set(g.s.offers.map((o) => ACTIONS[o.id].kind)).size === 3, 'the hand is not one Action of each kind');
+    const [ball] = g.s.curveballs; const next = g.s.ahead;
+    want(ball && next && g.look(ball).title, 'no Curveball to see coming');
+    g.run();
+    want(g.s.stop?.id === ball.id, 'another Curveball came than the one on its way');
+    g = start();
+    want(g.counter(0) && g.s.curveballs[0].handled && g.s.offers[0].done && !g.counter(1), 'an Action on the Curveball does not handle it once');
+    g.run();
+    want(g.s.stop?.kind !== 'curveball', 'a handled Curveball came anyway');
+    // an Action you hold is there next quarter, on top of a new hand. The next Curveball is the one you saw
+    g = start();
+    const kept = g.s.offers[2].id;
+    g.hold(1); g.hold(2);
+    want(g.s.offers.filter((o) => o.held).length === 1, 'more than one Action can be held');
+    const seen = g.s.ahead;
+    g.s.skeletons = 0;
+    g.nextQuarter();
+    want(g.s.offers[0].id === kept && g.s.offers.length === size + 1, 'the Action you held is gone');
+    want(g.s.curveballs[0].id === seen || !g.fits(g.ballDef(seen)) || g.s.curveballs[0].id === 'scandal', 'the next Curveball is not the one you saw coming');
+    // one release a quarter
+    g = start();
+    g.s.floors = 6; g.s.releases = 1;
+    want(g.launch(g.s.launchable[0]) && !g.launch(g.s.launchable[0]), 'one release is not one release');
+    // Vetoes run out, and what's banished stays away
+    g = start();
+    g.s.phase = 'after'; g.s.queue = [{ kind: 'perk' }]; g.rollPerks(); g.s.vetoes = 1;
+    const [gone] = g.s.perkChoices;
+    want(g.banish(gone) && g.s.perkChoices.length === 3 && !g.vetoPerks(), 'a Veto does not banish, or never runs out');
+    for (let i = 0; i < 30; i++) { g.rollPerks(); if (g.s.perkChoices.includes(gone)) { fail(`${cls}: a banished Perk came back`); break; } }
+    // the payroll: over the limit somebody has to go
+    g.s.queue = [{ kind: 'recruit' }]; g.openNext();
+    const hire = g.s.recruits[0];
+    const out = g.s.people.find((e) => !e.founder);
+    out.level = 5; g.s.people.filter((e) => !e.founder && e !== out).forEach((e) => { e.level = 5; });
+    while (g.levels <= g.payrollMax) g.s.people.push({ ...out, id: `x${g.s.people.length}`, name: `X ${g.s.people.length}` });
+    want(g.whyNotRecruit(hire) && !g.recruit(0), 'somebody joined over the payroll limit');
+    want(g.recruit(0, out.id) && !g.person(out.id) && g.s.people.some((e) => e.id === hire.id), 'swapping somebody in does not work');
+  }
+  // a Duo Perk needs both its playstyles
+  for (const [id, p] of Object.entries(PERKS)) if (p.duo) {
+    const g = Game.newRun('pivot', 'duo');
+    const roll = () => { for (let i = 0; i < 60; i++) { g.rollPerks(); if (g.s.perkChoices.includes(id)) return true; } return false; };
+    const of = (style) => Object.keys(PERKS).find((x) => PERKS[x].style === style);
+    g.s.perks = [of(p.duo[0])];
+    if (roll()) fail(`${id} is offered with only one of its playstyles`);
+    g.s.perks.push(of(p.duo[1]));
+    if (!roll()) fail(`${id} is never offered`);
+  }
 }
 
 /** The Plan and the Run have to cope with a company that has nothing to sell, and nobody to sell it. */
@@ -539,7 +604,7 @@ function play(cls, pname, from, to, perks) {
 }
 
 function summarize(runs, stats) {
-  const cards = Object.entries(stats).filter(([k]) => k.startsWith('action:') || ['launch', 'relaunch', 'squeeze'].includes(k));
+  const cards = Object.entries(stats).filter(([k]) => k.startsWith('action:') || ['launch', 'relaunch', 'counter'].includes(k));
   const totalCards = cards.reduce((a, [, v]) => a + v, 0);
   const causes = {};
   runs.forEach((r) => { causes[r.cause] = (causes[r.cause] || 0) + 1; });
@@ -689,7 +754,7 @@ async function balance() {
     if (g.boardWin < BANDS.boardWinMin || g.boardWin > BANDS.boardWinMax) warn(`${cls}: wins ${g.boardWin}% of Board Meetings (want ${BANDS.boardWinMin} to ${BANDS.boardWinMax}%)`);
     const always = g.topCards.find(([k]) => k === 'relaunch');
     if (always && always[1] > (BANDS.relaunchShareMax[cls] ?? 0.3) && RUNS >= 10) warn(`${cls}: relaunching is ${pct(always[1])}% of all Actions taken (want ≤${pct(BANDS.relaunchShareMax[cls] ?? 0.3)}%)`);
-    const top = g.topCards.find(([k]) => !['relaunch', 'launch', 'squeeze'].includes(k));
+    const top = g.topCards.find(([k]) => !['relaunch', 'launch', 'counter'].includes(k));
     if (top && top[1] > BANDS.cardShareMax && RUNS >= 10) warn(`${cls}: "${top[0]}" is ${pct(top[1])}% of all Actions taken: may be a must-pick`);
   }
   if (Math.max(...wins) - Math.min(...wins) > BANDS.classGapMax) warn(`CEO gap: ${Math.max(...wins) - Math.min(...wins)} points between best and worst smart win rate (want ≤${BANDS.classGapMax})`);
@@ -722,6 +787,7 @@ async function main() {
   const t0 = Date.now();
   contentChecks();
   buildChecks();
+  quarterChecks();
   artChecks({ fail, ok, listPictures: flag('--pictures') });
   languageChecks({ fail, ok });
   invariantChecks();

@@ -604,3 +604,56 @@ input { width: 100%; background: var(--well); color: var(--ink); border: 0; font
 .tile b { font: var(--t2)/1.2 var(--body); font-weight: 700; margin: auto; padding-top: 5px; overflow-wrap: anywhere; }
 .item-tags { margin: 6px 0 8px; }
 .card-tag.risky { color: var(--on-gold); background: var(--gold); }
+
+/* ---------- the hand, always at the bottom of the Plan ---------- */
+.bar.hand-bar { display: block; border-top: var(--bw-thin) solid var(--rule); }
+.hand-head { display: flex; justify-content: space-between; align-items: center; margin: 0 2px 8px; font: var(--t4)/1.2 var(--head); }
+.hand-head b { display: block; color: var(--gold); font: var(--t5)/1.2 var(--head); }
+.hand-head .btn.primary { padding: 9px 28px; min-height: 44px; }
+.hand-head .pips { margin-left: 5px; }
+.hand { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.hand-one { position: relative; flex: 1 0 82px; min-width: 0; background: var(--panel-action); padding: 4px 4px 5px; text-align: center; display: flex; flex-direction: column; border-top: var(--bw) solid var(--accent); }
+.hand-one.is-people { border-top-color: var(--good); }
+.hand-one.is-company { border-top-color: var(--class); }
+.hand-one .pic { height: 54px; overflow: hidden; display: grid; place-items: center; }
+.hand-one .pic svg { width: 100%; }
+.hand-one .pic-icon { font-size: var(--t7); }
+.hand-one b { font: var(--t2)/1.15 var(--head); padding: 4px 0 2px; flex: 1; display: grid; place-items: center; }
+.hand-one strong { font: var(--t4) var(--head); color: var(--gold); }
+.hand-one .tag { position: absolute; top: 2px; left: 2px; }
+.hand-one.no { opacity: .55; }
+.ball { display: flex; gap: 10px; align-items: center; width: calc(100% - 20px); margin: 7px 10px 0; padding: 5px 12px 5px 5px; background: var(--panel-2); border-left: var(--bw) solid var(--bad); min-height: 60px; }
+.ball .pic { width: 84px; }
+.ball small { color: var(--bad); }
+.ball b { font: var(--t5)/1.15 var(--head); display: block; }
+.ball .grow > span { font-size: var(--t2); color: var(--ink-2); }
+.ball.handled { border-left-color: var(--good); opacity: .75; }
+.ball.handled small { color: var(--good); }
+.ball.is-next { width: 100%; margin: 0; }
+.powers { margin-top: 9px; }
+.prod-new.no { opacity: .55; }
+.vetoes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+.vetoes .btn { margin: 0; padding: 7px 6px; min-height: 48px; font: var(--t4)/1.2 var(--head); }
+.vetoes .btn:active:not(:disabled) { margin-bottom: 0; }
+.vetoes .btn span { font: var(--t2)/1.2 var(--body); }
+.sheet .vetoes .btn { margin: 0; }
+.cards.banishing .card { --edge-c: var(--bad); }
+.recruits { display: grid; gap: 8px; margin-top: 10px; }
+.recruit { display: flex; gap: 10px; align-items: center; background: var(--panel-2); padding: 7px 10px 7px 7px; clip-path: var(--slant); }
+.recruit .to-face { width: 72px; }
+.recruit b { font: var(--t5)/1.2 var(--head); display: block; }
+.recruit .grow > span { display: block; margin-top: 3px; }
+.what { font: var(--t2)/1.3 var(--body); color: var(--ink-2); letter-spacing: 0; }
+.payroll small { font: var(--t2)/1.3 var(--body); color: var(--ink-2); letter-spacing: 0; margin-top: 4px; }
+.payroll .too-many { background: var(--bad); }
+.do { position: sticky; bottom: 0; z-index: 2; background: var(--panel); padding: 8px 0 4px; }
+.do.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.do p { grid-column: 1 / -1; margin: 0; font-size: var(--t2); line-height: 1.35; color: var(--ink-2); }
+.do p b { color: var(--ink); }
+.sheet .do .btn { margin: 0; width: 100%; text-align: center; }
+.do .on-ball { font: var(--t4)/1.4 var(--head); padding: 14px 6px; }
+.do .on-ball.right { color: var(--gold); }
+.sheet-action .sheet-pic { height: 118px; }
+.do h2 { margin: 0; }
+.targets.one-row { display: flex; overflow-x: auto; scrollbar-width: none; margin: 6px 0 8px; }
+.targets.one-row .target { flex: 0 0 62px; }

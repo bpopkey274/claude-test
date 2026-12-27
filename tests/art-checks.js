@@ -69,8 +69,8 @@ export function artChecks({ fail: report, ok, listPictures }) {
   }
 
   // 5. every test link opens on the right screen
-  const PHASE = { draft: 'draft', plan: 'plan', product: 'plan', person: 'plan', place: 'plan', launch: 'plan', actions: 'plan', action: 'plan', hire: 'plan', owned: 'plan', stats: 'plan', feed: 'plan', run: 'plan', curveball: 'run', drama: 'run', results: 'after', missed: 'after', promote: 'after', stepup: 'after', board: 'after', boardwon: 'after', boardlost: 'after', perk: 'after', agenda: 'after', targets: 'plan', won: 'over', lost: 'over' };
-  const NEWS = { promote: 'promote', stepup: 'stepup', board: 'board', boardwon: 'board', boardlost: 'board', perk: 'perk', agenda: 'agenda' };
+  const PHASE = { draft: 'draft', plan: 'plan', product: 'plan', person: 'plan', place: 'plan', launch: 'plan', action: 'plan', ball: 'plan', recruit: 'after', hire: 'after', swap: 'after', owned: 'plan', stats: 'plan', feed: 'plan', run: 'plan', curveball: 'run', drama: 'run', results: 'after', missed: 'after', promote: 'after', board: 'after', boardwon: 'after', boardlost: 'after', perk: 'after', agenda: 'after', targets: 'plan', won: 'over', lost: 'over' };
+  const NEWS = { promote: 'promote', recruit: 'recruit', hire: 'recruit', swap: 'recruit', board: 'board', boardwon: 'board', boardlost: 'board', perk: 'perk', agenda: 'agenda' };
   const FIXED = { start: 1, draft: 1, won: 8 };
   let links = 0;
   const open = (query) => { links++; try { return openTestLink(new URLSearchParams(query)); } catch (e) { fail(`test link ?${query} broke: ${e.message}`); return null; } };
@@ -83,7 +83,7 @@ export function artChecks({ fail: report, ok, listPictures }) {
       const { s } = v.game;
       if (s.phase !== PHASE[test]) fail(`${at} lands on "${s.phase}"`);
       const board = ['board', 'boardwon', 'boardlost'].includes(test);
-      const want = test === 'agenda' ? Math.min(q, 6) : FIXED[test] || (board ? (q > 4 ? 8 : 4) : ['promote', 'stepup', 'perk', 'results', 'missed'].includes(test) ? Math.min(q, 7) : q);
+      const want = test === 'agenda' ? Math.min(q, 6) : FIXED[test] || (board ? (q > 4 ? 8 : 4) : ['promote', 'recruit', 'hire', 'swap', 'perk', 'results', 'missed'].includes(test) ? Math.min(q, 7) : q);
       if (s.quarter !== want) fail(`${at} lands on Q${s.quarter}, not Q${want}`);
       if (NEWS[test] && v.game.now?.kind !== NEWS[test]) fail(`${at} shows "${v.game.now?.kind}"`);
       if (['curveball', 'drama'].includes(test) && s.stop?.kind !== test) fail(`${at} stops for "${s.stop?.kind}"`);

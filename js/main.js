@@ -18,11 +18,12 @@ const params = new URLSearchParams(location.search);
 const app = document.getElementById('app');
 
 let game = null;
-let view = 'plan';     // or 'actions'. Without a run: 'collection', anything else is the start screen
+let view = 'plan';     // without a run: 'collection', anything else is the start screen
 let shelf = 'person';  // what the Collection shows
 let sheet = null;      // what's open at the bottom: { kind, id, ... }
 let read = false;      // the results have been read, so show the news
 let pick = 0;          // the director you're talking to
+let banishing = false; // the next Perk you tap is gone for good
 let armed = null;      // needs a second tap: a product to kill, a person to let go
 let anim = null;       // the quarter while it plays: { stop }
 let taps = 0;          // this quarter's leadership
@@ -99,7 +100,7 @@ function chooseLanguage(id) {
 }
 
 // ---------------------------------------------------------------- drawing
-const ui = () => ({ game, view, shelf, sheet, read, pick, armed, music, unread: game ? Math.max(0, game.s.log.length - seenLog) : 0, seed: params.get('seed') || '', forced: params.get('ceo'), scores: game ? [] : scores() });
+const ui = () => ({ game, view, shelf, sheet, read, pick, armed, banishing, music, unread: game ? Math.max(0, game.s.log.length - seenLog) : 0, seed: params.get('seed') || '', forced: params.get('ceo'), scores: game ? [] : scores() });
 function render() {
   if (game?.s.phase === 'over') record(game);
   if (sheet?.kind === 'feed' && game) seenLog = game.s.log.length;
@@ -175,12 +176,14 @@ const DO = {
   close() { sheet = null; },
   target(d) { sheet = { ...sheet, target: d.id }; },
   perk(d) { if (game.choosePerk(d.id)) sfx('perk'); },
+  vetoperks() { banishing = false; game.vetoPerks(); },
+  banishing() { banishing = !banishing; },
+  banish(d) { banishing = false; if (game.banish(d.id)) sfx('bad'); },
   agenda(d) { if (game.chooseAgenda(d.id)) sfx('perk'); },
   // Plan
   move(d) { if (game.move(d.id, d.to)) sheet = null; },
   launch(d) { if (game.launch(d.id)) { sheet = null; sfx('perk'); } },
   relaunch(d) { if (game.doRelaunch(d.id)) sfx('perk'); },
-  squeeze(d) { game.squeeze(d.id); },
   kill(d) { if (armed !== d.id) armed = d.id; else { armed = null; if (game.bury(d.id)) { sheet = null; sfx('bad'); } } return 'armed'; },
   letgo(d) { if (armed !== d.id) armed = d.id; else { armed = null; if (game.letGo(d.id)) { sheet = null; sfx('bad'); } } return 'armed'; },
   take(d) {
@@ -190,6 +193,9 @@ const DO = {
     sfx('perk');
     if (game.s.did.combos > combos) { sfx('good'); toast(t`COMBO`); }
   },
+  counter(d) { if (game.counter(Number(d.i))) { sheet = null; sfx('good'); toast(t`HANDLED`); } },
+  hold(d) { if (game.hold(Number(d.i))) sheet = null; },
+  vetoaction(d) { game.vetoAction(Number(d.i)); },
   power(d) { if (game.usePower(d.id, d.to || null)) { sheet = null; sfx('perk'); } },
   useperk(d) { if (game.usePerk(d.id, d.to || null)) { sheet = null; sfx('perk'); } },
   run() { taps = 0; game.run(); },
@@ -198,7 +204,9 @@ const DO = {
   // After
   read() { read = true; },
   promote(d) { game.promote(Number(d.i)); sfx('perk'); },
-  welcome(d) { game.welcome(!!d.yes); },
+  recruit(d) { if (game.recruit(Number(d.i), d.to || null)) { sheet = null; sfx('perk'); } },
+  vetorecruits() { game.vetoRecruits(); },
+  pass() { game.passRecruits(); },
   director(d) { pick = Number(d.i); },
   argue(d) { game.argue(d.id, Number(d.i)); },
   pitch(d) { game.pitch(d.id, Number(d.i)); },

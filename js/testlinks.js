@@ -11,12 +11,11 @@
 import { Game, MAX_QUARTERS } from './engine.js';
 import { CEOS } from './ceos.js';
 import { ACTIONS } from './actions.js';
-import { EVENTS } from './content.js';
 import { STAFF_NEWS } from './dramas.js';
 import { PERKS } from './perks.js';
 import { AGENDAS, rollAgendas } from './agendas.js';
 import { CATALOG } from './catalog.js';
-import { stepUp, makeCharacter, raiseTo } from './people.js';
+import { makeCharacter, raiseTo } from './people.js';
 
 /** Does `step` until `done`. A link that gets stuck says so instead of hanging the page. */
 function until(done, step) { for (let i = 0; !done(); i++) { if (i > 40) throw new Error('this test link got stuck'); step(); } }
@@ -42,7 +41,7 @@ function prop(g) {
 function click(g) {
   const { now } = g;
   if (now.kind === 'promote') g.promote(0);
-  else if (now.kind === 'stepup') g.welcome(true);
+  else if (now.kind === 'recruit') { const i = g.s.recruits.findIndex((e) => !g.whyNotRecruit(e)); if (i < 0) g.passRecruits(); else g.recruit(i); }
   else if (now.kind === 'perk') g.choosePerk(g.s.perkChoices[0]);
   else if (now.kind === 'agenda') g.chooseAgenda('usual');
   else { g.s.board.directors.forEach((d) => { d.left = 0; }); g.judge(); g.leaveBoard(); }
@@ -56,12 +55,13 @@ function finish(g, hit) {
   g.endQuarter(12);
 }
 function land(g, hit) { const want = g.target() * (hit ? 1.12 : 0.7); g.earn(want - g.s.banked, 'Test link'); if (!hit) g.s.cash = 40; }
+const ballOf = (g, id) => { if (!g.ballDef(id)) throw new Error(`no Curveball "${id}" for ${g.s.classId}`); };
 /** The week-5 stop, or the later one. */
 function stopAt(g, kind, id) {
   g.run();
   for (let i = 0; i < 4 && g.s.stop && g.s.stop.kind !== kind; i++) answer(g);
   if (kind === 'curveball') {
-    if (id && ![...EVENTS, ...g.cls.events, { id: 'scandal' }].some((e) => e.id === id)) throw new Error(`no Curveball "${id}" for ${g.s.classId}`);
+    if (id) ballOf(g, id);
     if (id) g.s.stop = { kind, id, on: g.s.products[0].uid };
     return;
   }
@@ -71,7 +71,7 @@ function stopAt(g, kind, id) {
   g.s.week = Math.min(g.s.week, 9);
   g.s.stop = { kind, id: d, emp: who.id, on: who.on };
 }
-const after = (kind, item) => (g) => { finish(g, true); g.s.queue = [item(g)]; g.s.queue[0].kind = kind; if (kind === 'perk') g.rollPerks(); return { read: true }; };
+const after = (kind, item) => (g) => { finish(g, true); g.s.queue = [item(g)]; g.s.queue[0].kind = kind; if (['perk', 'recruit'].includes(kind)) g.openNext(); return { read: true }; };
 const board = (g) => { finish(g, g.s.quarter !== 8); g.s.queue = [{ kind: 'board' }]; g.openNext(); return { read: true }; };
 
 /** Each screen: put the game in the right state and return { view, sheet, read, start } for the UI (all optional). */
@@ -91,22 +91,23 @@ export const SCREENS = {
   },
   place: (g) => ({ sheet: { kind: 'place', id: g.s.products[0].uid } }),
   launch: (g) => { if (!g.freeFloors) g.bury(g.s.products[0].uid); return { sheet: { kind: 'launch' } }; },
-  actions: () => ({ view: 'actions' }),
   action: (g, id) => {
     const which = id || 'aitraining';
-    if (!ACTIONS[which] || which === 'hire') throw new Error(`no Action "${which}"`);
+    if (!ACTIONS[which]) throw new Error(`no Action "${which}"`);
     prop(g);
     g.s.offers[0] = { id: which };
-    return { view: 'actions', sheet: { kind: 'action', i: 0 } };
+    return { sheet: { kind: 'action', i: 0 } };
   },
-  hire: (g) => { prop(g); g.s.people = g.s.people.slice(0, 7); const i = Math.max(0, g.s.offers.findIndex((o) => o.id === 'hire')); return { view: 'actions', sheet: { kind: 'action', i } }; },
+  ball: (g, id) => { if (id) { ballOf(g, id); g.s.curveballs[0] = { id, on: null }; } return { sheet: { kind: 'ball', i: 0 } }; },
   run: (g) => { prop(g); return { press: 'run' }; }, // plays from week 1, like the button does
   curveball: (g, id) => { stopAt(g, 'curveball', id); return {}; },
   drama: (g, id) => { stopAt(g, 'drama', id); return {}; },
   results: (g) => { finish(g, true); return {}; },
   missed: (g) => { finish(g, false); return {}; },
   promote: after('promote', (g) => { const e = g.s.people.find((x) => !x.founder); raiseTo(e, 3); e.promos = []; return { emp: e.id, picks: g.promotionsFor(e) }; }),
-  stepup: after('stepup', (g) => { g.s.people = g.s.people.slice(0, 7); return { who: stepUp(g) }; }),
+  recruit: after('recruit', () => ({})),
+  hire: (g) => { after('recruit', () => ({}))(g); return { read: true, sheet: { kind: 'recruit', i: 0 } }; },
+  swap: (g) => { after('recruit', () => ({}))(g); g.s.recruits[0] = makeCharacter(g, g.s.cast[0], 5); const e = g.s.people.at(-1); raiseTo(e, 5); return { read: true, sheet: { kind: 'recruit', i: 0 } }; },
   board: (g) => board(g),
   boardwon: (g) => { board(g); g.s.board.directors.forEach((d) => { d.left = 0; }); g.judge(); return { read: true }; },
   boardlost: (g) => { board(g); g.concede(); return { read: true }; },
@@ -134,7 +135,7 @@ export const SCREENS = {
   won: (g) => { finish(g, true); g.gameOver(true, 'You rang the bell. It was louder than expected. You have asked for a smaller bell.'); return {}; },
   lost: (g) => { finish(g, false); g.gameOver(false, 'Fired after 3 Strikes. Your badge stopped working before your phone did.'); return {}; },
 };
-const AFTER_ONLY = ['results', 'missed', 'promote', 'stepup', 'perk', 'agenda'];
+const AFTER_ONLY = ['results', 'missed', 'promote', 'recruit', 'hire', 'swap', 'perk', 'agenda'];
 const FRESH = ['draft', 'start', 'collection'];
 const AT_THE_BOARD = ['board', 'boardwon', 'boardlost'];
 

@@ -10,7 +10,7 @@ export const icons = {
   'action:prices': '💸', 'action:offsite': '🧘', 'action:raise': '🏦', 'action:acquire': '🤝', 'action:corners': '✂️',
   'action:lobby': '🏛️', 'action:ai': '🤖', 'action:accounting': '📊', 'action:techdebt': '🛠️', 'action:expand': '🌍',
   'action:pingpong': '🏓', 'action:hackathon': '🧑‍💻', 'action:kickoff': '🎰', 'action:consultants': '🧳', 'action:crunch': '🔥',
-  'action:promote': '⭐', 'action:review': '📋', 'action:handcuffs': '🔗', 'action:poach': '🎯', 'action:acquihire': '🧑‍🤝‍🧑',
+  'action:promote': '⭐', 'action:subscription': '💳', 'action:review': '📋', 'action:handcuffs': '🔗', 'action:poach': '🎯', 'action:acquihire': '🧑‍🤝‍🧑',
   'action:moonshot': '🌙', 'action:partnership': '🤝', 'action:guidance': '🎙️', 'action:buyback': '💹', 'action:skunkworks': '🔬',
   'action:pk_party': '🎉', 'action:pk_ted': '🧠', 'action:pk_stage': '🎭', 'action:em_keynote': '🍎', 'action:em_purge': '🧹',
   'action:em_memo': '📜', 'action:tk_rocket': '🚀', 'action:tk_factory': '🛏️', 'action:tk_coin': '🐕', 'action:pa_fellowship': '🎓',
