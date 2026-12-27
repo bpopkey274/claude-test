@@ -6,9 +6,9 @@ You take **Actions**, you keep **Perks**, people have **Quirks**, and **Curvebal
 |---|---|---|
 | Run | one full game, 8 quarters | `Game` |
 | Quarter | Plan, Run, After | `s.quarter`, `s.phase` |
-| Target | the profit you must make this quarter | `g.target()` |
+| Target | the profit you must make this quarter. All 8 are known from day one | `g.target()` |
 | Forecast | what the quarter makes if nothing happens | `g.forecast()` |
-| Strike | one missed Target | `s.strikes` |
+| Strike | what a missed Target costs. Two if you Bet the Company | `s.strikes` |
 | Cash | what you can spend. You get half of every profit, and shareholders get the rest | `s.cash`, `KEEP` |
 | Product | what makes the money. Up to 4, each with one odd rule | `PRODUCTS` |
 | Product line | what kind of product it is: Gadgets, Office, Home or Novelty | `LINES`, `line` |
@@ -28,6 +28,10 @@ You take **Actions**, you keep **Perks**, people have **Quirks**, and **Curvebal
 | Stepping up | someone from the headcount becomes one of your people | `stepUp()` |
 | Burned out | misses the next quarter, unless a Perk says otherwise | `e.out` |
 | Action | what you do in the Plan, 3 a quarter | `ACTIONS` |
+| Combo | an Action that does more because something else happened first this quarter | `combo`, `g.isCombo()` |
+| Agenda | what the next quarter is about: the safe one, or a risk with a reward. Picked after the Perk | `AGENDAS`, `s.agenda` |
+| Matching set | two or more products from the same line. They help each other | `g.matching()` |
+| Multiplier | a bonus with an ×. It multiplies everything, where a % only adds up | `g.multipliers()` |
 | CEO Power | a CEO's special ability | `abilities` |
 | Perk | a permanent bonus for the run | `PERKS` |
 | Playstyle | a group of Perks that work together, like The Axe | `STYLES` in `perks.js` |
@@ -39,6 +43,7 @@ You take **Actions**, you keep **Perks**, people have **Quirks**, and **Curvebal
 | Contribution | what you add by tapping while the quarter runs: $1,000 a tap | `contribution.js` |
 | Strengths / Weaknesses | a CEO's pros and cons | `pros`, `cons` |
 | CEO Meter | Hype, Brand Loyalty, Regulatory Heat or Influence | `s.c.meter` |
+| Collection | the tab on the start screen with everything that can turn up in a run | `SHELVES` in `screens.js` |
 | Skeleton risk | the chance that the Curveball is a scandal | `s.skeletons` |
 
 Ids in code can stay as they are. Words on screen can't.
@@ -54,6 +59,8 @@ Ids in code can stay as they are. Words on screen can't.
 | trait | Quirk, or Promotion |
 | personal news, staff news | Staff Drama |
 | event | Curveball |
+| contract, quest, mission, bet (for the choice between quarters) | Agenda |
+| synergy, chain (for Actions) | Combo |
 | department, team, seat, slot (for a place to work) | the product |
 | staff, employees (for the ones with a name) | your people |
 | relic, upgrade, buff | Perk |

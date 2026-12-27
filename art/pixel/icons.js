@@ -30,6 +30,9 @@ export const icons = {
   'product:pen': '🖊️', 'product:water': '💧', 'product:trophy': '🏆',
   // Jobs
   'type:skill': '💼', 'skill:tech': '🔧', 'skill:sales': '⭐', 'skill:ops': '🛡️', 'type:person': '🙂', 'type:director': '🧐', 'type:quirk': '✳️',
+  // Agendas
+  'type:agenda': '📋', 'agenda:usual': '☕', 'agenda:stretch': '🥅', 'agenda:marathon': '🏃', 'agenda:storm': '⛈️', 'agenda:bet': '🎰',
+  'agenda:books': '📖', 'agenda:allhands': '🙌', 'agenda:customer': '👑',
   // Curveballs
   'curveball:downturn': '📉', 'curveball:clone': '🐑', 'curveball:viral': '🔥', 'drama:poach': '🎣', 'curveball:talent_show': '🎤',
   'curveball:glassdoor': '⭐', 'curveball:regulator': '🕵️', 'curveball:union': '✊', 'curveball:whale': '🐋', 'curveball:breach': '🔓',

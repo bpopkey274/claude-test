@@ -3,6 +3,7 @@
 // anything: it counts the taps and hands them to `commit`, which ends the quarter for real.
 import { WEEKS, fmt } from './engine.js';
 import { PERKS } from './perks.js';
+import { AGENDAS } from './agendas.js';
 import { QUIRKS, PROMOTIONS } from './people.js';
 import { productName } from './products.js';
 import { playout, INTRO_MS, VERDICT_MS } from './playout.js';
@@ -30,6 +31,7 @@ export function raceHtml(game, head = '') {
 }
 
 // ---------------------------------------------------------------- after the quarter: who made what
+const rewardOf = (game, id) => { const { reward } = AGENDAS[id]; return typeof reward === 'function' ? reward(game) : reward; };
 const demandNews = (p) => (p?.step === undefined ? '' : `<small class="demand-news">${t`Demand ${p.demand + p.step}`} ${drift(p.step)}</small>`);
 export function resultsHtml(game) {
   const { s } = game;
@@ -40,6 +42,7 @@ export function resultsHtml(game) {
   const news = s.log.filter((e) => e.q === s.quarter && ['good', 'bad'].includes(e.kind) && !['ui:hit', 'ui:miss'].includes(e.id)).slice(-4);
   return `<div class="result ${r.hit ? 'won' : 'lost'}"><span>${r.hit ? t`TARGET BEAT!` : t`TARGET MISSED`}</span><b>${fmt(r.profit)} <small>${t`of ${fmt(r.target)}`}</small></b></div>
     ${r.hit ? '' : `<p class="center bad">${t`That is Strike ${s.strikes} of ${s.maxStrikes}.`}</p>`}
+    ${r.agenda ? `<p class="center ${r.agenda.paid ? 'good' : 'bad'}">${icon('type:agenda')} ${r.agenda.paid ? t`${esc(t(AGENDAS[r.agenda.id].name))} paid off: ${esc(t(rewardOf(game, r.agenda.id)))}` : t`${esc(t(AGENDAS[r.agenda.id].name))} did not pay off.`}</p>` : ''}
     <div class="books">
       ${rows.map((x) => `<div class="book"><span class="to-pic">${picture(`product:${x.id}`)}</span><span class="grow"><b>${esc(t(x.name))}</b>${demandNews(game.product(x.uid))}${bar(x.amount, 'them')}</span><strong class="good">${signed(x.amount)}</strong></div>`).join('')}
       ${[...r.flats, ...r.extras].map((x) => `<div class="book small"><span class="grow">${esc(t(x.label))}</span><strong class="${x.amount < 0 ? 'bad' : 'good'}">${signed(x.amount)}</strong></div>`).join('')}
@@ -72,12 +75,15 @@ export function stageHtml(game, taps) {
   </div>`;
 }
 
-/** Perks and people that make a floor earn more: they flash by while it works. */
+/** Perks and people that make a floor earn more: they flash by while it works. The ×s go first, on the biggest floor. */
 function bonusPops(game) {
-  return game.s.products.flatMap((p) => game.bonuses(p).filter((b) => !b.id.startsWith('run:')).map((b) => {
+  const main = [...game.s.products].sort((a, b) => game.earns(b) - game.earns(a))[0];
+  const times = main ? game.multipliers().map(({ id, x }) => { const [type, key] = id.split(':'); return { uid: main.uid, id, big: true, text: `×${x.toFixed(2)} ${t((type === 'perk' ? PERKS : AGENDAS)[key].name)}` }; }) : [];
+  const rest = game.s.products.flatMap((p) => game.bonuses(p).filter((b) => !b.id.startsWith('run:')).map((b) => {
     const [type, id] = b.id.split(':');
     return { uid: p.uid, id: b.id, text: `+${Math.round(b.by * 100)}% ${t((type === 'perk' ? PERKS[id] : QUIRKS[id] || PROMOTIONS[id]).name)}` };
   }));
+  return [...times, ...rest];
 }
 
 /**
@@ -160,7 +166,7 @@ export function playStretch(root, game, { taps = 0, onTap, sfx, rush, commit, ve
     } })),
     ...some.map((p, i) => ({ at: 0.25 + 0.6 * ((i + 0.5) / some.length), run: () => {
       kick(floors[p.uid].el, 'glow'); sfx('lit', lit++);
-      pop(floors[p.uid].el, p.text, 'perk-pop');
+      pop(floors[p.uid].el, p.text, p.big ? 'perk-pop times' : 'perk-pop');
       coin(p.uid, 2);
     } })),
   ].sort((a, b) => a.at - b.at);

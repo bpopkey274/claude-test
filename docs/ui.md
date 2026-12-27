@@ -29,7 +29,7 @@ The game knows a lot. A screen shows what the next decision needs, and the rest 
 - **Three steps, always on top:** Plan, Run, After. That's the whole quarter.
 - **The Plan is a list of products.** Each row has its picture, the people on it, what it earns, what it needs, and its Demand with an arrow for where that's going. Tap the product, a face or the plus for more.
 - **Actions have their own screen**, six rows and no jokes. The button for it shows how many you have left.
-- **One thing at a time after the quarter.** The results, then a promotion, then someone new, then the Board, then a Perk. Never two on one screen.
+- **One thing at a time after the quarter.** The results, then a promotion, then someone new, then the Board, then a Perk, then the Agenda. Never two on one screen.
 - **Numbers on top, stories below.** Cash, Target and forecast are big. Headcount, morale, rep and the rest are small, and explained in Stats.
 - An effect gets two lines in a list. If it needs three, the sheet has the rest.
 
@@ -38,6 +38,7 @@ The game knows a lot. A screen shows what the next decision needs, and the rest 
 - Show the number and the consequence before the tap, not after. An Action's sheet shows the forecast before and after, and who gets happy or unhappy. If there's luck in it, it says that instead.
 - If something is locked, say why on the thing itself.
 - The most important thing is visible without scrolling. The button that moves the run forward sticks to the bottom.
+- A Combo is one short line on the list of Actions, in gold with its effect once it's ready. The whole text is in the sheet.
 - Your Perks are always in the Plan. A gold edge means there's a button to press.
 - Respect `prefers-reduced-motion`. Any animation can be skipped.
 - The quarter plays in 8 to 15 seconds, on one screen without scrolling. Tapping is leading there, so skipping to the next stop has its own button. With reduced motion it runs just as long, so taps are worth the same, but nothing flies around.

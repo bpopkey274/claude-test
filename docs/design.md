@@ -6,9 +6,9 @@ Goal: every run feels different, you remember who worked for you, the end of a q
 
 1. **Plan.** Put your people on your products and take 3 Actions. The forecast moves with every tap.
 2. **Run.** 13 weeks in 8 to 15 seconds. It stops for a Curveball and for a Staff Drama, and your answer counts from that week on.
-3. **After.** The results, then good news one screen at a time: a promotion, someone new, the Board Meeting (Q4 and Q8), a Perk.
+3. **After.** The results, then good news one screen at a time: a promotion, someone new, the Board Meeting (Q4 and Q8), a Perk, and the Agenda for the next quarter.
 
-What a product earns is a multiplication: its size, its Demand, how well its people cover its needs, headcount, morale and rep, its odd rule, Perks. The product's sheet shows every factor. Profit is what the products earn minus pay, plus one-offs. Actions are paid in cash and never touch the profit.
+What a product earns is a multiplication: its size, its Demand, how well its people cover its needs, headcount, morale and rep, its odd rule, its matching set, bonuses, multipliers. The product's sheet shows every factor. Profit is what the products earn minus pay, plus one-offs. Actions are paid in cash and never touch the profit.
 
 ## Demand, needs and skills
 
@@ -18,6 +18,29 @@ What a product earns is a multiplication: its size, its Demand, how well its peo
 - A relaunch resets the needs, and Demand with them. It saves a product that's Fading and wastes one that's booming.
 - A specialty is +1 in every skill on one product line. Four lines, so it's common enough to plan around.
 - A level is one skill point, in whatever the product is most short of. Where you put somebody is who they become.
+
+## How a build takes off
+
+- **% adds up, × multiplies.** Most bonuses are a % and go into one sum. Every playstyle has one Perk with an ×, like "×1.06 for every relaunch". Those multiply each other and everything else, and have no cap. A build is one × and the things that feed it.
+- **A big win is yours to keep.** The Targets are known from day one, and beating one by a lot raises nothing. They climb steeply instead: a company that doesn't build something falls behind around Q5. The curve is `BASE_TARGET` and `CLIMB` in `js/engine.js`.
+- **Products help each other.** Products from the same line are a matching set (`MATCH`), and some send Demand to the others (`feeds`, `PIPELINE`). The other choice is to spread out over four lines, so that everybody has a home.
+
+## What makes a good Combo
+
+About a third of the Actions have one: `combo: { after, desc }`. It's what the Action does if something with that tag happened earlier in the quarter. The order you do things in is the puzzle.
+
+- The first Action has to be worth it by itself. The Combo is the reason to do it first.
+- It makes sense as a story: marketing works better after a launch, an offsite after layoffs.
+- It does more of what the Action does, or takes the sting out. Not a third effect to remember.
+- An Action that fits one you already have on offer is dealt 1.8 times as often, otherwise there'd be nothing to plan.
+
+## What makes a good Agenda
+
+After the Perk you pick what the next quarter is about: Business as Usual, which is always there, or one of two risks. A risk has a catch that counts for the whole quarter and a reward that only counts if you beat the Target.
+
+- The catch changes how you play the quarter. The reward changes the run.
+- It's right for a strong company and wrong for a weak one, or the other way around. Never both.
+- Q8 has no Agenda. It has the Board.
 
 ## What makes a good Action
 
@@ -90,11 +113,15 @@ A sensible player should win 40 to 50% with every CEO. At 50 runs that's only go
 | Q8 ends at the Board, whatever the numbers say | The last quarter needs a last boss. |
 | You can't lose your only product | A company with nothing to sell has nothing to do either. |
 | A Vice President can turn up in a later run | A small thread between runs, without an upgrade tree. Never with a shared seed, so a challenge stays fair. |
-| Wall Street closes 45% of the gap after a big quarter | One lucky quarter shouldn't carry the run, but should still feel good. |
+| Targets are known from day one and climb steeply. A big quarter doesn't raise the next one | They used to follow you up, so a build that took off was punished for it. Now the fun part of a run is outgrowing them. |
+| An × on one Perk per playstyle, without a cap | With only % a tenth bonus felt like nothing. Severance Package keeps its cap: it's money, not growth, and you could lay people off in a loop. |
+| An Agenda between quarters | Every quarter asked the same thing of you. Now a strong company can choose a harder one, and a weak one can catch its breath. |
+| Combos show what they wait for, and what sets them up | Finding out by accident is luck. Seeing it on the list is a plan. |
+| The Collection shows everything as unlocked | It's a preview of unlocking things. Nothing is locked, so it can't be in the way of a first run. |
 | You pick a Perk after every quarter, hit or miss | A run that starts badly still gets to build a playstyle. |
 | You pick a Perk before Q1 | The run has a plan from the first tap. |
-| The Axe may earn 35% of a quarter's product money at most | Laying everybody off is a style, not an exploit. The evals check it. |
-| CEOs are balanced at the Board, not with Targets | A CEO who earns more gets higher Targets after every good quarter, so earnings and Targets mostly cancel out. Patience doesn't. One point for every director is worth up to 25 points of win rate, so change it in small steps. |
+| Severance Package may earn 35% of a quarter's product money at most | Laying everybody off is a style, not an exploit. The evals check it. |
+| CEOs are balanced with `targetMult` first, then at the Board | Targets don't move by themselves anymore, so a few % on them is a small, honest step. Patience is a big one: a point for every director is worth up to 25 points of win rate, so change it in small steps. |
 | Pivot King may relaunch more than the others | Their products' needs grow twice as fast. Relaunching is the character. |
 | Tapping while the quarter runs earns $1,000 a tap, 100 taps at most | You should feel busy and matter very little. That's the joke. It can still tip a very close quarter, and the CEO will never let it go. |
 | The forecast is exact when there is no luck in it, and absent when there is | Tension comes from watching it happen, not from hiding numbers. |

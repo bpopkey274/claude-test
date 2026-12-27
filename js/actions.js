@@ -5,11 +5,13 @@
 //   cost    in $M of cash, before the price rise. Never comes out of profit.
 //   tags    what it is to the people who love or hate that kind of thing (TOPICS in people.js)
 //   target  'product' or 'person': you pick which. ok(g, target) says who qualifies.
+//   combo   { after, desc }: it does this if something with the tag `after` happened earlier this quarter. 'launch' counts
+//           launches and relaunches. run() gets told in its third argument. This is how one Action sets up the next.
 //   gamble  there is a roll in it, so the screen doesn't promise a forecast
 //   cls     only this CEO is offered it
 // Money coming in now goes through g.earn() (profit) or g.cash() (not profit).
 import { stageOf, productName, def, BOOM, PRODUCTS } from './products.js';
-import { MAX_PEOPLE, MAX_LEVEL, CHARACTERS, makeCharacter, makeOwn, raiseTo, stepUp } from './people.js';
+import { MAX_PEOPLE, MAX_LEVEL, CHARACTERS, TOPICS, makeCharacter, makeOwn, raiseTo, stepUp } from './people.js';
 import { fmt, r2, signed, plus } from './util.js';
 
 const room = (g) => g.s.people.length < MAX_PEOPLE || 'You already know 8 people';
@@ -22,17 +24,20 @@ export const ACTIONS = {
   marketing: {
     name: 'Marketing Blitz', kind: 'product', cost: 1, tags: ['stunts', 'money'], target: 'product', scene: 'A cannon firing flyers at a crowd',
     joke: 'The focus group asked to leave. We counted that as engagement.', desc: 'It earns 60% more this quarter. +3 rep.',
-    run: (g, p) => { g.boost(p, 0.6, NOW); g.rep(3); },
+    combo: { after: 'launch', desc: 'It earns 100% more this quarter instead.' },
+    run: (g, p, combo) => { g.boost(p, combo ? 1 : 0.6, NOW); g.rep(3); },
   },
   prices: {
     name: 'Raise Prices', kind: 'product', tags: ['money'], target: 'product', scene: 'A price tag so long it reaches the floor',
     joke: 'The product has not changed. The number has.', desc: 'It earns 20% more, all run. −7 rep.',
-    run: (g, p) => { g.boost(p, 0.2); g.rep(-7); },
+    combo: { after: 'stunts', desc: 'It earns 30% more instead, and you lose no rep.' },
+    run: (g, p, combo) => { g.boost(p, combo ? 0.3 : 0.2); if (!combo) g.rep(-7); },
   },
   hackathon: {
     name: 'Hackathon', kind: 'product', cost: 0.5, tags: ['gadgets'], target: 'product', ok: (g, p) => !def(p).forever && p.demand < 85, scene: 'Forty people asleep around one glowing button',
     joke: '48 hours, 300 pizzas, one button.', desc: '+20 Demand. −4 morale.',
-    run: (g, p) => { g.demand(p, 20); g.morale(-4); },
+    combo: { after: 'rest', desc: '+35 Demand instead, and no morale lost.' },
+    run: (g, p, combo) => { g.demand(p, combo ? 35 : 20); if (!combo) g.morale(-4); },
   },
   moonshot: {
     name: 'Moonshot Bet', kind: 'product', cost: 3, tags: ['gadgets', 'stunts'], gamble: true, scene: 'A napkin with a drawing of the moon and an arrow',
@@ -43,7 +48,8 @@ export const ACTIONS = {
   partnership: {
     name: 'Strategic Partnership', kind: 'product', tags: ['rules'], scene: 'Two logos shaking hands, one of them much bigger',
     joke: 'Our values align on paper. It is their paper.', desc: (g) => `${signed(g.slice(0.12))} this quarter, and about the same next quarter. −3 rep.`,
-    run: (g) => { g.earn(g.slice(0.12), 'Strategic Partnership'); g.rep(-3); later(g, 'partnership', 1); },
+    combo: { after: 'stunts', desc: 'It pays double this quarter.' },
+    run: (g, _, combo) => { g.earn(g.slice(combo ? 0.24 : 0.12), 'Strategic Partnership'); g.rep(-3); later(g, 'partnership', 1); },
     later(g) { g.earn(g.slice(0.12), 'Strategic Partnership'); g.log('The partnership has paid out again. Nobody remembers with whom.', 'good'); },
   },
   ai: {
@@ -54,7 +60,8 @@ export const ACTIONS = {
   expand: {
     name: 'Expand Internationally', kind: 'product', cost: 3.5, tags: ['money'], target: 'product', scene: 'A globe with one very small desk on it',
     joke: 'We are now in six countries. One of them is a desk.', desc: 'It is 40% bigger, all run.',
-    run: (g, p) => { g.bigger(p, 0.4); },
+    combo: { after: 'rules', desc: 'It is 60% bigger instead.' },
+    run: (g, p, combo) => { g.bigger(p, combo ? 0.6 : 0.4); },
   },
   skunkworks: {
     name: 'Skunkworks', kind: 'product', cost: 0.5, tags: ['gadgets', 'shady'], gamble: true, scene: 'A garage door with a skunk in a lab coat behind it',
@@ -64,7 +71,8 @@ export const ACTIONS = {
   consultants: {
     name: 'Bring In Consultants', kind: 'product', cost: 1.5, tags: ['rules', 'money'], target: 'product', scene: 'A consultant looking at your watch and writing an invoice',
     joke: 'They borrowed your watch and billed you for the time.', desc: 'It earns 15% more, all run, and 30% more this quarter.',
-    run: (g, p) => { g.boost(p, 0.15); g.boost(p, 0.3, NOW); },
+    combo: { after: 'cuts', desc: 'It earns 25% more instead, all run.' },
+    run: (g, p, combo) => { g.boost(p, combo ? 0.25 : 0.15); g.boost(p, 0.3, NOW); },
   },
   sale: {
     name: 'Going Out of Business Sale', kind: 'product', tags: ['money', 'cuts'], target: 'product', ok: (g) => g.s.products.length > 1, scene: 'A shop window with a sale sign so big that it hides the shop',
@@ -89,7 +97,8 @@ export const ACTIONS = {
   influencer: {
     name: 'Send It to an Influencer', kind: 'product', cost: 0.5, tags: ['stunts'], gamble: true, scene: 'A person filming themselves opening an empty box with great joy',
     joke: 'She has nine million followers. She has unboxed the box.', desc: (g) => `60%: ${signed(g.slice(0.3))} this quarter, +4 rep. 40%: −8 rep.`,
-    run: (g) => { if (g.luck(0.6)) { g.earn(g.slice(0.3), 'Send It to an Influencer'); g.rep(4); g.log('She loved it. She is now selling the box.', 'good'); } else { g.rep(-8); g.log('She cried in the video. It was not that kind of crying.', 'bad'); } },
+    combo: { after: 'launch', desc: 'It always works.' },
+    run: (g, _, combo) => { if (combo || g.luck(0.6)) { g.earn(g.slice(0.3), 'Send It to an Influencer'); g.rep(4); g.log('She loved it. She is now selling the box.', 'good'); } else { g.rep(-8); g.log('She cried in the video. It was not that kind of crying.', 'bad'); } },
   },
   launchparty: {
     name: 'Second Launch Party', kind: 'product', cost: 1, tags: ['stunts', 'money'], target: 'product', ok: (g, p) => !def(p).forever && p.demand < BOOM, scene: 'A cake with a ribbon on it and enormous scissors',
@@ -104,12 +113,14 @@ export const ACTIONS = {
   em_keynote: {
     cls: 'emperor', name: '"One More Thing"', kind: 'product', tags: ['stunts', 'gadgets'], target: 'product', ok: (g, p) => p.age > 0, scene: 'A robed figure on a dark stage lifting a cloth off something',
     joke: 'You pause. The pause gets its own applause.', desc: 'Relaunches it for free. +8 Brand Loyalty.',
-    run: (g, p) => { g.relaunch(p); g.meter(8); },
+    combo: { after: 'stunts', desc: '+20 Brand Loyalty instead.' },
+    run: (g, p, combo) => { g.relaunch(p); g.meter(combo ? 20 : 8); },
   },
   tk_rocket: {
     cls: 'technoking', name: 'Launch a Rocket', kind: 'product', cost: 2, tags: ['gadgets', 'stunts'], gamble: true, scene: 'A rocket leaning slightly, with a crowd in folding chairs',
     joke: 'It either lands or it teaches.', desc: (g) => `60%: ${signed(g.slice(0.55))} this quarter, +10 rep. 40%: −8 rep, +10 Heat.`,
-    run: (g) => { if (g.luck(0.6)) { g.earn(g.slice(0.55), 'Launch a Rocket'); g.rep(10); g.log('It landed. You cried. You have asked for the footage to say you did not.', 'good'); } else { g.rep(-8); g.meter(10); g.log('It has been described as a rapid unscheduled learning.', 'bad'); } },
+    combo: { after: 'gadgets', desc: 'It lands 85% of the time.' },
+    run: (g, _, combo) => { if (g.luck(combo ? 0.85 : 0.6)) { g.earn(g.slice(0.55), 'Launch a Rocket'); g.rep(10); g.log('It landed. You cried. You have asked for the footage to say you did not.', 'good'); } else { g.rep(-8); g.meter(10); g.log('It has been described as a rapid unscheduled learning.', 'bad'); } },
   },
 
   // =============================================================== people
@@ -135,12 +146,14 @@ export const ACTIONS = {
   training: {
     name: 'Training Budget', kind: 'people', cost: 1.5, tags: ['rules'], target: 'person', ok: (g, e) => e.level < MAX_LEVEL, scene: 'A certificate for attending the certificate ceremony',
     joke: 'Two days, one workbook, a certificate for attending the certificate.', desc: 'One person goes up a level.',
-    run: (g, e) => g.levelUp(e),
+    combo: { after: 'gadgets', desc: 'They go up two levels instead.' },
+    run: (g, e, combo) => g.levelUp(e, combo ? 2 : 1),
   },
   offsite: {
     name: 'Team Offsite', kind: 'people', cost: 0.5, tags: ['rest'], scene: 'A trust fall with nobody standing behind it',
     joke: 'Trust falls are mandatory. Catching is encouraged.', desc: 'Everyone unhappy is fine again. +10 morale.',
-    run: (g) => { g.s.people.forEach((e) => { if (e.mood < 0) e.mood = 0; }); g.morale(10); },
+    combo: { after: 'cuts', desc: '+25 morale instead.' },
+    run: (g, _, combo) => { g.s.people.forEach((e) => { if (e.mood < 0) e.mood = 0; }); g.morale(combo ? 25 : 10); },
   },
   promote: {
     name: 'Promote From Within', kind: 'people', scene: 'A person being lifted out of a crowd by the back of their jacket', joke: 'Same desk, longer signature.',
@@ -160,7 +173,8 @@ export const ACTIONS = {
   crunch: {
     name: 'Crunch Time', kind: 'people', tags: ['shady'], gamble: true, scene: 'A calendar with the weekends torn off', joke: 'Sleep has been moved to the next sprint.',
     desc: 'All products earn 25% more this quarter. One of your people burns out. −8 morale.',
-    run: (g) => { g.all(0.25, NOW); g.burn(g.anyone()); g.morale(-8); },
+    combo: { after: 'rest', desc: 'Nobody burns out.' },
+    run: (g, _, combo) => { g.all(0.25, NOW); if (!combo) g.burn(g.anyone()); g.morale(-8); },
   },
   mentorship: {
     name: 'Mentorship Program', kind: 'people', cost: 1.5, tags: ['rules'], scene: 'A tall person handing a very small person a very large binder',
@@ -212,7 +226,8 @@ export const ACTIONS = {
   layoffs: {
     name: 'Layoffs', kind: 'company', tags: ['cuts'], scene: 'A family photo with several people cut out of it', joke: 'We are a family. This is a smaller family.',
     desc: (g) => `−${Math.round(g.s.headcount * 0.2)} headcount, and their pay. ${signed(g.slice(0.12))} this quarter. −10 morale.`,
-    run: (g) => { g.earn(g.slice(0.12), 'Layoffs'); g.layoff(g.s.headcount * 0.2); },
+    combo: { after: 'rules', desc: 'No morale lost.' },
+    run: (g, _, combo) => { g.earn(g.slice(0.12), 'Layoffs'); g.layoff(g.s.headcount * 0.2, { morale: combo ? 0 : 10 }); },
   },
   hiringspree: {
     name: 'Hiring Spree', kind: 'company', cost: 1, tags: ['money'], scene: 'A revolving door with people packed into every section', joke: 'We hired sixty people. They have started hiring each other.',
@@ -238,17 +253,20 @@ export const ACTIONS = {
   accounting: {
     name: 'Accounting Magic', kind: 'company', tags: ['shady', 'rules'], scene: 'A magician pulling a spreadsheet out of a hat', joke: 'The revenue is real. The month is more of a suggestion.',
     desc: (g) => `${signed(g.slice(0.3))} this quarter. The same comes off next quarter. +8% Skeleton risk.`,
-    run: (g) => { const amount = g.slice(0.3); g.earn(amount, 'Accounting Magic'); g.skeletons(8); later(g, 'accounting', 1, { amount }); },
+    combo: { after: 'shady', desc: 'Only half comes off next quarter.' },
+    run: (g, _, combo) => { const amount = g.slice(0.3); g.earn(amount, 'Accounting Magic'); g.skeletons(8); later(g, 'accounting', 1, { amount: combo ? r2(amount / 2) : amount }); },
     later(g, x) { g.earn(-x.amount, 'Accounting Magic'); g.log('Last quarter would like its money back.', 'bad'); },
   },
   techdebt: {
     name: 'Pay Down Tech Debt', kind: 'company', cost: 2, tags: ['gadgets', 'rules'], scene: 'An old server being unplugged by someone looking the other way', joke: 'Nobody knows what the old server did. It has stopped doing it.',
-    desc: 'Headcount costs 15% less, all run.', run: (g) => { g.s.headPay = r2(g.s.headPay * 0.85); },
+    desc: 'Headcount costs 15% less, all run.', combo: { after: 'gadgets', desc: 'Headcount costs 25% less instead, all run.' },
+    run: (g, _, combo) => { g.s.headPay = r2(g.s.headPay * (combo ? 0.75 : 0.85)); },
   },
   kickoff: {
     name: 'Sales Kickoff in Vegas', kind: 'company', cost: 1, tags: ['money', 'stunts'], scene: 'A sales team around a roulette table with pie charts on it', joke: 'What happens in Vegas has been submitted for reimbursement.',
     desc: 'Products in Boom earn 35% more this quarter.', can: (g) => g.s.products.some((p) => stageOf(p) === 'boom') || 'Nothing is booming',
-    run: (g) => g.s.products.filter((p) => stageOf(p) === 'boom').forEach((p) => g.boost(p, 0.35, NOW)),
+    combo: { after: 'money', desc: 'They earn 60% more this quarter instead.' },
+    run: (g, _, combo) => g.s.products.filter((p) => stageOf(p) === 'boom').forEach((p) => g.boost(p, combo ? 0.6 : 0.35, NOW)),
   },
   guidance: {
     name: 'Lower Guidance', kind: 'company', tags: ['shady'], scene: 'A limbo bar on the floor with a CEO stepping over it', joke: 'If we lower the bar now, we can be seen stepping over it.',
@@ -268,7 +286,8 @@ export const ACTIONS = {
   },
   rebrand: {
     name: 'Rebrand', kind: 'company', cost: 1.5, tags: ['stunts', 'money'], scene: 'Two men carrying a logo that is the old logo, slightly tilted', joke: 'The new logo is the old logo, leaning. It tested as "forward."',
-    desc: 'Rep goes to 60.', can: (g) => g.s.rep < 55 || 'They like you already', run: (g) => { g.s.rep = Math.min(g.cls.repCap || 100, 60); },
+    desc: 'Rep goes to 60.', can: (g) => g.s.rep < 55 || 'They like you already', combo: { after: 'cuts', desc: '−15% Skeleton risk as well.' },
+    run: (g, _, combo) => { g.s.rep = Math.min(g.cls.repCap || 100, 60); if (combo) g.skeletons(-15); },
   },
   movehq: {
     name: 'Move the Headquarters', kind: 'company', tags: ['shady'], scene: 'A tall office building squeezed into a small mailbox', joke: 'The company now lives in a mailbox in Delaware. The commute is hard to describe.',
@@ -276,7 +295,8 @@ export const ACTIONS = {
   },
   mascot: {
     name: 'Hire a Mascot', kind: 'company', cost: 0.5, tags: ['stunts'], scene: 'Someone in a giant toaster costume waving at a bus stop', joke: 'It is a toaster with arms. Children have questions. So does Legal.',
-    desc: '+10 rep. +3 morale.', run: (g) => { g.rep(10); g.morale(3); },
+    desc: '+10 rep. +3 morale.', combo: { after: 'stunts', desc: 'Every product gains 10 Demand as well.' },
+    run: (g, _, combo) => { g.rep(10); g.morale(3); if (combo) g.s.products.forEach((p) => g.demand(p, 10)); },
   },
   wellness: {
     name: 'Wellness App', kind: 'company', cost: 0.5, tags: ['gadgets', 'rest'], scene: 'A phone breathing in and out next to someone who is not', joke: 'It reminds you to breathe. It writes down when you don\'t.',
@@ -284,7 +304,8 @@ export const ACTIONS = {
   },
   meetingfree: {
     name: 'Meeting-Free Monday', kind: 'company', tags: ['rest'], scene: 'An empty meeting room on Monday, and an extremely full one on Sunday', joke: 'The meetings have been moved to Sunday.',
-    desc: 'All products earn 12% more this quarter. +3 morale.', run: (g) => { g.all(0.12, NOW); g.morale(3); },
+    desc: 'All products earn 12% more this quarter. +3 morale.', combo: { after: 'rest', desc: 'They earn 25% more this quarter instead.' },
+    run: (g, _, combo) => { g.all(combo ? 0.25 : 0.12, NOW); g.morale(3); },
   },
   pk_party: {
     cls: 'pivot', name: 'Launch Party', kind: 'company', cost: 1, tags: ['stunts', 'money'], scene: 'An ice sculpture of the CEO, melting onto a buffet', joke: 'The ice sculpture is of you. It lasted longer than the product.',
@@ -292,7 +313,8 @@ export const ACTIONS = {
   },
   pk_ted: {
     cls: 'pivot', name: 'TED Talk', kind: 'company', tags: ['stunts'], scene: 'A man in a turtleneck on a round red carpet with nothing on the slide', joke: '18 minutes, one turtleneck, no numbers.',
-    desc: '+15 Hype. +6 rep. +5% Skeleton risk.', run: (g) => { g.meter(15); g.rep(6); g.skeletons(5); },
+    desc: '+15 Hype. +6 rep. +5% Skeleton risk.', combo: { after: 'stunts', desc: '+30 Hype instead.' },
+    run: (g, _, combo) => { g.meter(combo ? 30 : 15); g.rep(6); g.skeletons(5); },
   },
   tk_coin: {
     cls: 'technoking', name: 'Pump a Meme Coin', kind: 'company', tags: ['stunts', 'shady'], gamble: true, scene: 'A dog on a gold coin, looking for the exit', joke: 'It is backed by a dog. The dog has sold.',
@@ -301,13 +323,18 @@ export const ACTIONS = {
   },
   pa_dinner: {
     cls: 'patriarch', name: 'A Quiet Dinner', kind: 'company', cost: 0.5, tags: ['shady'], scene: 'A long table with one chair pulled out and candles burning', joke: 'Nobody else was at the dinner. They send their regards.',
-    desc: '+18 Influence. −5% Skeleton risk.', run: (g) => { g.meter(18); g.skeletons(-5); },
+    desc: '+18 Influence. −5% Skeleton risk.', combo: { after: 'money', desc: '+30 Influence instead.' },
+    run: (g, _, combo) => { g.meter(combo ? 30 : 18); g.skeletons(-5); },
   },
   pa_bunker: {
     cls: 'patriarch', name: 'Bunker Retreat', kind: 'company', cost: 0.5, tags: ['rest'], scene: 'A bunker door with a welcome mat', joke: 'Team bonding, two miles down. The door opens on Monday.',
     desc: 'Nobody can leave next quarter. +12 morale. −4 rep.', run: (g) => { g.s.handcuffs = Math.max(g.s.handcuffs || 0, g.s.quarter + 2); g.morale(12); g.rep(-4); },
   },
 };
+/** What a Combo can come after, in words. */
+export const AFTER = { ...TOPICS, launch: 'a launch or relaunch' };
+/** Whether doing `a` first makes `b` a Combo. */
+export const setsUp = (a, b) => !!b.combo && (a.tags || []).includes(b.combo.after);
 export const KINDS = { product: 'Products', people: 'People', company: 'Company' };
 
 const smallest = (g) => [...g.s.products].sort((a, b) => g.earns(a) - g.earns(b))[0];
@@ -335,7 +362,8 @@ export function dealActions(g) {
       return !a.can || a.can(g) === true;
     });
     for (let i = 0; i < n && pool.length; i++) {
-      const id = g.weightedPick(pool, (x) => (ACTIONS[x].cls ? 1.8 : 1) * ((s.lastOffers || []).includes(x) ? 0.25 : 1));
+      const fits = (x) => offers.some((o) => setsUp(ACTIONS[o.id], ACTIONS[x]) || setsUp(ACTIONS[x], ACTIONS[o.id])); // Combos have to turn up to be planned
+      const id = g.weightedPick(pool, (x) => (ACTIONS[x].cls ? 1.8 : 1) * (fits(x) ? 1.8 : 1) * ((s.lastOffers || []).includes(x) ? 0.25 : 1));
       pool.splice(pool.indexOf(id), 1);
       offers.push({ id });
     }

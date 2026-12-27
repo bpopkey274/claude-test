@@ -1,12 +1,13 @@
 // Every screen as HTML. It reads the game and the screen state (`ui`, kept by main.js) and never changes either.
-//   ui: { game, view: 'plan' | 'actions', sheet, read, pick, armed, unread, music, forced, seed }
+//   ui: { game, view: 'plan' | 'actions' | 'collection', shelf, sheet, read, pick, armed, unread, music, forced, seed }
 // All rules live in engine.js; everything visual comes from art/. Layout rules: docs/ui.md.
-import { MAX_QUARTERS, WEEKS, fmt } from './engine.js';
+import { Game, MAX_QUARTERS, WEEKS, fmt } from './engine.js';
 import { CEOS } from './ceos.js';
-import { ACTIONS, KINDS } from './actions.js';
+import { ACTIONS, KINDS, AFTER, setsUp } from './actions.js';
+import { AGENDAS, SAFE } from './agendas.js';
 import { PERKS, STYLES as PLAYSTYLES } from './perks.js';
-import { PRODUCTS, STAGES, SKILL_IDS, LINES, stageOf, productName } from './products.js';
-import { SKILLS, QUIRKS, PROMOTIONS, TOPICS, MAX_PEOPLE, MAX_LEVEL, MAX_SKILL, TEAM, bestSkill, jokeOf } from './people.js';
+import { PRODUCTS, STAGES, SKILL_IDS, LINES, def, stageOf, productName } from './products.js';
+import { SKILLS, QUIRKS, PROMOTIONS, TOPICS, CHARACTERS, MAX_PEOPLE, MAX_LEVEL, MAX_SKILL, TEAM, bestSkill, jokeOf, makeCharacter } from './people.js';
 import { DIRECTORS, PITCHES, BOARD_QUARTERS, ROUNDS, NEEDED, argument, patienceOf } from './board.js';
 import { icon, portrait } from '../art/index.js';
 import { esc, card, picture, choiceButton, quirkBadge, shortName, skillTags, skillName, lineTag, pips, face, demandBar, drift } from './ui.js';
@@ -21,7 +22,7 @@ const back = (label = t`◂ BACK`) => `<button class="btn" data-act="view" data-
 // ================================================================ the frame
 export function page(ui) {
   const { game } = ui;
-  if (!game) return selectScreen(ui);
+  if (!game) return `${ui.view === 'collection' ? collectionScreen(ui) : selectScreen(ui)}${ui.sheet ? sheet(ui) : ''}`;
   const { s } = game;
   const body = s.phase === 'draft' ? draftScreen(ui)
     : s.phase === 'plan' ? (ui.view === 'actions' ? actionsScreen(ui) : planScreen(ui))
@@ -51,7 +52,7 @@ function hud({ game }) {
   return `<section class="hud">
     <div class="portrait">${portrait(s.classId)}</div>
     <div><small>${t`CASH`}</small><b class="${s.cash < 2 ? 'bad' : ''}">${fmt(s.cash)}</b></div>
-    <div><small>${t`TARGET`}</small><b>${fmt(target)}</b></div>
+    <button class="hud-target" data-act="sheet" data-kind="targets"><small>${t`TARGET`} ▸</small><b>${fmt(target)}</b></button>
     <div class="hud-forecast"><small>${t`FORECAST`}</small><b class="${tone(forecast >= target)}" data-forecast="${forecast}">${fmt(forecast)}</b></div>
   </section>`;
 }
@@ -81,6 +82,7 @@ function planScreen(ui) {
   const waiting = s.people.filter((e) => !e.on);
   return `${phaseBar(0)}${hud(ui)}${vitals(ui)}${perkStrip(ui)}
     ${BOARD_QUARTERS.includes(s.quarter) ? `<button class="strip" data-act="sheet" data-kind="directors">${icon('ui:board')} <b class="grow">${t`The Board meets after this quarter`}</b>▸</button>` : ''}
+    ${s.agenda && s.agenda !== SAFE ? `<button class="strip" data-act="sheet" data-kind="agenda">${icon('type:agenda')} <b class="grow">${esc(t(AGENDAS[s.agenda].name))}</b>▸</button>` : ''}
     ${waiting.length ? `<div class="waiting"><small>${t`Waiting for a product`}</small><div class="team">${waiting.map((e) => mate(game, e)).join('')}</div></div>` : ''}
     <div class="prods">${s.products.map((p) => productCard(game, p)).join('')}
     ${game.freeFloors > 0 ? `<button class="prod-new" data-act="sheet" data-kind="launch"><b>${t`+ LAUNCH SOMETHING`}</b><span>${game.freeFloors > 1 ? t`${game.freeFloors} floors are free` : t`One floor is free`}</span></button>` : ''}</div>
@@ -133,6 +135,11 @@ function actionsScreen(ui) {
     <div class="bar">${back()}<button class="btn primary" data-act="run">${t`RUN ▸`}</button></div>`;
 }
 const costOf = (game, a, target) => { const base = typeof a.cost === 'function' ? a.cost(game, target) : a.cost; return base ? fmt(game.cost(base)) : t`Free`; };
+/** What it does as a Combo, and whether it would be one now. */
+const comboLine = (a, ready) => (a.combo ? `<em class="combo ${ready ? 'on' : ''}">${ready ? `<i class="tag gold">${t`COMBO`}</i> ${esc(t(a.combo.desc))}` : t`Combo after ${t(AFTER[a.combo.after])}: ${esc(t(a.combo.desc))}`}</em>` : '');
+/** The Actions on offer that this one would turn into a Combo. */
+const sets = (game, o) => game.s.offers.filter((x) => x !== o && !x.done && setsUp(ACTIONS[o.id], ACTIONS[x.id]) && !game.isCombo(ACTIONS[x.id])).map((x) => t(ACTIONS[x.id].name));
+const setsLine = (list) => (list.length ? `<em class="combo sets">${t`Sets up ${esc(list.join(', '))}`}</em>` : '');
 function offerRow(game, o, i) {
   const a = ACTIONS[o.id];
   game.offer = o; // the hire's price depends on who it is
@@ -144,7 +151,7 @@ function offerRow(game, o, i) {
   const n = (by) => feel.filter((x) => x.by === by).length;
   return `<button class="offer ${o.done ? 'done' : why ? 'no' : ''}" data-act="sheet" data-kind="action" data-i="${i}" ${o.done ? 'disabled' : ''}>
     <span class="offer-pic">${o.who ? face(o.who) : picture(`action:${o.id}`)}</span>
-    <span class="grow"><b>${o.who ? t`Hire ${esc(t(o.who.name))}` : esc(t(a.name))}</b><span>${o.who ? `${skillTags(o.who)} ${lineTag(o.who.specialty)} ${esc(t(ability(o.who.quirk).name))}` : esc(t(textOf(game, a.desc)))}</span></span>
+    <span class="grow"><b>${o.who ? t`Hire ${esc(t(o.who.name))}` : esc(t(a.name))}</b><span>${o.who ? `${skillTags(o.who)} ${lineTag(o.who.specialty)} ${esc(t(ability(o.who.quirk).name))}` : esc(t(textOf(game, a.desc)))}</span>${o.done ? '' : (a.combo && !game.isCombo(a) ? `<em class="combo">${t`Combo after ${t(AFTER[a.combo.after])}`}</em>` : comboLine(a, game.isCombo(a))) + setsLine(sets(game, o))}</span>
     <span class="offer-end"><strong>${o.done ? '✓' : cost}</strong>${n(1) ? `<i class="good">${icon('ui:love')}${n(1)}</i>` : ''}${n(-1) ? `<i class="bad">${icon('ui:hate')}${n(-1)}</i>` : ''}</span></button>`;
 }
 function powerRow(game, a) {
@@ -155,7 +162,7 @@ function powerRow(game, a) {
 }
 
 // ================================================================ sheets
-const SHEETS = { product: productSheet, person: personSheet, place: placeSheet, launch: launchSheet, action: actionSheet, power: powerSheet, perk: perkSheet, stats: statsSheet, feed: feedSheet, directors: directorsSheet };
+const SHEETS = { product: productSheet, person: personSheet, place: placeSheet, launch: launchSheet, action: actionSheet, power: powerSheet, perk: perkSheet, stats: statsSheet, feed: feedSheet, directors: directorsSheet, targets: targetsSheet, agenda: agendaSheet, item: itemSheet };
 function sheet(ui) {
   const body = SHEETS[ui.sheet.kind](ui);
   if (!body) return '';
@@ -171,7 +178,7 @@ function preview(game, fn) {
   return `<div class="preview"><span>${t`Forecast`}</span><b><i class="${tone(before >= target)}">${fmt(before)}</i> ▸ <i class="${tone(after >= target)}">${fmt(after)}</i></b></div>`;
 }
 const delta = (v) => `<strong class="${Math.abs(v) < 0.05 ? 'muted' : tone(v > 0)}">${Math.abs(v) < 0.05 ? '±$0.0M' : signed(v)}</strong>`;
-const reasons = () => ({ demand: t`Its Demand`, people: t`Needs covered`, crew: t`Headcount`, mood: t`Morale and rep`, rule: t`Its odd rule`, ceo: t`You`, bonus: t`Bonuses`, quarter: t`This quarter only` });
+const reasons = () => ({ demand: t`Its Demand`, people: t`Needs covered`, crew: t`Headcount`, mood: t`Morale and rep`, rule: t`Its odd rule`, set: t`Matching set`, ceo: t`You`, bonus: t`Bonuses`, times: t`Multipliers`, quarter: t`This quarter only` });
 
 function productSheet({ game, sheet: at, armed }) {
   const p = game.product(at.id);
@@ -240,7 +247,8 @@ function launchSheet({ game }) {
   return `<h1>${t`LAUNCH SOMETHING`}</h1><p class="muted tight">${t`Pick one. It takes an Action, and the other two go to a competitor.`}</p>
     <div class="cards">${game.s.launchable.map((id) => {
       const why = game.whyNotLaunch(id);
-      return card({ id: `product:${id}`, name: PRODUCTS[id].name, joke: PRODUCTS[id].joke, text: PRODUCTS[id].desc, tag: LINES[PRODUCTS[id].line], extra: `<span class="needs-line">${t`Needs`} ${SKILL_IDS.map((x, i) => (PRODUCTS[id].needs[i] ? `<span class="skill skill-${x}" aria-label="${t(SKILLS[x].name)}">${icon(`skill:${x}`)}${PRODUCTS[id].needs[i]}</span>` : '')).join('')}</span>`, side: PRODUCTS[id].cost ? fmt(game.cost(PRODUCTS[id].cost)) : t`Free`, note: why, data: { act: 'launch', id }, disabled: !!why });
+      const set = game.s.products.filter((p) => def(p).line === PRODUCTS[id].line).map((p) => esc(t(productName(p))));
+      return card({ id: `product:${id}`, name: PRODUCTS[id].name, joke: PRODUCTS[id].joke, text: PRODUCTS[id].desc, tag: LINES[PRODUCTS[id].line], extra: `<span class="needs-line">${t`Needs`} ${SKILL_IDS.map((x, i) => (PRODUCTS[id].needs[i] ? `<span class="skill skill-${x}" aria-label="${t(SKILLS[x].name)}">${icon(`skill:${x}`)}${PRODUCTS[id].needs[i]}</span>` : '')).join('')}</span>${set.length ? `<span class="combo on">${t`Matching set with ${set.join(', ')}: each earns 10% more.`}</span>` : ''}`, side: PRODUCTS[id].cost ? fmt(game.cost(PRODUCTS[id].cost)) : t`Free`, note: why, data: { act: 'launch', id }, disabled: !!why });
     }).join('')}</div>`;
 }
 
@@ -257,6 +265,8 @@ const reactions = (game, tags) => {
   const list = game.feelings(tags);
   return list.length ? `<div class="reacts">${list.map(({ e, by, then }) => { const x = game.person(e); return `<div class="react ${by > 0 ? 'good' : 'bad'}">${face(x)}<span><b>${shortName(x)} ${icon(by > 0 ? 'ui:love' : 'ui:hate')}</b>${THEN[then]()}</span></div>`; }).join('')}</div>` : '';
 };
+/** What kind of thing an Action is: what people love or hate about it, and what a Combo can come after. */
+const countsAs = (a) => (a.tags?.length ? `<p class="muted tight">${t`Counts as ${a.tags.map((x) => t(TOPICS[x])).join(', ')}.`}</p>` : '');
 function actionSheet({ game, sheet: at }) {
   const o = game.s.offers[at.i];
   if (!o) return '';
@@ -267,7 +277,7 @@ function actionSheet({ game, sheet: at }) {
   const cost = costOf(game, a);
   game.offer = null;
   const sure = !a.gamble && !a.later && !why;
-  return `${o.who ? personCard(game, o.who) : `${big(`action:${o.id}`)}<div class="row between"><h1>${esc(t(a.name))}</h1><strong class="big gold">${cost}</strong></div>${joke(a.joke)}<p class="rule">${esc(t(textOf(game, a.desc)))}</p>`}
+  return `${o.who ? personCard(game, o.who) : `${big(`action:${o.id}`)}<div class="row between"><h1>${esc(t(a.name))}</h1><strong class="big gold">${cost}</strong></div>${joke(a.joke)}<p class="rule">${esc(t(textOf(game, a.desc)))}</p>${comboLine(a, game.isCombo(a))}${countsAs(a)}${setsLine(sets(game, o))}`}
     ${o.who ? `<p class="muted tight">${t`Costs ${cost} to hire, then ${`$${game.payOf(o.who).toFixed(2)}M`} a quarter.`}</p>` : ''}
     ${targets(game, a, to)}${reactions(game, a.tags)}
     ${sure ? preview(game, (h) => h.take(at.i, to)) : a.gamble && !why ? `<p class="muted tight">${t`There is luck in this one, so there is no forecast.`}</p>` : ''}
@@ -287,6 +297,21 @@ function perkSheet({ game, sheet: at }) {
   return `${card({ id: `perk:${at.id}`, layout: 'hero', name: p.name, joke: p.joke, text: p.desc, tag: p.style ? PLAYSTYLES[p.style].name : '' })}
     ${p.status ? `<p class="perk-status">${esc(t(p.status(game)))}</p>` : ''}
     ${p.use ? `${targets(game, p.use, to)}<button class="btn primary wide" data-act="useperk" data-id="${at.id}" data-to="${to || ''}" ${why ? 'disabled' : ''}>${esc(t(why || p.use.label))}</button>` : ''}`;
+}
+
+// ---------------------------------------------------------------- what's coming
+/** Every Target of the run, so a good quarter never comes with a surprise. */
+function targetsSheet({ game }) {
+  const { s } = game;
+  return `<h1>${t`THE TARGETS`}</h1><p class="muted tight">${t`Known from day one. Beating one by a lot doesn't raise the next. Only a few of your own choices change them.`}</p>
+    ${Array.from({ length: MAX_QUARTERS }, (_, i) => i + 1).map((q) => { const was = s.history[q - 1]; return `<div class="stat ${q === s.quarter ? 'now' : ''}"><span>${t`Q${q}`}${BOARD_QUARTERS.includes(q) ? `<small>${t`Then the Board meets`}</small>` : ''}</span>${was ? `<b class="${tone(was.hit)}">${fmt(was.profit)} / ${fmt(was.target)}</b>` : `<b>${fmt(game.target(q))}</b>`}</div>`; }).join('')}`;
+}
+const agendaLines = (game, a) => `${a.reward ? `<span class="agenda-line"><i class="tag bad">${t`CATCH`}</i> ${esc(t(textOf(game, a.catch)))}</span><span class="agenda-line"><i class="tag good">${t`BEAT THE TARGET`}</i> ${esc(t(textOf(game, a.reward)))}</span>` : ''}`;
+function agendaSheet({ game }) {
+  const a = AGENDAS[game.s.agenda];
+  if (!a) return '';
+  // the Target in the text is next quarter's when you choose, and it already counts by now
+  return `${big(`agenda:${game.s.agenda}`)}<h1>${esc(t(a.name))}</h1>${joke(a.joke)}<div class="agenda-now">${agendaLines(game, game.s.agenda === 'stretch' ? { ...a, catch: t`The Target is 20% higher.` } : a)}</div>`;
 }
 
 // ---------------------------------------------------------------- the Board, before it meets
@@ -358,7 +383,7 @@ function afterScreen(ui) {
   const { game } = ui;
   if (!ui.read) return `${phaseBar(2)}${resultsHtml(game)}<div class="bar one"><button class="btn primary" data-act="read">${t`CONTINUE ▸`}</button></div>`;
   const { now } = game;
-  return `${phaseBar(2)}${now.kind === 'promote' ? promoteScreen(game, now) : now.kind === 'stepup' ? stepUpScreen(game, now) : now.kind === 'board' ? boardScreen(ui) : perkScreen(ui)}`;
+  return `${phaseBar(2)}${now.kind === 'promote' ? promoteScreen(game, now) : now.kind === 'stepup' ? stepUpScreen(game, now) : now.kind === 'board' ? boardScreen(ui) : now.kind === 'agenda' ? agendaScreen(ui) : perkScreen(ui)}`;
 }
 function promoteScreen(game, now) {
   const e = game.person(now.emp);
@@ -379,6 +404,13 @@ function stepUpScreen(game, now) {
 }
 function perkScreen({ game }) {
   return `<div class="pad"><h1>${t`PICK A PERK`}</h1><p class="muted tight">${t`Next up: Q${game.s.quarter + 1}, with a Target of ${fmt(game.target(game.s.quarter + 1))}.`}</p><div class="cards">${game.s.perkChoices.map((id) => perkCard(id, { act: 'perk', id })).join('')}</div></div>`;
+}
+
+/** What the next quarter is about: the safe one, or a risk with a reward. */
+function agendaScreen({ game }) {
+  const { s } = game;
+  return `<div class="pad"><h1>${t`SET THE AGENDA FOR Q${s.quarter + 1}`}</h1><p class="muted tight">${t`You made ${fmt(s.report.profit)} last quarter. The next Target is ${fmt(game.target(s.quarter + 1))}. The reward only counts if you beat it.`}</p>
+    <div class="cards">${s.agendaChoices.map((id) => { const a = AGENDAS[id]; return card({ id: `agenda:${id}`, name: a.name, joke: a.joke, text: a.reward ? '' : textOf(game, a.catch), tag: a.reward ? t`Risky` : t`Safe`, tagTone: a.reward ? 'risky' : '', extra: agendaLines(game, a), data: { act: 'agenda', id } }); }).join('')}</div></div>`;
 }
 
 function boardScreen({ game, pick = 0 }) {
@@ -443,9 +475,56 @@ export function chart(game) {
 }
 
 // ================================================================ pick a CEO
+/** Start a run, or look at what's in the game. */
+const startTabs = (at) => `<div class="seg tabs" role="group" aria-label="${t`Start`}">${[['select', t`NEW RUN`], ['collection', t`COLLECTION`]].map(([id, name]) => `<button class="${id === at ? 'on' : ''}" data-act="view" data-id="${id}" aria-pressed="${id === at}">${name}</button>`).join('')}</div>`;
+
+// ---------------------------------------------------------------- the Collection
+// What unlocking things will look like once there is something to unlock: for now, all of it counts as unlocked.
+const samples = {};
+/** A run nobody plays, for texts with a number that depends on the run. */
+const sample = (cls = 'pivot') => (samples[cls] ||= Game.newRun(cls, 'collection'));
+const shelf = (type, defs, groups, groupOf) => Object.entries(groups).map(([id, name]) => ({ name, items: Object.entries(defs).filter(([, x]) => groupOf(x) === id).map(([key, x]) => ({ key: `${type}:${key}`, name: x.name })) })).filter((x) => x.items.length);
+const byCeo = Object.fromEntries(Object.values(CEOS).map((c) => [c.id, c.name]));
+const { hire, ...TAKEN } = ACTIONS; // hiring is how you meet the people, who have a shelf of their own
+/** The four shelves, each in groups that belong together. */
+const SHELVES = {
+  person: { name: () => t`People`, groups: () => shelf('person', Object.fromEntries(CHARACTERS.map((c) => [c.key, c])), LINES, (c) => c.specialty) },
+  product: { name: () => t`Products`, groups: () => shelf('product', PRODUCTS, LINES, (p) => p.line) },
+  perk: { name: () => t`Perks`, groups: () => shelf('perk', PERKS, { ...Object.fromEntries(Object.entries(PLAYSTYLES).map(([id, x]) => [id, x.name])), any: t`Any playstyle`, ...byCeo }, (p) => p.cls || p.style || 'any') },
+  action: { name: () => t`Actions`, groups: () => shelf('action', TAKEN, { ...KINDS, ...byCeo }, (a) => a.cls || a.kind) },
+};
+export const SHELF_IDS = Object.keys(SHELVES);
+const size = (groups) => groups.reduce((n, x) => n + x.items.length, 0);
+const tile = ({ key, name }) => { const [type, id] = key.split(':'); return `<button class="tile" data-act="sheet" data-kind="item" data-id="${key}">${type === 'person' ? `<span class="tile-face">${face(makeCharacter(sample(), id))}</span>` : picture(key)}<b>${esc(t(name))}</b></button>`; };
+function collectionScreen(ui) {
+  const all = Object.values(SHELVES).reduce((n, x) => n + size(x.groups()), 0);
+  const groups = SHELVES[ui.shelf].groups();
+  return `${topbar(ui)}<main class="screen select">${startTabs('collection')}
+    <div class="pad"><h1>${t`COLLECTION`}</h1>
+      <div class="unlocked"><b>${t`${all} of ${all} unlocked`}</b><span class="track-plain"><i class="me" style="width:100%"></i></span></div>
+      <p class="muted tight">${t`Everything that can turn up in a run. Nothing is locked yet.`}</p>
+      <div class="seg shelves" role="group" aria-label="${t`Collection`}">${Object.entries(SHELVES).map(([id, x]) => `<button class="${id === ui.shelf ? 'on' : ''}" data-act="shelf" data-id="${id}" aria-pressed="${id === ui.shelf}">${x.name()}<small>${size(x.groups())}</small></button>`).join('')}</div>
+      ${groups.map((x) => `<div class="head"><h2>${esc(t(x.name))}</h2><span class="left">${x.items.length}/${x.items.length} <i class="good">✓</i></span></div><div class="tiles">${x.items.map(tile).join('')}</div>`).join('')}
+    </div></main>`;
+}
+/** One thing from the Collection, as you'd meet it in a run. */
+function itemSheet({ sheet: at }) {
+  const [type, id] = at.id.split(':');
+  const stamp = `<i class="tag good">✓ ${t`UNLOCKED`}</i>`;
+  if (type === 'person') return `${personCard(sample(), makeCharacter(sample(), id))}<p class="tags item-tags">${stamp}</p>`;
+  const x = { product: PRODUCTS, perk: PERKS, action: ACTIONS }[type][id];
+  const game = sample(x.cls);
+  const tags = [x.cls ? CEOS[x.cls].name : '', type === 'product' ? LINES[x.line] : type === 'perk' ? PLAYSTYLES[x.style]?.name : KINDS[x.kind]].filter(Boolean);
+  const cost = typeof x.cost === 'number' && x.cost ? t`Costs ${fmt(x.cost)} in Q1.` : type === 'perk' ? '' : t`Free.`;
+  return `${big(at.id)}<h1>${esc(t(x.name))}</h1><p class="tags item-tags">${stamp}${tags.map((n) => `<i class="tag">${esc(t(n))}</i>`).join('')}</p>
+    ${joke(x.joke)}<p class="rule">${esc(t(textOf(game, x.desc)))}</p>
+    ${type === 'product' ? `<div class="needs-line">${t`Needs`} ${SKILL_IDS.map((s, i) => (x.needs[i] ? `<span class="skill skill-${s}" aria-label="${t(SKILLS[s].name)}">${icon(`skill:${s}`)}${x.needs[i]}</span>` : '')).join('')}</div>` : ''}
+    ${type === 'action' ? comboLine(x, false) + countsAs(x) : ''}${cost ? `<p class="muted tight">${cost}</p>` : ''}`;
+}
+
 function selectScreen(ui) {
   const { seed, forced, scores } = ui;
-  return `${topbar(ui)}<main class="screen select">
+  return `${topbar(ui)}<main class="screen select">${startTabs('select')}
       <div class="title-card">
         <div class="logo">CEO<br><span>${t`SIMULATOR`}</span></div>
         ${languagePicker()}
@@ -470,7 +549,8 @@ function selectScreen(ui) {
       <details class="box"><summary><h2>${t`▸ HOW TO PLAY`}</h2></summary>
         <p>${t`<b>Plan.</b> Put your people on your products and take 3 Actions. Every product needs its own mix of Tech, Sales and Ops, and people bring theirs. Everyone has a specialty, and is better on those products.`}</p>
         <p>${t`<b>Run.</b> Watch ${WEEKS} weeks go by. The quarter stops when something happens, and what you answer counts right away. Tap to lead. It is worth $1,000 a tap.`}</p>
-        <p>${t`<b>After.</b> Beat the Target or get a Strike. Then promote someone, meet someone new and pick a Perk. The Board meets after Q4 and Q8.`}</p>
+        <p>${t`<b>After.</b> Beat the Target or get a Strike. Then promote someone, meet someone new, pick a Perk and set the Agenda: play the next quarter safe, or take a risk for a reward. The Board meets after Q4 and Q8.`}</p>
+        <p>${t`<b>Builds.</b> Bonuses in % add up. Bonuses with an × multiply everything, so collect those. Some Actions become a Combo after another one, and products from the same line help each other.`}</p>
         <p>${t`Cover what a product needs and its Demand goes up. Fall short and it drops. Its needs keep growing, so relaunch it, squeeze it or kill it. Actions cost cash. Shareholders take half of every profit, and the other half is your cash.`}</p></details>
     </main>`;
 }

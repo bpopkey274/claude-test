@@ -6,6 +6,7 @@
 //   desc   the odd rule, plain and exact
 //   scene  what its picture shows. How it's drawn lives in art/<style>/.
 //   size   what it earns in $M a quarter before anything helps it; cost: $M to launch it
+//   feeds  it sends customers to every other product: they gain Demand each quarter (PIPELINE in engine.js)
 //   mult   the odd rule as a multiplier; end: what happens when a quarter ends
 // Numbers are in $M. No DOM, no randomness except through `g`.
 import { r2 } from './util.js';
@@ -125,9 +126,9 @@ export const PRODUCTS = {
     desc: 'Only needs Sales. A lot of it.',
   },
   water: {
-    name: 'Dehydrated Water', line: 'novelty', needs: [1, 5, 1], size: 1.35, cost: 0, scene: 'An empty glass jar with a label that says JUST ADD WATER',
+    name: 'Dehydrated Water', line: 'novelty', needs: [1, 5, 1], size: 1.35, cost: 0, feeds: true, scene: 'An empty glass jar with a label that says JUST ADD WATER',
     joke: 'Just add water.',
-    desc: 'Costs nothing to launch. It is a bit smaller than the others.',
+    desc: 'Costs nothing to launch. Every other product gains 5 Demand a quarter.',
   },
   trophy: {
     name: 'Participation Trophy', line: 'novelty', needs: [3, 3, 2], size: 1.35, cost: 2, scene: 'A crowded shelf of identical trophies, all for taking part',

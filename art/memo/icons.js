@@ -1,6 +1,6 @@
 // The memo style only has interface glyphs and one mark per type. Everything else uses the fallbacks.
 export const icons = {
-  'type:action': '§', 'type:perk': '¶', 'type:curveball': '!', 'type:drama': '♡', 'type:power': '†', 'type:board': '‖', 'type:ceo': '№',
+  'type:action': '§', 'type:agenda': '¤', 'type:perk': '¶', 'type:curveball': '!', 'type:drama': '♡', 'type:power': '†', 'type:board': '‖', 'type:ceo': '№',
   'type:quirk': '*', 'type:product': '□', 'type:person': '☺', 'type:skill': '#', 'type:director': '‖', 'type:ui': '·',
   'skill:tech': 'T', 'skill:sales': 'S', 'skill:ops': 'O',
   'ui:love': '♥', 'ui:hate': '✗', 'ui:someone': '☺',

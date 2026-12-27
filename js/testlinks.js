@@ -14,6 +14,8 @@ import { ACTIONS } from './actions.js';
 import { EVENTS } from './content.js';
 import { STAFF_NEWS } from './dramas.js';
 import { PERKS } from './perks.js';
+import { AGENDAS, rollAgendas } from './agendas.js';
+import { CATALOG } from './catalog.js';
 import { stepUp, makeCharacter, raiseTo } from './people.js';
 
 /** Does `step` until `done`. A link that gets stuck says so instead of hanging the page. */
@@ -42,6 +44,7 @@ function click(g) {
   if (now.kind === 'promote') g.promote(0);
   else if (now.kind === 'stepup') g.welcome(true);
   else if (now.kind === 'perk') g.choosePerk(g.s.perkChoices[0]);
+  else if (now.kind === 'agenda') g.chooseAgenda('usual');
   else { g.s.board.directors.forEach((d) => { d.left = 0; }); g.judge(); g.leaveBoard(); }
 }
 /** Runs the quarter and lands it on the wanted side of the Target. */
@@ -74,6 +77,11 @@ const board = (g) => { finish(g, g.s.quarter !== 8); g.s.queue = [{ kind: 'board
 /** Each screen: put the game in the right state and return { view, sheet, read, start } for the UI (all optional). */
 export const SCREENS = {
   start: () => ({ start: true }),
+  collection: (g, id) => { // id: which shelf, or one thing on it like perk:fixer
+    const [type, key] = (id || 'person').split(':');
+    if (!['person', 'product', 'perk', 'action'].includes(type) || (key && !CATALOG[id])) throw new Error(`nothing in the Collection is called "${id}"`);
+    return { start: true, view: 'collection', shelf: type, sheet: key ? { kind: 'item', id } : null };
+  },
   draft: () => ({}),
   plan: () => ({}),
   product: (g, id) => ({ sheet: { kind: 'product', id: (g.s.products.find((p) => p.id === id) || g.s.products[0]).uid } }),
@@ -108,6 +116,14 @@ export const SCREENS = {
     if (id) g.s.perkChoices[0] = id;
     return view;
   },
+  agenda: (g, id) => {
+    if (id && (!AGENDAS[id] || id === 'usual')) throw new Error(`no Agenda "${id}"`);
+    const view = after('agenda', () => ({}))(g);
+    rollAgendas(g);
+    if (id && !g.s.agendaChoices.includes(id)) g.s.agendaChoices[1] = id;
+    return view;
+  },
+  targets: () => ({ sheet: { kind: 'targets' } }),
   owned: (g, id) => { // the sheet for a Perk you have
     if (id && !PERKS[id]) throw new Error(`no Perk "${id}"`);
     if (id && !g.has(id)) g.s.perks.push(id);
@@ -116,9 +132,10 @@ export const SCREENS = {
   stats: () => ({ sheet: { kind: 'stats' } }),
   feed: () => ({ sheet: { kind: 'feed' } }),
   won: (g) => { finish(g, true); g.gameOver(true, 'You rang the bell. It was louder than expected. You have asked for a smaller bell.'); return {}; },
-  lost: (g) => { finish(g, false); g.gameOver(false, 'Fired after 3 missed Targets. Your badge stopped working before your phone did.'); return {}; },
+  lost: (g) => { finish(g, false); g.gameOver(false, 'Fired after 3 Strikes. Your badge stopped working before your phone did.'); return {}; },
 };
-const AFTER_ONLY = ['results', 'missed', 'promote', 'stepup', 'perk'];
+const AFTER_ONLY = ['results', 'missed', 'promote', 'stepup', 'perk', 'agenda'];
+const FRESH = ['draft', 'start', 'collection'];
 const AT_THE_BOARD = ['board', 'boardwon', 'boardlost'];
 
 /** Opens a test link. Returns { game, view, sheet, start, ... }, or null if `test` isn't in the URL. Throws on a bad link. */
@@ -130,10 +147,10 @@ export function openTestLink(params) {
   if (!CEOS[ceo]) throw new Error(`unknown CEO "${ceo}". Try: ${Object.keys(CEOS).join(', ')}`);
   const q = Number(params.get('q') || 3);
   if (!Number.isInteger(q) || q < 1 || q > MAX_QUARTERS) throw new Error(`q must be 1 to ${MAX_QUARTERS}`);
-  const last = AFTER_ONLY.includes(name) ? MAX_QUARTERS - 1 : MAX_QUARTERS;
+  const last = name === 'agenda' ? MAX_QUARTERS - 2 : AFTER_ONLY.includes(name) ? MAX_QUARTERS - 1 : MAX_QUARTERS;
   const game = Game.newRun(ceo, params.get('seed') || 'test');
-  if (name !== 'draft' && name !== 'start') game.choosePerk(game.s.perkChoices[0]);
-  advance(game, name === 'won' ? MAX_QUARTERS : ['draft', 'start'].includes(name) ? 1 : AT_THE_BOARD.includes(name) ? (q > 4 ? 8 : 4) : Math.min(q, last));
+  if (!FRESH.includes(name)) game.choosePerk(game.s.perkChoices[0]);
+  advance(game, name === 'won' ? MAX_QUARTERS : FRESH.includes(name) ? 1 : AT_THE_BOARD.includes(name) ? (q > 4 ? 8 : 4) : Math.min(q, last));
   if (name !== 'draft') prop(game);
   const view = SCREENS[name](game, params.get('id'));
   return { view: 'plan', sheet: null, ...view, game: view.start ? null : game };

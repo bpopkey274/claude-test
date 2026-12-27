@@ -2,7 +2,8 @@
 // Every policy is deterministic: randomness comes from a hash of (seed, quarter, step), never Math.random,
 // so the same seed + policy always produces the same game.
 import { Game, MAX_QUARTERS } from '../js/engine.js';
-import { ACTIONS } from '../js/actions.js';
+import { ACTIONS, setsUp } from '../js/actions.js';
+import { SAFE } from '../js/agendas.js';
 import { PERKS } from '../js/perks.js';
 import { PITCHES, argument } from '../js/board.js';
 
@@ -25,6 +26,18 @@ function perkValue(g, id) {
   return v;
 }
 const pickPerk = (g) => [...g.s.perkChoices].sort((a, b) => perkValue(g, b) - perkValue(g, a))[0];
+
+// How far under the next Target the company may be before an Agenda is too much of a risk, and how much the bot likes it.
+const AGENDA = { stretch: [-0.1, 3], bet: [-0.2, 4], customer: [-0.25, 2.5], allhands: [-0.2, 1.5], books: [-0.4, 1.5], storm: [-0.4, 1.5], marathon: [-0.2, 2] };
+/** A person takes a risk when the next quarter looks good without doing anything, and plays it safe one Strike from the end. */
+function pickAgenda(g) {
+  const { s } = g;
+  const quiet = clone(g);
+  quiet.chooseAgenda(SAFE);
+  const room = (quiet.forecast() - quiet.target()) / quiet.target() - (s.strikes >= s.maxStrikes - 1 ? 0.15 : 0);
+  const fits = s.agendaChoices.filter((id) => AGENDA[id] && room >= AGENDA[id][0]).sort((a, b) => AGENDA[b][1] - AGENDA[a][1]);
+  return fits[0] || SAFE;
+}
 
 // ---------------------------------------------------------------- tiny deterministic RNG for policies
 function hash(str) {
@@ -84,7 +97,8 @@ export function planOptions(g) {
   s.offers.forEach((o, i) => {
     if (g.whyNotOffer(i)) return;
     const a = ACTIONS[o.id];
-    const extra = { samples: a.gamble ? 3 : 1, bonus: ['moonshot'].includes(o.id) ? 1 : 0 };
+    const next = s.offers.some((x, k) => k !== i && setsUp(a, ACTIONS[x.id]) && !g.isCombo(ACTIONS[x.id]) && !g.whyNotOffer(k)); // it only looks one step ahead, so a Combo needs a nudge
+    const extra = { samples: a.gamble ? 3 : 1, bonus: (o.id === 'moonshot' ? 1 : 0) + (next && s.ap > 1 ? 0.25 : 0) };
     if (a.target) g.targetsOf(a).forEach((t) => add(`action:${o.id}`, (h) => h.take(i, t.uid || t.id), extra));
     else add(`action:${o.id}`, (h) => h.take(i), extra);
   });
@@ -152,7 +166,7 @@ export function greedyPolicy(g, stats = {}) {
     const { best } = bestOf(g, opts);
     if (best.power) bump(`power:${best.power}`);
     best.act(g);
-  } else if (s.phase === 'after') after(g, pickPerk);
+  } else if (s.phase === 'after') after(g, pickPerk, (x) => { const id = pickAgenda(x); bump(`agenda:${id}`); return id; });
 }
 
 /** The person who moves a director most goes first; the pitch goes where it finishes someone off. */
@@ -169,11 +183,11 @@ function argueWell(g) {
   const best = people.filter((e) => !board.spoke.includes(e.id) && !g.isOut(e)).flatMap((e) => open.slice(0, 2).map((x) => ({ e, i: x.i, n: Math.min(argument(g, e, x.d), x.d.left) }))).sort((a, b) => b.n - a.n)[0];
   if (!best || !g.argue(best.e.id, best.i)) g.concede();
 }
-function after(g, pick) {
+function after(g, pick, agenda) {
   const { now } = g;
   if (now.kind === 'promote') g.promote(0);
   else if (now.kind === 'stepup') g.welcome(!g.has('hats') && !g.has('lonewolf'));
-  else if (now.kind === 'board') { if (g.s.board.result) g.leaveBoard(); else argueWell(g); } else if (now.kind === 'perk') g.choosePerk(pick(g));
+  else if (now.kind === 'board') { if (g.s.board.result) g.leaveBoard(); else argueWell(g); } else if (now.kind === 'perk') g.choosePerk(pick(g)); else if (now.kind === 'agenda') g.chooseAgenda(agenda(g));
 }
 
 // ---------------------------------------------------------------- the button masher
@@ -203,7 +217,7 @@ export function randomPolicy(g, stats = {}) {
       const dirs = s.board.directors.map((d, i) => ({ d, i })).filter((x) => x.d.left > 0);
       if (!s.board.pitched && rnd() < 0.4 && g.pitch(pick(s.board.pitches), pick(dirs).i)) return;
       if (!open.length || !g.argue(pick(open).id, pick(dirs).i)) g.concede();
-    } else after(g, (x) => pick(x.s.perkChoices));
+    } else after(g, (x) => pick(x.s.perkChoices), (x) => pick(x.s.agendaChoices));
   }
 }
 
@@ -214,7 +228,7 @@ export function idlePolicy(g) {
   if (s.phase === 'draft') g.choosePerk(s.perkChoices[0]);
   else if (s.phase === 'plan') g.run();
   else if (s.phase === 'run') { if (!s.stop) g.endQuarter(0); else g.answer(Math.max(0, g.choices().findIndex((c) => !c.locked))); } else if (s.phase === 'after') {
-    if (g.now.kind === 'board' && !s.board.result) g.concede(); else after(g, (x) => x.s.perkChoices[0]);
+    if (g.now.kind === 'board' && !s.board.result) g.concede(); else after(g, (x) => x.s.perkChoices[0], () => SAFE);
   }
 }
 
