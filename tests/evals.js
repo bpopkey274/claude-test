@@ -55,22 +55,24 @@ const CLASSES = Object.keys(CEOS);
 
 // Balance bands: what "healthy" looks like. Tweak these as the design evolves.
 const BANDS = {
-  greedyWinMin: 40, // a reasonable player should win at least this often with every CEO, give or take the noise of this many runs...
-  greedyWinMax: 50, // ...but it shouldn't be a formality
+  casualWinMin: 20, // a normal player, who doesn't work anything out, should win at least this often with every CEO, give or take the noise...
+  casualWinMax: 40, // ...and about one run in three
+  greedyWinMin: 60, // a player who tries everything before choosing should win clearly more often...
+  greedyWinMax: 90, // ...but it shouldn't be a formality
   classGapMax: 30, // max spread between best and worst CEO win rate (smart bot)
   earlyDeathMax: 35, // % of smart-bot runs that die before Q5
   randomWinMax: 15, // random clicking shouldn't win
   skillGapMin: 20, // smart bot should beat random bot by this many points
   idleWinMax: 10, // doing nothing shouldn't win
-  medianRatioMax: 2.5, // final-quarter profit / target: above this the economy is running away
+  medianRatioMax: 10, // final-quarter profit / target, for a player who tries everything first. Builds have no cap, so that's a lot; above this it's a money loop
   boardWinMin: 40, // the Board should lose some and win some
   boardWinMax: 85,
   perkLeadMax: 25, // a run that opens with one Perk shouldn't win this many points more than the average opening
   styleWinMin: 15, // opening with two Perks of the same playstyle should win at least this often...
-  styleWinMax: 85, // ...but not nearly always
+  styleWinMax: 95, // ...but not nearly always
   loopMax: 0.35, // laying everybody off, and nothing else, may earn this share of a quarter with every Axe Perk
   cardShareMax: 0.12, // no single random Action should be more than 12% of everything the smart bot does...
-  relaunchShareMax: { pivot: 0.4 }, // ...and the one that's always there may be 0.3, or more for a CEO who is about that: the needs of Pivot King's products grow twice as fast
+  relaunchShareMax: { pivot: 0.4 }, // ...and the one that's always there may be 0.3, or more for a CEO who is about that: the needs of Pivot King's products grow faster
 };
 
 let failures = 0;
@@ -651,10 +653,11 @@ async function balance() {
   };
 
   const pad = (v, n) => String(v).padEnd(n);
-  console.log(`\n  ${pad('CEO', 11)} ${pad('smart win', 15)} ${pad('random', 12)} ${pad('idle', 10)} ${pad('early death', 14)} ${pad('avg Q', 8)} ${pad('hit rate', 10)} ${pad('med score', 16)} ${pad('end P/T', 9)} ${pad('board won', 10)}`);
+  console.log(`\n  ${pad('CEO', 11)} ${pad('casual win', 15)} ${pad('smart win', 15)} ${pad('random', 12)} ${pad('idle', 10)} ${pad('early death', 14)} ${pad('avg Q', 8)} ${pad('hit rate', 10)} ${pad('med score', 16)} ${pad('end P/T', 9)} ${pad('board won', 10)}`);
   for (const cls of CLASSES) {
     const g = out[cls].greedy; const r = out[cls].random; const i = out[cls].idle;
-    console.log(`  ${pad(cls, 11)} ${pad(g.win + '%' + delta(cls, 'greedy', 'win'), 15)} ${pad(r.win + '%' + delta(cls, 'random', 'win'), 12)} ${pad(i.win + '%', 10)} ${pad(g.earlyDeath + '%' + delta(cls, 'greedy', 'earlyDeath'), 14)} ${pad(g.avgQ, 8)} ${pad(g.hitRate + '%', 10)} ${pad(g.medScore + delta(cls, 'greedy', 'medScore'), 16)} ${pad(g.medRatio, 9)} ${pad(g.board, 10)}`);
+    const c = out[cls].casual;
+    console.log(`  ${pad(cls, 11)} ${pad(c.win + '%' + delta(cls, 'casual', 'win'), 15)} ${pad(g.win + '%' + delta(cls, 'greedy', 'win'), 15)} ${pad(r.win + '%' + delta(cls, 'random', 'win'), 12)} ${pad(i.win + '%', 10)} ${pad(g.earlyDeath + '%' + delta(cls, 'greedy', 'earlyDeath'), 14)} ${pad(g.avgQ, 8)} ${pad(g.hitRate + '%', 10)} ${pad(g.medScore + delta(cls, 'greedy', 'medScore'), 16)} ${pad(g.medRatio, 9)} ${pad(g.board, 10)}`);
   }
   console.log('\n  Smart bot details:');
   for (const cls of CLASSES) {
@@ -673,6 +676,9 @@ async function balance() {
   for (const cls of CLASSES) {
     const g = out[cls].greedy; const r = out[cls].random; const i = out[cls].idle;
     const noise = 100 / Math.sqrt(RUNS); // two standard errors
+    const c = out[cls].casual;
+    if (c.win < BANDS.casualWinMin - noise) warn(`${cls} is TOO HARD: a casual player wins ${c.win}% (want ≥${BANDS.casualWinMin}%)`);
+    if (c.win > BANDS.casualWinMax + noise) warn(`${cls} is TOO EASY: a casual player wins ${c.win}% (want ≤${BANDS.casualWinMax}%)`);
     if (g.win < BANDS.greedyWinMin - noise) warn(`${cls} looks UNDERPOWERED: smart bot wins ${g.win}% (want ≥${BANDS.greedyWinMin}%)`);
     if (g.win > BANDS.greedyWinMax + noise) warn(`${cls} looks OVERPOWERED: smart bot wins ${g.win}% (want ≤${BANDS.greedyWinMax}%)`);
     if (g.earlyDeath > BANDS.earlyDeathMax) warn(`${cls}: ${g.earlyDeath}% of smart runs die by Q4 (want ≤${BANDS.earlyDeathMax}%): feels "randomly hard"`);

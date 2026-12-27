@@ -12,9 +12,9 @@ What a product earns is a multiplication: its size, its Demand, how well its peo
 
 ## Demand, needs and skills
 
-- A product needs a mix of Tech, Sales and Ops. The people on it, plus or minus what the CEO is like, cover it. Points over a need are wasted, so three of the same person is a waste too.
+- A product needs a mix of Tech, Sales and Ops. The people on it, plus or minus what the CEO is like, cover it. A point over a need does nothing for Demand, but earns 3% more money (`SPARE`), so every level and every hire counts right away.
 - How much is covered counts a bit for this quarter's money, and more for its **Demand**: 80% holds it, everything raises it, half drops it fast. The numbers are `HOLD`, `PULL` and `FIT` in `js/engine.js`.
-- The main need grows by 1 every quarter. A great team can keep a product in Boom for a whole run, but it ties up your best people while the others go without.
+- The main need grows by 1 every quarter (1.5 for Pivot King, half for the Emperor). A great team can keep a product in Boom for a whole run, but it ties up your best people while the others go without.
 - A relaunch resets the needs, and Demand with them. It saves a product that's Fading and wastes one that's booming.
 - A specialty is +1 in every skill on one product line. Four lines, so it's common enough to plan around.
 - A level is one skill point, in whatever the product is most short of. Where you put somebody is who they become.
@@ -84,14 +84,14 @@ The evals print a win rate per Perk and per playstyle, and force every pair insi
 
 The bands are in `BANDS` in `tests/evals.js`, and that's the only place they're written down. In words:
 
-- A reasonable player wins with every CEO sometimes, and with none of them always.
+- A casual player, who doesn't work anything out, wins about 1 run in 3 with every CEO. A player who tries everything first wins most of them, by a lot: builds have no cap, so they end at several times the Target. Tune for the casual player first.
 - No CEO is far easier than the others.
 - Random tapping and doing nothing rarely win.
 - Few runs die in the first four quarters.
 - The Board says no often enough to be worth preparing for.
 - No single Action is a must-pick, and the economy doesn't run away.
 
-A sensible player should win 40 to 50% with every CEO. At 50 runs that's only good to about 14 points either way, so the check allows for the noise. To tune a CEO, use `--runs 400`. Ten runs is only good for spotting crashes. Save a new baseline when a change is meant to move the numbers.
+The casual player in `tests/policies.js` stands for a person, so don't make it cleverer to make a number pass. At 50 runs a win rate is only good to about 14 points either way, so the check allows for the noise. To tune a CEO, use `--runs 400`. Ten runs is only good for spotting crashes. Save a new baseline when a change is meant to move the numbers.
 
 ## Decisions
 
@@ -103,7 +103,7 @@ A sensible player should win 40 to 50% with every CEO. At 50 runs that's only go
 | Three skills and a specialty instead of four jobs | The right job was a yes or no that changed with the stage, so moving people was a chore on a schedule. A mix has better and worse answers, and people have a home. |
 | No market trends | People should be the reason a product does well. Luck would have hidden that. |
 | 8 people with names, and headcount as one number | You can't get attached to forty people, and you can't lay off forty people you're attached to. The Axe needs a crowd, the drama needs a face. |
-| Up to 3 people on a product, and points over its needs are wasted | One per product left a hole whenever somebody was poached or burned out. |
+| Up to 3 people on a product, and points over its needs earn a little extra | One per product left a hole whenever somebody was poached or burned out. |
 | People learn by doing, and on their specialty they learn faster | The person you kept since Q1 should be the best you have. |
 | 3 Actions, not 2 | Launching and relaunching take one as well. With 2, the random ones were never worth it. |
 | Curveballs and Staff Drama interrupt the quarter | The quarter used to be a film about decisions you'd already made. Now some are made while it plays. |
@@ -122,7 +122,7 @@ A sensible player should win 40 to 50% with every CEO. At 50 runs that's only go
 | You pick a Perk before Q1 | The run has a plan from the first tap. |
 | Severance Package may earn 35% of a quarter's product money at most | Laying everybody off is a style, not an exploit. The evals check it. |
 | CEOs are balanced with `targetMult` first, then at the Board | Targets don't move by themselves anymore, so a few % on them is a small, honest step. Patience is a big one: a point for every director is worth up to 25 points of win rate, so change it in small steps. |
-| Pivot King may relaunch more than the others | Their products' needs grow twice as fast. Relaunching is the character. |
+| Pivot King may relaunch more than the others | Their products' needs grow 50% faster. Relaunching is the character. |
 | Tapping while the quarter runs earns $1,000 a tap, 100 taps at most | You should feel busy and matter very little. That's the joke. It can still tip a very close quarter, and the CEO will never let it go. |
 | The forecast is exact when there is no luck in it, and absent when there is | Tension comes from watching it happen, not from hiding numbers. |
 | Shuffles use `g.shuffle()` | Sorting with a random comparator gave different games in different browsers. |

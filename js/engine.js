@@ -26,15 +26,16 @@ export const WEEKS = 13;
 export const HEADS = 240;       // headcount on day one
 const SCALE = 0.62;             // $M: how big one unit of product size is
 const HEAD_PAY = 0.005;         // $M a quarter for one person of headcount
-const BASE_TARGET = 6.2;          // Q1
-const CLIMB = 1.5;             // each quarter's Target is this much higher. They're known from day one: a good quarter never raises the next one
-const PRICE_RISE = 0.46;         // everything costs this much more every quarter
+const BASE_TARGET = 4.4;          // Q1
+const CLIMB = 1.36;            // each quarter's Target is this much higher. They're known from day one: a good quarter never raises the next one
+const PRICE_RISE = 0.38;         // everything costs this much more every quarter
 const PAY_RISE = 0.2;           // and so does everybody
 const KEEP = 0.5;               // how much of a profit you may spend; shareholders get the rest. Losses are all yours.
 const LEARN = 0.3;              // levels a quarter on a product; more on their specialty, less without a product
 const HOLD = 0.8;               // a team that covers this much of the needs keeps Demand where it is
 const PULL = 80;                // how hard it moves away from that: covering everything is +16 a quarter, covering half is −24
 const FIT = [0.65, 0.65];       // earnings with nobody useful on a product, and what covering all its needs adds
+const SPARE = 0.03;             // every skill point over a need is worth this much more money
 const SQUEEZED = 30;            // what a subscription costs in Demand
 const MATCH = 0.1;              // what a product earns more for every other product from its line
 const PIPELINE = 5;             // Demand a quarter that a product with `feeds` gives to all the others
@@ -320,6 +321,7 @@ export class Game {
     const parts = [
       ['demand', demandMult(p)],
       ['people', FIT[0] + FIT[1] * this.cover(p).fit],
+      ['spare', 1 + SPARE * this.cover(p).spare],
       ['crew', 0.5 + 0.5 * Math.sqrt(s.headcount / HEADS)],
       ['mood', (1 + (s.morale - 50) / 220) * (1 + (s.rep - 50) / 280)],
       ['rule', (d.mult?.(this, p) ?? 1) * (d.alone && !this.team(p).length ? d.alone : 1)],
