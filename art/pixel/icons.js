@@ -29,7 +29,7 @@ export const icons = {
   'product:ladder': '🪜', 'product:box': '📦', 'product:robot': '🤖', 'product:plant': '🪴', 'product:megaphone': '📣', 'product:scale': '⚖️',
   'product:pen': '🖊️', 'product:water': '💧', 'product:trophy': '🏆',
   // Jobs
-  'type:job': '💼', 'job:maker': '🔧', 'job:seller': '⭐', 'job:keeper': '🛡️', 'job:talker': '💬', 'type:person': '🙂', 'type:director': '🧐', 'type:quirk': '✳️',
+  'type:skill': '💼', 'skill:tech': '🔧', 'skill:sales': '⭐', 'skill:ops': '🛡️', 'type:person': '🙂', 'type:director': '🧐', 'type:quirk': '✳️',
   // Curveballs
   'curveball:downturn': '📉', 'curveball:clone': '🐑', 'curveball:viral': '🔥', 'drama:poach': '🎣', 'curveball:talent_show': '🎤',
   'curveball:glassdoor': '⭐', 'curveball:regulator': '🕵️', 'curveball:union': '✊', 'curveball:whale': '🐋', 'curveball:breach': '🔓',

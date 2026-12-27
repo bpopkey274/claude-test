@@ -11,13 +11,17 @@ You take **Actions**, you keep **Perks**, people have **Quirks**, and **Curvebal
 | Strike | one missed Target | `s.strikes` |
 | Cash | what you can spend. You get half of every profit, and shareholders get the rest | `s.cash`, `KEEP` |
 | Product | what makes the money. Up to 4, each with one odd rule | `PRODUCTS` |
-| Launch, Boom, Fading | the three stages of a product's life | `STAGES`, `stageOf()` |
-| Relaunch | the same product, bigger and back in Launch | `g.doRelaunch()` |
+| Product line | what kind of product it is: Gadgets, Office, Home or Novelty | `LINES`, `line` |
+| Demand | how much people want a product, 0 to 100. It earns with it, and moves every quarter | `p.demand`, `g.step()` |
+| Needs | how much Tech, Sales and Ops a product takes. The main one grows | `needsOf()`, `g.cover()` |
+| Launch, Fading, Steady, Boom | what a product's Demand looks like. Launch is its first quarter, whatever its Demand | `STAGES`, `stageOf()` |
+| Relaunch | the same product, bigger, with Demand and needs back at the start | `g.doRelaunch()` |
 | Graveyard | products you killed | `s.graveyard` |
 | Your people | up to 8 you know by name. Up to 3 on a product | `s.people` |
 | Headcount | everybody else, as one number | `s.headcount` |
-| Job | Maker, Seller, Keeper or Talker. Each is best at one stage, Talkers at the Board | `JOBS` |
-| Level | how good a person is, 1 to 5 | `e.level` |
+| Skill | Tech, Sales or Ops, 1 to 5 each. What a person covers of a product's needs, and what a director listens to | `SKILLS`, `e.skills` |
+| Specialty | the one product line where a person has +1 in every skill | `e.specialty` |
+| Level | how good a person is, 1 to 5. Every level is one more skill point | `e.level` |
 | Quirk | a person's special trait, always shown as a labelled badge | `QUIRKS` |
 | Promotion | a second trait, picked at level 3 and level 5 | `PROMOTIONS` |
 | Vice President | someone who reached level 5. Can turn up in a later run | `s.vpMade` |
@@ -44,7 +48,9 @@ Ids in code can stay as they are. Words on screen can't.
 | Don't say | Say |
 |---|---|
 | move, action card, card | Action |
-| ability, skill, superpower | CEO Power |
+| ability, superpower | CEO Power |
+| job, role (for what somebody is good at) | Skill, or Specialty |
+| age, life, popularity (of a product) | Demand |
 | trait | Quirk, or Promotion |
 | personal news, staff news | Staff Drama |
 | event | Curveball |

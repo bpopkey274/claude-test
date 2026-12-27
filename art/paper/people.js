@@ -49,8 +49,8 @@ export const portrait = (id) => (made[id] ??= svg(300, 300, beams(BEHIND[id], 30
 /** Always the same expression for the same person: the one they were written with, or one picked from their name. */
 const ownMood = (e, look) => e.face || MOODS[[...(e.name || Object.values(look).join())].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7) % MOODS.length];
 const moodOf = (e, look) => (e.out ? 'tired' : e.mood < 0 ? 'sad' : e.mood > 0 ? 'laugh' : ownMood(e, look));
-/** The wall behind them has the color of their job. */
-const BACK = { maker: ['#12406a', '#1f64a0'], seller: ['#6a4410', '#9a6a1c'], keeper: ['#12503a', '#1e7a56'], talker: ['#6a2248', '#983a68'] };
+/** The wall behind them has the color of their best skill. */
+const BACK = { tech: ['#12406a', '#1f64a0'], sales: ['#6a4410', '#9a6a1c'], ops: ['#12503a', '#1e7a56'] };
 const both2 = (f) => f(40) + f(60);
 const rat = (happy) => cut(F('M2 102L14 82L36 74H64L86 82L98 102Z', '#24387a'), 1) + F('M38 74L50 90L62 74L58 102H42Z', '#fff') + F('M46 82H54L52 88L56 102H44L48 88Z', C.red)
   + [0, 1].map((i) => G(i ? 'translate(100 0) scale(-1 1)' : '', cut(F('M34 34L28 12L14 8L4 20L6 34L20 42Z', '#6e6474'), 1) + F('M29 32L24 18L15 16L10 24L13 32Z', '#f09aa0'))).join('')
@@ -58,9 +58,9 @@ const rat = (happy) => cut(F('M2 102L14 82L36 74H64L86 82L98 102Z', '#24387a'), 
 
 export function employee(e) {
   const look = e.look || {};
-  const [a, b] = BACK[e.job] || ['#2f2752', '#3f356c'];
+  const [a, b] = BACK[e.skill] || ['#2f2752', '#3f356c'];
   const mood = moodOf(e, look);
-  const key = `${mood}|${e.job}|${look.species}|${look.skin}|${look.hair}|${look.style}|${look.shirt}`;
+  const key = `${mood}|${e.skill}|${look.species}|${look.skin}|${look.hair}|${look.style}|${look.shirt}`;
   return (made[key] ??= svg(100, 100, R(0, 0, 100, 100, a) + F('M50 130L-10 20V-10H14ZM50 130L36-10H64ZM50 130L110 20V-10H86Z', b)
     + (look.species === 'rat' ? rat(mood === 'sad' || mood === 'tired' ? -1 : 1) : person({ ...look, mood }))));
 }

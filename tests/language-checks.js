@@ -7,8 +7,8 @@ import { CEOS } from '../js/ceos.js';
 import { Game } from '../js/engine.js';
 import { ACTIONS, KINDS } from '../js/actions.js';
 import { PERKS, STYLES } from '../js/perks.js';
-import { STAGES } from '../js/products.js';
-import { TOPICS, JOBS, ORIGINS, PROMOTIONS, CHARACTERS, firstName } from '../js/people.js';
+import { STAGES, LINES } from '../js/products.js';
+import { TOPICS, SKILLS, ORIGINS, PROMOTIONS, CHARACTERS, firstName } from '../js/people.js';
 import { WORK, IDLE, REVIEWS, review } from '../js/contribution.js';
 import { POLICIES, playRun } from './policies.js';
 
@@ -69,7 +69,7 @@ function fixedText() {
     const c = CEOS[cls];
     add(c.quote, c.summary, c.difficulty, ...c.pros, ...c.cons, c.meter.label, c.meter.label.split(' ').pop(), c.flatLabel);
   }
-  for (const x of [STYLES, STAGES, TOPICS, JOBS]) for (const v of Object.values(x)) add(v.name, typeof v === 'string' ? v : '');
+  for (const x of [STYLES, STAGES, TOPICS, SKILLS, LINES]) for (const v of Object.values(x)) add(v.name, typeof v === 'string' ? v : '');
   add(...CHARACTERS.map((e) => firstName(e)), ...Object.values(KINDS), ...ORIGINS.map((x) => x.joke), ...Object.values(PROMOTIONS).map((x) => x.name));
   for (const w of [...WORK, IDLE]) add(w.did, w.says);
   add(...Object.values(REVIEWS).flat());

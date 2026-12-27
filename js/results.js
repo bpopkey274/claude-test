@@ -8,7 +8,7 @@ import { productName } from './products.js';
 import { playout, INTRO_MS, VERDICT_MS } from './playout.js';
 import { TAP_VALUE, TAP_MAX, tapMoney, workLine, review, dollars, savedIt } from './contribution.js';
 import { icon, portrait, desk } from '../art/index.js';
-import { esc, face, picture } from './ui.js';
+import { esc, face, picture, drift } from './ui.js';
 import { signed } from './util.js';
 import { t } from './i18n.js';
 
@@ -30,6 +30,7 @@ export function raceHtml(game, head = '') {
 }
 
 // ---------------------------------------------------------------- after the quarter: who made what
+const demandNews = (p) => (p?.step === undefined ? '' : `<small class="demand-news">${t`Demand ${p.demand + p.step}`} ${drift(p.step)}</small>`);
 export function resultsHtml(game) {
   const { s } = game;
   const r = s.report;
@@ -40,7 +41,7 @@ export function resultsHtml(game) {
   return `<div class="result ${r.hit ? 'won' : 'lost'}"><span>${r.hit ? t`TARGET BEAT!` : t`TARGET MISSED`}</span><b>${fmt(r.profit)} <small>${t`of ${fmt(r.target)}`}</small></b></div>
     ${r.hit ? '' : `<p class="center bad">${t`That is Strike ${s.strikes} of ${s.maxStrikes}.`}</p>`}
     <div class="books">
-      ${rows.map((x) => `<div class="book"><span class="to-pic">${picture(`product:${x.id}`)}</span><span class="grow"><b>${esc(t(x.name))}</b>${bar(x.amount, 'them')}</span><strong class="good">${signed(x.amount)}</strong></div>`).join('')}
+      ${rows.map((x) => `<div class="book"><span class="to-pic">${picture(`product:${x.id}`)}</span><span class="grow"><b>${esc(t(x.name))}</b>${demandNews(game.product(x.uid))}${bar(x.amount, 'them')}</span><strong class="good">${signed(x.amount)}</strong></div>`).join('')}
       ${[...r.flats, ...r.extras].map((x) => `<div class="book small"><span class="grow">${esc(t(x.label))}</span><strong class="${x.amount < 0 ? 'bad' : 'good'}">${signed(x.amount)}</strong></div>`).join('')}
       <div class="book small"><span class="grow">${t`Headcount and people`}${bar(r.pay, 'out')}</span><strong class="bad">${signed(-r.pay)}</strong></div>
       <div class="book small cash"><span class="grow">${r.profit > 0 ? t`Shareholders take half. Your cash:` : t`Losses are all yours. Your cash:`}</span><strong class="${r.kept < 0 ? 'bad' : 'gold'}">${signed(r.kept)}</strong></div>

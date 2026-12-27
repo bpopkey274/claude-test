@@ -26,12 +26,12 @@ A Korean company notice: -습니다, dry, and very polite to a CEO who hasn't ea
 | English | Korean | | English | Korean |
 |---|---|---|---|---|
 | Run | 런 | | Product | 제품 |
-| Quarter | 분기 | | Launch / Boom / Fading | 출시 / 전성기 / 쇠퇴기 |
+| Quarter | 분기 | | Launch / Boom / Steady / Fading | 출시 / 전성기 / 안정기 / 쇠퇴기 |
 | Plan / Run / After | 계획 / 실행 / 결산 | | Relaunch | 재출시 |
 | Target | 목표 | | Graveyard | 묘지 |
 | Forecast | 전망 | | Your people | 핵심 인력 |
 | Strike | 경고 | | Headcount | 인원, 일반 인원 |
-| Board Meeting | 이사회 | | Maker / Seller / Keeper / Talker | 개발 / 영업 / 운영 / 홍보 |
+| Board Meeting | 이사회 | | Tech / Sales / Ops | 기술 / 영업 / 운영 |
 | Director | 이사 | | Level | 레벨 |
 | Patience | 인내심 | | Vice President | 부사장 |
 | Action | 결단 | | Morale / rep | 사기 / 평판 |
@@ -41,5 +41,6 @@ A Korean company notice: -습니다, dry, and very polite to a CEO who hasn't ea
 | Curveball | 돌발 상황 | | Regulatory Heat | 규제 압박 |
 | Staff Drama | 직원 사연 | | Influence | 영향력 |
 | Quirk | 특이사항 | | Burned out | 번아웃 |
+| Demand / needs | 수요 / 요구 | | Skill / Specialty | 역량 / 전문 분야 |
 
 Money stays "$1.5M", company names stay in English, and people's names are spelled in Hangul. Words inside the pictures ("ROOM 2") are part of the drawing and stay in English.

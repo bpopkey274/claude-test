@@ -33,8 +33,8 @@ import { ACTIONS } from '../js/actions.js';
 import { EVENTS, SCANDAL_EVENT } from '../js/content.js';
 import { STAFF_NEWS } from '../js/dramas.js';
 import { PERKS, STYLES } from '../js/perks.js';
-import { PRODUCTS, stageOf } from '../js/products.js';
-import { CHARACTERS, PROMOTIONS, ORIGINS, TOPIC_IDS, QUIRKS, JOB_IDS, MAX_PEOPLE, TEAM, MAX_LEVEL, makeCharacter } from '../js/people.js';
+import { PRODUCTS, SKILL_IDS, LINES, stageOf } from '../js/products.js';
+import { CHARACTERS, PROMOTIONS, ORIGINS, TOPIC_IDS, QUIRKS, bestSkill, MAX_SKILL, MAX_PEOPLE, TEAM, MAX_LEVEL, makeCharacter } from '../js/people.js';
 import { PITCHES, DIRECTORS, openBoard } from '../js/board.js';
 import { TAP_MAX, tapMoney, countTaps, WORK, IDLE, REVIEWS } from '../js/contribution.js';
 import { playout, WEEK_MS } from '../js/playout.js';
@@ -69,7 +69,7 @@ const BANDS = {
   styleWinMax: 85, // ...but not nearly always
   loopMax: 0.35, // laying everybody off, and nothing else, may earn this share of a quarter with every Axe Perk
   cardShareMax: 0.12, // no single random Action should be more than 12% of everything the smart bot does...
-  relaunchShareMax: { pivot: 0.4 }, // ...and the one that's always there may be 0.3, or more for a CEO who is about that: Pivot King's products fade twice as fast
+  relaunchShareMax: { pivot: 0.4 }, // ...and the one that's always there may be 0.3, or more for a CEO who is about that: the needs of Pivot King's products grow twice as fast
 };
 
 let failures = 0;
@@ -113,9 +113,15 @@ function castChecks() {
     if (c.loves === c.hates) fail(`${c.name} loves and hates ${c.loves}`);
     if (!QUIRKS[c.quirk]) fail(`${c.name} has the unknown Quirk "${c.quirk}"`);
   }
-  for (const job of JOB_IDS) {
-    if (CHARACTERS.filter((c) => c.job === job).length < 3) fail(`there are fewer than 3 ${job}s to hire`);
-    if (Object.values(PROMOTIONS).filter((p) => p.job === job).length < 4) fail(`a ${job} needs at least 4 promotions to choose from`);
+  SKILL_IDS.forEach((id, i) => {
+    if (CHARACTERS.filter((c) => c.skills[i] === 3).length < 3) fail(`fewer than 3 people to hire are best at ${id}`);
+    if (Object.values(PROMOTIONS).filter((p) => p.skill === id).length < 4) fail(`someone best at ${id} needs at least 4 promotions to choose from`);
+  });
+  for (const c of CHARACTERS) if (c.skills.reduce((a, b) => a + b, 0) !== 5) fail(`${c.name} doesn't start with 5 skill points`);
+  for (const [id, p] of Object.entries(PRODUCTS)) if (!LINES[p.line] || p.needs.length !== 3 || !p.needs.every((n) => n >= 0)) fail(`${id} has no line, or no needs`);
+  for (const line of Object.keys(LINES)) {
+    if (Object.values(PRODUCTS).filter((p) => p.line === line).length < 4) fail(`fewer than 4 products in ${line}`);
+    if (CHARACTERS.filter((c) => c.specialty === line).length < 4) fail(`fewer than 4 people specialize in ${line}`);
   }
   for (const kind of ['product', 'people', 'company']) { const n = Object.values(ACTIONS).filter((a) => a.kind === kind && !a.cls).length; if (n < 12) fail(`only ${n} Actions about ${kind}: they'd repeat too often`); }
 }
@@ -128,15 +134,15 @@ function contentChecks() {
   const text = (v, ...a) => { const x = typeof v === 'function' ? v(...a) : v; if (typeof x !== 'string' || !x || /undefined|NaN|\[object/.test(x)) throw new Error(`text reads "${x}"`); };
   const attempt = (what, fn) => { try { if (fn() !== false) n++; } catch (e) { fail(`${what} threw: ${e.message}`); } };
   for (const cls of CLASSES) {
-    // A run in Q3 with everything in it is the sandbox: products of every age, people of every job and mood, plenty of cash.
+    // A run in Q3 with everything in it is the sandbox: products of every age, people with every best skill and mood, plenty of cash.
     const base = Game.newRun(cls, `content-${cls}`);
     base.choosePerk(base.s.perkChoices[0]);
     Object.assign(base.s, { quarter: 3, cash: 90, skeletons: 40, fired: 80 });
     base.s.c.meter = 60;
     base.startQuarter();
-    base.s.products[0].age = 0; base.s.products[1].age = 6;
+    Object.assign(base.s.products[0], { age: 0, demand: 40 }); Object.assign(base.s.products[1], { age: 6, demand: 20 });
     base.addProduct('lamp', { age: 1 });
-    JOB_IDS.forEach((job) => { if (!base.s.people.some((e) => e.job === job)) base.join(makeCharacter(base, CHARACTERS.find((c) => c.job === job).key, 2)); });
+    SKILL_IDS.forEach((id, i) => { if (!base.s.people.some((e) => bestSkill(e) === id)) base.join(makeCharacter(base, CHARACTERS.find((c) => c.skills[i] === 3 && !base.s.people.some((e) => e.key === c.key)).key, 2)); });
     [-1, 0, 1].forEach((mood, i) => { base.s.people.filter((e) => !e.founder)[i].mood = mood; });
     base.s.graveyard.push({ id: 'pager', version: 2, q: 2 });
     const snap = JSON.stringify(base.s);
@@ -220,7 +226,7 @@ function contentChecks() {
       const p = g.s.products.at(-1);
       if (!(g.earns(p) > 0)) throw new Error(`earns ${g.earns(p)}`);
       p.age = 1;
-      if (!g.squeeze(p.uid) || !g.doRelaunch(p.uid)) throw new Error("can't be squeezed or relaunched");
+      if ((!g.squeeze(p.uid) && !PRODUCTS[id].forever) || !g.doRelaunch(p.uid)) throw new Error("can't be squeezed or relaunched");
       checkState(finish(g), id);
       while (g.now) skip(g);
       if (!g.bury(p.uid)) throw new Error("can't be killed");
@@ -277,11 +283,13 @@ function checkState(g, where) {
   if (!s.products.length) throw new Error(`${where}: no products left`);
   for (const e of s.people) {
     if (!(e.level >= 1 && e.level <= MAX_LEVEL) || !(e.xp >= 0 && e.xp <= 1) || Math.abs(e.mood) > 1) throw new Error(`${where}: ${e.name} is level ${e.level}, xp ${e.xp}, mood ${e.mood}`);
+    const points = SKILL_IDS.map((id) => e.skills[id]);
+    if (points.some((n) => !(n >= 1 && n <= MAX_SKILL)) || points.reduce((a, b) => a + b, 0) !== e.level + 4 || !LINES[e.specialty]) throw new Error(`${where}: ${e.name} has skills ${points} at level ${e.level}, specialty ${e.specialty}`);
     if (e.on && !g.product(e.on)) throw new Error(`${where}: ${e.name} works on a product that's gone`);
   }
   for (const p of s.products) {
     if (g.team(p).length > TEAM) throw new Error(`${where}: ${g.team(p).length} people on ${p.id}`);
-    if (!Number.isFinite(g.earns(p)) || !(p.age >= 0) || !stageOf(g, p)) throw new Error(`${where}: ${p.id} earns ${g.earns(p)} at age ${p.age}`);
+    if (!Number.isFinite(g.earns(p)) || !(p.age >= 0) || !(p.demand >= 0 && p.demand <= 100) || !(p.extra >= 0) || !stageOf(p)) throw new Error(`${where}: ${p.id} earns ${g.earns(p)} at age ${p.age}, Demand ${p.demand}`);
   }
   if (new Set(s.people.map((e) => e.id)).size !== s.people.length) throw new Error(`${where}: two people share an id`);
   if (new Set(s.people.map((e) => e.name)).size !== s.people.length) throw new Error(`${where}: two people share a name`);

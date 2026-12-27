@@ -14,8 +14,8 @@ Plain HTML + CSS + JavaScript modules. No build step, no dependencies.
 | File | What's in it |
 |---|---|
 | `js/engine.js` | The rules: how a quarter goes, what a product earns, Targets, scoring (no DOM; runs in Node) |
-| `js/products.js` | Products, and the life of one: Launch, Boom, Fading |
-| `js/people.js` | Your people: jobs, levels, Quirks, promotions, and who steps up from the headcount |
+| `js/products.js` | Products: their line, what they need, and their Demand |
+| `js/people.js` | Your people: skills, specialties, levels, Quirks, promotions, and who steps up from the headcount |
 | `js/actions.js` | Actions, and which ones you're offered |
 | `js/perks.js` | Perks and playstyles |
 | `js/ceos.js` | The four CEOs: Strengths and Weaknesses, CEO Powers, their own Curveballs |
@@ -82,11 +82,11 @@ You take Actions, you keep Perks, people have Quirks, and Curveballs happen to y
 
 Before Q1 you pick 1 of 3 Perks, each from a different playstyle: The Axe, The Closet, The Tiny Team, The Candle, The Relaunch or The Graveyard. Then, every quarter:
 
-1. **Plan**: you have up to 4 products and up to 8 people you know by name. Products go from Launch to Boom to Fading. Makers are best at a Launch, Sellers in a Boom, Keepers when it's Fading, and Talkers at the Board. Up to 3 people fit on a product, and the right job teaches them faster. Then take 3 Actions, from 6 random ones (out of 60) and the three that are always there: launch a product, relaunch one, or add a subscription. Some of your people will love what you do, and some will hate it.
+1. **Plan**: you have up to 4 products and up to 8 people you know by name. Every product needs its own mix of Tech, Sales and Ops, and up to 3 people cover it with their skills. Everyone has a specialty, one line of products where they're better at everything. Cover the needs and the product's Demand goes up, fall short and it drops, and the needs keep growing. Then take 3 Actions, from 6 random ones (out of 60) and the three that are always there: launch a product, relaunch one, or add a subscription. Some of your people will love what you do, and some will hate it.
 2. **Run**: 13 weeks go by in 8 to 15 seconds, and your profit races Wall Street to the Target. The quarter stops for a Curveball and for a Staff Drama, and your answer counts from that week on. Tap to lead: each tap earns $1,000, up to $100,000.
 3. **After**: miss the Target and you take a Strike. 3 Strikes = fired. Shareholders take half of a profit, the other half is your cash. Then someone gets promoted, someone steps out of the headcount, and you pick a Perk.
 
-After Q4 and Q8 the Board meets. Three directors, each with something they hate and a job they listen to. Talk two of them out of all their patience in three rounds. Win in Q4 and a Strike is gone, lose and they sell your best product. Win in Q8 and you take the company public.
+After Q4 and Q8 the Board meets. Three directors, each with something they hate and a skill they listen to. Talk two of them out of all their patience in three rounds. Win in Q4 and a Strike is gone, lose and they sell your best product. Win in Q8 and you take the company public.
 
 People who reach level 5 become Vice President, and can turn up again in a later run.
 

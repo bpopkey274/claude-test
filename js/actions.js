@@ -8,8 +8,8 @@
 //   gamble  there is a roll in it, so the screen doesn't promise a forecast
 //   cls     only this CEO is offered it
 // Money coming in now goes through g.earn() (profit) or g.cash() (not profit).
-import { stageOf, productName, PRODUCTS } from './products.js';
-import { MAX_PEOPLE, MAX_LEVEL, CHARACTERS, makeCharacter, makeOwn, stepUp } from './people.js';
+import { stageOf, productName, def, BOOM, PRODUCTS } from './products.js';
+import { MAX_PEOPLE, MAX_LEVEL, CHARACTERS, makeCharacter, makeOwn, raiseTo, stepUp } from './people.js';
 import { fmt, r2, signed, plus } from './util.js';
 
 const room = (g) => g.s.people.length < MAX_PEOPLE || 'You already know 8 people';
@@ -30,9 +30,9 @@ export const ACTIONS = {
     run: (g, p) => { g.boost(p, 0.2); g.rep(-7); },
   },
   hackathon: {
-    name: 'Hackathon', kind: 'product', cost: 0.5, tags: ['gadgets'], target: 'product', ok: (g, p) => stageOf(g, p) === 'fading', scene: 'Forty people asleep around one glowing button',
-    joke: '48 hours, 300 pizzas, one button.', desc: 'A Fading product gets two quarters younger. −4 morale.',
-    run: (g, p) => { p.age = Math.max(1, p.age - 2); g.morale(-4); },
+    name: 'Hackathon', kind: 'product', cost: 0.5, tags: ['gadgets'], target: 'product', ok: (g, p) => !def(p).forever && p.demand < 85, scene: 'Forty people asleep around one glowing button',
+    joke: '48 hours, 300 pizzas, one button.', desc: '+20 Demand. −4 morale.',
+    run: (g, p) => { g.demand(p, 20); g.morale(-4); },
   },
   moonshot: {
     name: 'Moonshot Bet', kind: 'product', cost: 3, tags: ['gadgets', 'stunts'], gamble: true, scene: 'A napkin with a drawing of the moon and an arrow',
@@ -47,9 +47,9 @@ export const ACTIONS = {
     later(g) { g.earn(g.slice(0.12), 'Strategic Partnership'); g.log('The partnership has paid out again. Nobody remembers with whom.', 'good'); },
   },
   ai: {
-    name: 'Announce an AI Strategy', kind: 'product', cost: 1.5, tags: ['gadgets', 'stunts'], target: 'product', gamble: true, ok: (g, p) => stageOf(g, p) === 'fading', scene: 'A toaster on stage with a headset microphone',
-    joke: 'It is a toaster. It has opinions about the roadmap.', desc: '60%: a Fading product booms again. 40%: nothing.',
-    run: (g, p) => { if (g.luck(0.6)) { p.age = 1; g.log(`${productName(p)} has a strategy now. It is booming.`, 'good'); } else g.log('The strategy was a slide. The slide was a picture of a brain.', 'bad'); },
+    name: 'Announce an AI Strategy', kind: 'product', cost: 1.5, tags: ['gadgets', 'stunts'], target: 'product', gamble: true, ok: (g, p) => !def(p).forever && p.demand < BOOM, scene: 'A toaster on stage with a headset microphone',
+    joke: 'It is a toaster. It has opinions about the roadmap.', desc: '60%: +45 Demand. 40%: nothing.',
+    run: (g, p) => { if (g.luck(0.6)) { g.demand(p, 45); g.log(`${productName(p)} has a strategy now. It is booming.`, 'good'); } else g.log('The strategy was a slide. The slide was a picture of a brain.', 'bad'); },
   },
   expand: {
     name: 'Expand Internationally', kind: 'product', cost: 3.5, tags: ['money'], target: 'product', scene: 'A globe with one very small desk on it',
@@ -82,8 +82,8 @@ export const ACTIONS = {
     run: (g, p) => { g.boost(p, -0.4, NOW); g.rep(14); },
   },
   warranty: {
-    name: 'Extended Warranty', kind: 'product', cost: 1, tags: ['rules'], target: 'product', ok: (g, p) => p.slow === 1 && stageOf(g, p) !== 'steady', scene: 'A certificate with an umbrella over it, and a product standing in the rain',
-    joke: 'Covers everything except the product.', desc: 'It fades half as fast, all run.',
+    name: 'Extended Warranty', kind: 'product', cost: 1, tags: ['rules'], target: 'product', ok: (g, p) => p.slow === 1 && !def(p).forever, scene: 'A certificate with an umbrella over it, and a product standing in the rain',
+    joke: 'Covers everything except the product.', desc: 'Its needs grow half as fast, all run.',
     run: (g, p) => { p.slow = 0.5; },
   },
   influencer: {
@@ -92,9 +92,9 @@ export const ACTIONS = {
     run: (g) => { if (g.luck(0.6)) { g.earn(g.slice(0.3), 'Send It to an Influencer'); g.rep(4); g.log('She loved it. She is now selling the box.', 'good'); } else { g.rep(-8); g.log('She cried in the video. It was not that kind of crying.', 'bad'); } },
   },
   launchparty: {
-    name: 'Second Launch Party', kind: 'product', cost: 1, tags: ['stunts', 'money'], target: 'product', ok: (g, p) => stageOf(g, p) !== 'steady' && stageOf(g, p) !== 'boom', scene: 'A cake with a ribbon on it and enormous scissors',
-    joke: 'Same product, same cake. New ribbon.', desc: 'It skips ahead or back to the start of its Boom.',
-    can: (g) => g.s.quarter >= 3 || 'You just had one', run: (g, p) => { p.age = 1; },
+    name: 'Second Launch Party', kind: 'product', cost: 1, tags: ['stunts', 'money'], target: 'product', ok: (g, p) => !def(p).forever && p.demand < BOOM, scene: 'A cake with a ribbon on it and enormous scissors',
+    joke: 'Same product, same cake. New ribbon.', desc: 'It goes straight to Boom.',
+    can: (g) => g.s.quarter >= 3 || 'You just had one', run: (g, p) => { p.age = Math.max(1, p.age); g.demand(p, BOOM - p.demand); },
   },
   pk_stage: {
     cls: 'pivot', name: 'Staged Demo', kind: 'product', tags: ['stunts', 'shady'], target: 'product', scene: 'A sleek machine on a stage with a pair of shoes sticking out underneath',
@@ -145,7 +145,7 @@ export const ACTIONS = {
   promote: {
     name: 'Promote From Within', kind: 'people', scene: 'A person being lifted out of a crowd by the back of their jacket', joke: 'Same desk, longer signature.',
     desc: 'Someone from your headcount joins your people at level 2.', can: room, gamble: true,
-    run: (g) => { const e = stepUp(g); e.level = 2; g.join(e); g.heads(-1); g.log(`${e.name} stepped out of the headcount.`, 'good', 'ui:hire'); },
+    run: (g) => { const e = raiseTo(stepUp(g), 2); g.join(e); g.heads(-1); g.log(`${e.name} stepped out of the headcount.`, 'good', 'ui:hire'); },
   },
   review: {
     name: 'Performance Reviews', kind: 'people', tags: ['rules', 'cuts'], target: 'person', ok: (g, e) => g.s.people.length > 2 && g.canLeave(e), scene: 'A row of identical report cards, one of them on fire',
@@ -247,8 +247,8 @@ export const ACTIONS = {
   },
   kickoff: {
     name: 'Sales Kickoff in Vegas', kind: 'company', cost: 1, tags: ['money', 'stunts'], scene: 'A sales team around a roulette table with pie charts on it', joke: 'What happens in Vegas has been submitted for reimbursement.',
-    desc: 'Products in Boom earn 35% more this quarter.', can: (g) => g.s.products.some((p) => stageOf(g, p) === 'boom') || 'Nothing is booming',
-    run: (g) => g.s.products.filter((p) => stageOf(g, p) === 'boom').forEach((p) => g.boost(p, 0.35, NOW)),
+    desc: 'Products in Boom earn 35% more this quarter.', can: (g) => g.s.products.some((p) => stageOf(p) === 'boom') || 'Nothing is booming',
+    run: (g) => g.s.products.filter((p) => stageOf(p) === 'boom').forEach((p) => g.boost(p, 0.35, NOW)),
   },
   guidance: {
     name: 'Lower Guidance', kind: 'company', tags: ['shady'], scene: 'A limbo bar on the floor with a CEO stepping over it', joke: 'If we lower the bar now, we can be seen stepping over it.',
@@ -350,12 +350,14 @@ export function dealActions(g) {
   s.offers = offers;
   s.lastOffers = offers.map((o) => o.id);
 }
+/** What people saved as Vice President before there were skills were best at. */
+const OLD_JOBS = { maker: 'tech', seller: 'sales', keeper: 'ops', talker: 'sales' };
 /** Who's at the door: a character, or in Q3 somebody who made Vice President in an earlier run. */
 function candidate(g) {
   const { s } = g;
   if (s.quarter === 3 && s.vps.length) {
     const vp = s.vps[Math.floor(s.vps.length * 0.999 * ((s.rngState >>> 0) / 4294967296))];
-    if (!s.people.some((e) => e.name === vp.name)) return { ...makeOwn(g, { quirk: vp.quirk, joke: vp.joke || '', job: vp.job, level: 3 }), name: vp.name, title: vp.title, look: vp.look, face: vp.face, key: vp.key, loves: vp.loves, hates: vp.hates, own: true, back: true };
+    if (!s.people.some((e) => e.name === vp.name)) return { ...makeOwn(g, { quirk: vp.quirk, joke: vp.joke || '', best: vp.skill || OLD_JOBS[vp.job], specialty: vp.specialty, level: 3 }), name: vp.name, title: vp.title, look: vp.look, face: vp.face, key: vp.key, loves: vp.loves, hates: vp.hates, own: true, back: true };
   }
   if (!s.cast.length) return null;
   const key = s.cast.shift();

@@ -68,11 +68,10 @@
   --class: #d0a0ff;
   --violet: #8a5ae0;
 
-  /* the four jobs, which also color the stage of a product each one is right for */
-  --job-maker: #6fe0f0;
-  --job-seller: #ffc42b;
-  --job-keeper: #6fe89a;
-  --job-talker: #ff9ab0;
+  /* the three skills, which also color the stages of a product */
+  --skill-tech: #6fe0f0;
+  --skill-sales: #ffc42b;
+  --skill-ops: #6fe89a;
   --speech: #fff0d4;
   --on-speech: #1c1830;
 

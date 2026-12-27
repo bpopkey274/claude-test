@@ -78,11 +78,10 @@
   --logo-shadow-2: 3px 3px 0 #000;
   --legend-shadow: 2px 2px 0 #000;
 
-  /* the four jobs, which also color the stage of a product each one is right for */
-  --job-maker: #5fd3ff;
-  --job-seller: #f5c542;
-  --job-keeper: #4cff7a;
-  --job-talker: #ff8fb0;
+  /* the three skills, which also color the stages of a product */
+  --skill-tech: #5fd3ff;
+  --skill-sales: #f5c542;
+  --skill-ops: #4cff7a;
   --speech: #f4f4ff;
   --on-speech: #111122;
   --slant: none;
