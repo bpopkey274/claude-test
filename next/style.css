@@ -1,0 +1,83 @@
+/* Yellow office, white cards, hard paper shadows. Phone only: bigger screens show a phone in the middle. */
+@font-face { font-family: Anton; src: url(../fonts/anton-latin-400-normal.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: Barlow; font-weight: 500; src: url(fonts/barlow-condensed-latin-500-normal.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: Barlow; font-weight: 600; src: url(fonts/barlow-condensed-latin-600-normal.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: Barlow; font-weight: 700; src: url(fonts/barlow-condensed-latin-700-normal.woff2) format('woff2'); font-display: swap; }
+:root { color-scheme: light; --pad: #ffd94a; --fold: #e9b91e; --ink: #1d1a2b; --mut: #625c70; --red: #dd3b25; --blue: #2766d8; --violet: #7b52cf; --green: #117a3f; --drop: 0 3px 0 var(--fold); --head: Anton, Impact, 'Arial Narrow', sans-serif; --body: Barlow, 'Arial Narrow', 'Helvetica Neue', sans-serif; }
+* { box-sizing: border-box; min-width: 0; margin: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; }
+body { background: var(--fold); color: var(--ink); font: 500 18px/1.25 var(--body); overflow: hidden; user-select: none; -webkit-user-select: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: inherit; cursor: pointer; touch-action: manipulation; }
+button:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+#app, #over { position: fixed; inset: 0; max-width: 460px; margin: auto; } #app { background: var(--pad); overflow: hidden; } #over { pointer-events: none; z-index: 20; overflow: hidden; }
+h1, h2, h3 { font: 400 30px/1.08 var(--head); } h2 { font-size: 24px; } h3 { font-size: 19px; }
+svg { display: block; width: 100%; height: 100%; } .i { width: 1em; height: 1em; display: inline-block; vertical-align: -.12em; fill: currentColor; flex: none; }
+.joke { color: var(--mut); }
+.btn { display: block; width: 100%; min-height: 52px; padding: 7px 16px 9px; border-radius: 8px; background: var(--ink); color: #fff; font: 400 21px/1.1 var(--head); text-align: center; box-shadow: 0 3px 0 #0004; }
+.btn small { display: block; font: 600 15px/1.1 var(--body); } .btn.plain { background: #fff; color: var(--ink); box-shadow: var(--drop); } .btn.red { background: var(--red); } .btn[disabled] { opacity: .5; } .btn:active { transform: translateY(2px); }
+
+.top { flex: none; display: flex; align-items: center; gap: 12px; height: calc(46px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 6px 0 12px; background: var(--ink); color: #fff; }
+.top b { font: 400 18px/1 var(--head); } .top .grow { flex: 1; } .top button { min-width: 42px; height: 44px; display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 21px; } .top small { font: 600 16px/1 var(--body); }
+.bar { position: relative; height: 24px; border-radius: 4px; background: #0000004d; flex: 1; } .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; transition: width .3s; } .bar > b { position: absolute; inset: 0; font: 400 16px/23px var(--head) !important; text-align: center; color: #fff; }
+.theirs i { background: #dd3b25; } .mine i { background: #117a3f; } .mine { background: #1d1a2b; } .top .bar { height: 20px; background: #ffffff2e; } .top .bar > b { line-height: 19px !important; } .top .bar i { background: #2aa85c; }
+.shield { position: absolute; left: -9px; top: -8px; width: 40px; height: 40px; font-size: 40px; color: #2766d8; filter: drop-shadow(0 2px 0 #0004); } .shield .i { display: block; } .shield em { position: absolute; inset: 0; text-align: center; font: 400 18px/37px var(--head); color: #fff; }
+
+.page { height: 100%; display: flex; flex-direction: column; } .scroll { flex: 1; overflow-y: auto; padding: 16px 14px 20px; } .scroll > * + * { margin-top: 12px; } .bare .scroll { padding-top: calc(16px + env(safe-area-inset-top)); }
+.foot { flex: none; padding: 10px 14px calc(12px + env(safe-area-inset-bottom)); display: grid; gap: 9px; }
+.hero { height: 190px; border-radius: 10px; overflow: hidden; box-shadow: var(--drop); } .hero.tall { height: 240px; }
+.row { display: grid; grid-template-columns: 92px 1fr; gap: 12px; align-items: center; width: 100%; background: #fff; border-radius: 10px; overflow: hidden; box-shadow: var(--drop); line-height: 1.18; padding-right: 10px; } .row .face { height: 100%; min-height: 108px; position: relative; } .row .face svg { position: absolute; inset: 0; } .row > span:last-child { padding: 9px 0 10px; } .row b { font-weight: 700; } .row p { font-size: 16px; margin-top: 3px; } .row[disabled], .choice[disabled] { opacity: .5; }
+.choice { display: block; width: 100%; background: #fff; border-radius: 10px; padding: 12px 14px 13px; box-shadow: var(--drop); } .choice b { display: block; font: 400 20px/1.15 var(--head); }
+.start { height: 100%; display: flex; flex-direction: column; } .poster { flex: 1; min-height: 0; } .words { padding: 16px 18px 4px; } .words h1 { font-size: 44px; } .words p { margin-top: 8px; }
+
+/* ---------- a card. The same one everywhere; the hand makes it narrower */
+.card { position: relative; display: flex; flex-direction: column; background: #fff; border-radius: 8px; overflow: hidden; text-align: center; box-shadow: var(--drop); border-bottom: 7px solid var(--violet); height: 196px; }
+.card.hits { border-color: var(--red); } .card.blocks { border-color: var(--blue); } .card.junk { border-color: #8b8597; background: #ece9f0; }
+.card .pic { flex: none; height: 68px; } .card .cost { position: absolute; z-index: 1; left: 4px; top: 4px; width: 25px; height: 25px; border-radius: 50%; background: var(--ink); color: #fff; font: 400 16px/24px var(--head); }
+.card .name { font: 700 16px/1 var(--body); padding: 6px 3px 0; } .card .text { font-size: 15.5px; line-height: 1.12; padding: 0 4px; margin: auto 0; } .card .text b { font: 400 1.35em/1 var(--head); }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.two .card { height: clamp(202px, 30.5vh, 250px); } .two .card .pic { height: 38%; } .two .card .name { font-size: 19px; line-height: 1.05; padding-top: 8px; } .two .card .text { font-size: 18px; line-height: 1.15; padding: 0 8px; }
+
+/* ---------- the building */
+.pad { flex: 1; overflow-y: auto; } .floors { position: relative; background: repeating-linear-gradient(#0000 0 85px, #e9b91e 85px 88px) 0 150px; } .floors > svg { position: absolute; inset: 0; }
+.boss { position: absolute; left: 14px; right: 14px; top: 12px; height: 112px; background: var(--ink); color: #fff; border-radius: 10px; overflow: hidden; display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 16px; z-index: 1; } .boss > span { height: 112px; } .boss b { font: 400 27px/1.1 var(--head); } .boss small { display: block; font: 600 17px/1.2 var(--body); }
+.node { position: absolute; width: 104px; margin: -30px 0 0 -52px; text-align: center; font-weight: 600; font-size: 16px; line-height: 1; } .node i { display: grid; place-items: center; width: 48px; height: 48px; margin: 0 auto 2px; border-radius: 50%; background: #fff; font-size: 25px; box-shadow: var(--drop); position: relative; } .node span { background: var(--pad); padding: 0 5px 1px; } .node i { z-index: 1; margin-bottom: 7px !important; }
+.node.big i { color: var(--red); } .node.past i { background: var(--ink); color: var(--pad); } .node.off i { background: #ffeda8; color: #a88f3d; box-shadow: none; } .node.off span { color: #7d6a22; }
+.node.go i { outline: 4px solid var(--red); outline-offset: 2px; animation: go 1s ease-in-out infinite alternate; } @keyframes go { to { outline-offset: 6px; } }
+
+/* ---------- a meeting */
+.fight { height: 100%; display: flex; flex-direction: column; }
+.them { flex: 1; min-height: 80px; position: relative; overflow: hidden; } .who-pic { position: absolute; right: 0; top: 0; bottom: 0; width: 66%; }
+.next { position: absolute; left: 10px; top: 10px; max-width: 46%; background: #fff; border-radius: 10px 10px 10px 0; padding: 6px 12px 8px; box-shadow: 0 3px 0 #0003; font-weight: 600; font-size: 16px; line-height: 1.1; } .next b { display: flex; flex-wrap: wrap; gap: 2px 10px; font: 400 27px/1.15 var(--head); } .next b span { display: flex; align-items: center; gap: 4px; } .next .hit { color: var(--red); } .next .gone { text-decoration: line-through; opacity: .4; } .next .blk { color: var(--blue); } .next .eg { color: var(--violet); font-size: 20px; }
+.plate { flex: none; padding: 6px 14px 10px; background: var(--ink); color: #fff; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; } .plate h2 { font-size: 20px; } .plate .bar { flex: 0 0 100%; margin-top: 6px; background: #ffffff2e; }
+.marks .i { margin-right: 4px; } .marks { display: flex; gap: 10px; font-weight: 700; font-size: 16px; } .plate .marks { color: var(--pad); }
+.note { position: absolute; left: 10px; right: 10px; bottom: 8px; background: #fff; border-radius: 10px; padding: 8px 12px; box-shadow: 0 3px 0 #0003; line-height: 1.15; font-size: 17px; } .note .tip { font-weight: 700; } .them:has(.note) .next { font-size: 0; max-width: 92%; top: 6px; padding: 3px 10px 4px; } .them:has(.note) .next b { flex-wrap: nowrap; font-size: 22px; } .them:has(.note) .next .eg { font-size: 18px; } .note { font-size: 16px; } .blame { display: flex; gap: 10px; align-items: center; width: 100%; } .blame > span { flex: 1; } .blame .btn { flex: none; width: auto; min-height: 48px; font-size: 18px; padding-inline: 14px; }
+.team { flex: none; display: flex; justify-content: center; gap: 8px; padding: 4px 10px; min-height: 62px; align-items: center; } .person { width: 64px; text-align: center; font-weight: 600; font-size: 14px; line-height: 1.05; } .person span { display: block; height: 38px; width: 52px; margin: 0 auto 1px; border-radius: 8px; overflow: hidden; box-shadow: var(--drop); } .person.on span { outline: 3px solid var(--red); } .team.small .person span { height: 50px; width: 58px; } .team.small { padding-bottom: calc(8px + env(safe-area-inset-bottom)); border-top: 3px solid var(--fold); padding-top: 8px; }
+.me { flex: none; display: flex; align-items: center; gap: 12px; padding: 5px 14px; } .me .who { font: 400 18px/1 var(--head); } .me .shield { left: -14px; }
+/* the hand: a stack. The front card is big; the rest peek out either side, showing what they cost */
+.hand { flex: none; position: relative; height: calc(var(--h) + 24px); --h: clamp(204px, 36vh, 290px); touch-action: none; }
+.hand .card { position: absolute; top: 8px; height: var(--h); --w: min(240px, 100% - 20px - (var(--n) - 1) * 26px); width: var(--w); left: calc((100% - var(--w) - (var(--n) - 1) * 26px) / 2 + var(--i) * 26px); transition: left .18s, transform .18s, width .18s; touch-action: none; box-shadow: 0 0 0 2px #1d1a2b26, 0 4px 8px #0003; }
+.hand .card.left, .hand .card.right { transform: translateY(12px); }
+.hand .card.left > :not(.pic, .cost), .hand .card.right > :not(.pic, .cost) { visibility: hidden; }
+.hand .card.right .cost { left: auto; right: 2px; } .hand .card.left .cost { left: 2px; }
+.hand .cost { width: 24px; height: 24px; line-height: 23px; font-size: 16px; } .hand .front .cost { left: 8px; top: 8px; width: 36px; height: 36px; line-height: 35px; font-size: 23px; }
+.hand .pic { flex: 1 1 0; height: auto; min-height: 0; }
+.hand .name { font-size: 22px; line-height: 1.05; padding: 9px 8px 0; } .hand .text { font-size: 20px; line-height: 1.15; padding: 0 12px; margin: 6px 0 0; }
+.flavour { display: block; font-size: 15px; line-height: 1.1; color: var(--mut); padding: 8px 12px 9px; min-height: 50px; }
+.why { position: absolute; left: 0; right: 0; top: 34%; background: var(--red); color: #fff; font: 400 18px/1 var(--head); padding: 7px 4px 9px; }
+.hand .card.no .cost { background: var(--red); } .hand .card.no .pic { filter: saturate(.25); }
+.desk { flex: none; display: grid; grid-template-columns: auto 1fr; gap: 10px; padding: 5px 10px calc(9px + env(safe-area-inset-bottom)); } .cups { display: flex; align-items: center; gap: 7px; background: #fff; border-radius: 8px; padding: 0 16px; font-size: 26px; box-shadow: var(--drop); } .cups b { font: 400 28px/1 var(--head); }
+
+.shade { position: absolute; inset: 0; background: #1d1a2bb0; display: flex; align-items: flex-end; z-index: 10; } .sheet { width: 100%; max-height: 90%; display: flex; flex-direction: column; background: var(--pad); border-radius: 14px 14px 0 0; } .sheet ul { padding-left: 20px; } .sheet li { margin-top: 8px; }
+.float { position: absolute; font: 400 40px/1 var(--head); color: #fff; padding: 4px 11px 7px; border-radius: 7px; background: var(--red); white-space: nowrap; } .float.blk { background: var(--blue); } .float.good { background: var(--green); } .float.bad { background: var(--ink); }
+.stamp { position: absolute; left: 50%; top: 24%; transform: translate(-50%, 0) rotate(-6deg); font: 400 46px/1 var(--head); color: var(--red); border: 6px solid; border-radius: 8px; padding: 8px 18px 12px; background: #fffffff2; white-space: nowrap; }
+@media (max-height: 640px) { .blame > span { display: none; } .blame .btn { flex: 1; min-height: 40px; font-size: 17px; } .them { min-height: 70px; } .top { height: calc(42px + env(safe-area-inset-top)); } .note { font-size: 15.5px; padding: 5px 10px; bottom: 4px; } .team { min-height: 48px; padding-block: 2px; } .person span { height: 30px; } .person { font-size: 13px; } .hand .name { font-size: 19px; padding-top: 6px; } .hand .text { font-size: 17px; margin-top: 4px; } .flavour { display: none; } .hand .card { padding-bottom: 8px; } .hand { height: calc(var(--h) + 18px); --h: 204px; } .hand .card { top: 4px; } .next { font-size: 14px; padding: 4px 10px 5px; top: 6px; } .next b { font-size: 21px; } .plate { padding-bottom: 7px; } .plate h2 { font-size: 17px; } .plate .bar { height: 20px; margin-top: 3px; } .me { padding-block: 3px; } .desk { padding-top: 2px; } .desk .btn { min-height: 46px; padding-block: 4px 6px; } }
+@media (prefers-reduced-motion: reduce) { .node.go i { animation: none; } .card, .bar i { transition: none; } }
+/* choosing what kind of CEO you are */
+.kind { display: block; width: 100%; text-align: left; background: #fff; color: inherit; border-radius: 10px; padding: 8px 12px 8px; margin-top: 9px; box-shadow: 0 3px 0 #0003; }
+.kind h3 { font: 400 22px/1.1 var(--head); margin: 0; } .kind > b { display: block; font-size: 17px; font-weight: 500; margin: 2px 0 8px; }
+.kit { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; font-size: 14.5px; font-weight: 600; text-align: center; } .kit > span { display: block; } 
+.kit i { display: block; height: 56px; border-radius: 6px; overflow: hidden; margin-bottom: 3px; } .kit svg { width: 100%; height: 100%; display: block; }
+/* which kind of CEO a card is for, how rare it is, and when it is at its best */
+.of { font-size: 13px; font-weight: 600; opacity: .55; padding-bottom: 7px; text-align: center; } .of.yours { opacity: 1; }
+.card.rare .name { background: var(--ink, #1d1a2b); color: #ffd84a; padding-block: 3px; }
+.hand .card.hot { outline: 3px solid #fff; box-shadow: 0 0 0 6px #e08a00; }
