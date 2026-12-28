@@ -4,18 +4,18 @@
 //   moves     what they do, in order, over and over: hit / times, block, ego (every hit does that much more), rattle (you), todo (Action Items in your deck)
 export const THEM = {
   // ---------- first floors
-  copycat: { name: 'The Copycat', patience: 41, joke: 'He is an actual cat. He is on slide nine of your deck.', moves: [{ says: 'Says what you just said', hit: 8 }, { says: 'Says it louder', hit: 12 }, { says: 'Hides behind your slide', block: 7, hit: 5 }] },
-  ducks: { name: 'Your Ducks in a Row', patience: 36, joke: 'It took eleven months. They are looking at you.', moves: [{ says: 'Three of them quack', hit: 2, times: 3 }, { says: 'Four of them quack', hit: 2, times: 4 }, { says: 'They get back in the row', block: 6, ego: 1 }] },
+  copycat: { name: 'The Copycat', patience: 51, joke: 'He is an actual cat. He is on slide nine of your deck.', moves: [{ says: 'Says what you just said', hit: 10 }, { says: 'Says it louder', hit: 14 }, { says: 'Hides behind your slide', block: 7, hit: 6 }] },
+  ducks: { name: 'Your Ducks in a Row', patience: 45, joke: 'It took eleven months. They are looking at you.', moves: [{ says: 'Three of them quack', hit: 2, times: 3 }, { says: 'Four of them quack', hit: 2, times: 4 }, { says: 'They get back in the row', block: 6, ego: 1 }] },
   // ---------- further up
-  bear: { name: 'The Bear Market', patience: 62, late: true, joke: 'He is sitting at your desk. He has moved your family photos.', moves: [{ says: 'Sighs at a chart', hit: 7, rattle: 1 }, { says: 'Sighs at a bigger chart', hit: 16 }, { says: 'Hibernates', block: 12 }] },
-  wolf: { name: 'The Lone Wolf', patience: 55, late: true, joke: 'He is not a team player. HR has stopped asking.', moves: [{ says: 'Works from the moon', ego: 3 }, { says: 'Skips the agenda', hit: 10 }, { says: 'Bites the agenda', hit: 7, times: 2 }] },
-  whale: { name: 'The Whale', patience: 74, late: true, joke: 'Your biggest client. He would like a bigger door.', moves: [{ says: 'Wants it in writing', hit: 8, todo: 1 }, { says: 'Gets wedged in the door', block: 10 }, { says: 'Leans on you', hit: 19 }] },
-  cow: { name: 'The Cash Cow', patience: 70, late: true, joke: 'She pays for everything. She has started to mention it.', moves: [{ says: 'Mentions it', hit: 11 }, { says: 'Sends an invoice', hit: 6, todo: 2 }, { says: 'Mentions it again', hit: 17 }] },
+  bear: { name: 'The Bear Market', patience: 78, late: true, joke: 'He is sitting at your desk. He has moved your family photos.', moves: [{ says: 'Sighs at a chart', hit: 8, rattle: 1 }, { says: 'Sighs at a bigger chart', hit: 19 }, { says: 'Hibernates', block: 12 }] },
+  wolf: { name: 'The Lone Wolf', patience: 69, late: true, joke: 'He is not a team player. HR has stopped asking.', moves: [{ says: 'Works from the moon', ego: 3 }, { says: 'Skips the agenda', hit: 12 }, { says: 'Bites the agenda', hit: 8, times: 2 }] },
+  whale: { name: 'The Whale', patience: 93, late: true, joke: 'Your biggest client. He would like a bigger door.', moves: [{ says: 'Wants it in writing', hit: 10, todo: 1 }, { says: 'Gets wedged in the door', block: 10 }, { says: 'Leans on you', hit: 23 }] },
+  cow: { name: 'The Cash Cow', patience: 88, late: true, joke: 'She pays for everything. She has started to mention it.', moves: [{ says: 'Mentions it', hit: 13 }, { says: 'Sends an invoice', hit: 7, todo: 2 }, { says: 'Mentions it again', hit: 20 }] },
   // ---------- the big meetings
-  shark: { name: 'The Shark', patience: 94, big: true, joke: 'An investor. He is dripping on the carpet. He owns 6% of it.', moves: [{ says: 'Circles the table', hit: 11, ego: 2 }, { says: 'Smells weakness', hit: 7, times: 2, rattle: 1 }, { says: 'Shows you his teeth', hit: 17 }] },
-  elephant: { name: 'The Elephant in the Room', patience: 101, big: true, joke: 'He has been in every meeting since March. He has the notes.', moves: [{ says: 'Is not mentioned', hit: 5 }, { says: 'Is still not mentioned', block: 10 }, { says: 'Sits on the agenda', hit: 10, todo: 1 }, { says: 'Is mentioned', hit: 38 }] },
+  shark: { name: 'The Shark', patience: 118, big: true, joke: 'An investor. He is dripping on the carpet. He owns 6% of it.', moves: [{ says: 'Circles the table', hit: 13, ego: 2 }, { says: 'Smells weakness', hit: 8, times: 2, rattle: 1 }, { says: 'Shows you his teeth', hit: 20 }] },
+  elephant: { name: 'The Elephant in the Room', patience: 126, big: true, joke: 'He has been in every meeting since March. He has the notes.', moves: [{ says: 'Is not mentioned', hit: 6 }, { says: 'Is still not mentioned', block: 10 }, { says: 'Sits on the agenda', hit: 12, todo: 1 }, { says: 'Is mentioned', hit: 46 }] },
   // ---------- the top floor
-  chair: { name: 'The Chair', patience: 150, boss: true, joke: 'The Chair of the Board. People have asked. It is a chair.', grudge: 3, rule: 'Knows who you blamed. Every hit does 3 more for each of them.', moves: [{ says: 'Reads out the agenda', hit: 7, todo: 1 }, { says: 'Asks you to sit', hit: 12 }, { says: 'Creaks', block: 14, ego: 1 }, { says: 'Snaps', hit: 5, times: 3 }, { says: 'Leans back', rattle: 2, hit: 4 }] },
+  chair: { name: 'The Chair', patience: 195, boss: true, joke: 'The Chair of the Board. People have asked. It is a chair.', grudge: 3, rule: 'Knows who you blamed. Every hit does 3 more for each of them.', moves: [{ says: 'Reads out the agenda', hit: 8, todo: 1 }, { says: 'Asks you to sit', hit: 14 }, { says: 'Creaks', block: 14, ego: 1 }, { says: 'Snaps', hit: 6, times: 3 }, { says: 'Leans back', rattle: 2, hit: 5 }] },
 };
 
 export const ROOMS = {

@@ -12,7 +12,7 @@ async function climb(n) {
     await page.waitForFunction(() => !document.querySelector('[aria-busy]'));
     const now = await page.evaluate(() => {
       const q = (s) => document.querySelector(s); const num = (s) => Number(q(s)?.textContent.split('/')[0] || 0);
-      const cut = [...document.querySelectorAll('.card, .note, .fight, .row, .next')].filter((e) => e.scrollHeight > e.clientHeight + 2 || e.scrollWidth > e.clientWidth + 2).map((e) => `cut off: ${e.textContent.trim().slice(0, 60)}`);
+      const cut = [...document.querySelectorAll('.card, .note, .fight, .row, .next')].filter((e) => e.scrollHeight > e.clientHeight + 2 || e.scrollWidth > e.clientWidth + 2).map((e) => `cut off: ${e.textContent.trim().slice(0, 60)} (${e.className}, ${e.parentElement.className}, ${e.scrollHeight - e.clientHeight} high, ${e.scrollWidth - e.clientWidth} wide)`);
       const lose = Number(q('[data-do="end"] small')?.textContent.match(/lose (\d+)/)?.[1] || 0);
       return { cut, fight: !!q('.fight'), map: !!q('.pad'), over: !q('.top') && q('.scroll h1')?.textContent, lose, mine: num('.me .mine b') };
     });
