@@ -1,33 +1,31 @@
-# Year One
+# The Climb
 
-A new CEO Simulator, built from the game spec: one year, one CEO, a deck of people. The game in the repo root is untouched and shares only its drawings (`art/paper/`) and the people's faces (`js/people.js`).
+CEO Simulator, reimagined as a small deck-builder in the spirit of Slay the Spire. It doesn't use the rules or the words of the game in the repo root, only its drawings (`art/paper/`) and people's faces (`js/people.js`).
+
+**The whole idea:** you're a CEO going up nine floors to see the Board. Every room is a meeting, and a meeting is a fight: your Confidence against their Patience.
+
+- **Who you meet** is always a business phrase taken literally: the Elephant in the Room, the Cash Cow, the Chair of the Board, who is a chair. If a new one needs explaining, it doesn't belong.
+- **Cards** are things a CEO says or does in a meeting. A card has one or two effects.
+- **The one twist:** your people each help a little. Blame one and what's coming never lands, but they're gone, and the Chair knows.
+- Five words to learn: coffee, block, Rattled, Ego, blame. Adding a sixth needs a very good reason.
 
 ```sh
-python3 -m http.server 8000             # from the repo root, then http://localhost:8000/next/
-node next/tests/sim.js                  # whole years without a screen: crashes, saves, same seed same year, win rates
-node next/tests/browser-play.js 4       # whole years by tapping, on an iPhone 13 screen
+python3 -m http.server 8000          # from the repo root, then http://localhost:8000/next/
+node next/tests/sim.js               # whole climbs without a screen: crashes, saves, same seed same climb, win rates
+node next/tests/browser-play.js      # whole climbs by tapping, on an iPhone 13 screen
+node next/tests/hands.js             # every card in every size of hand, on three phones
 ```
 
-Open a screen directly: `next/?test=fight&id=whale`, `?test=board`, `?test=crowd`. The list is at the bottom of `js/main.js`.
+Open any screen directly: `next/?test=fight&who=whale`. The list is at the bottom of `js/main.js`.
 
 | File | What's in it |
 |---|---|
-| `js/engine.js` | The rules. No DOM, state is JSON, all luck through `g.rand()`. The main numbers are in `RULES` |
-| `js/cards.js` | People, Actions, products and Perks |
-| `js/rooms.js` | Clients, Crises, directors, ??? rooms |
+| `js/cards.js` | Cards and people |
+| `js/meetings.js` | Who you meet, and the ??? rooms |
+| `js/engine.js` | The rules. No DOM, state is JSON, all luck through `g.rand()` |
 | `js/art.js` | Which drawing belongs to which id |
 | `js/main.js`, `style.css` | The screens |
 
-## The idea in five lines
+**Balance to keep** (`sim.js`): the casual bot wins a little over half, and never blaming anyone should be hard but possible.
 
-- A Deal is a goal and three months. Five cards and three Hours a month.
-- The Curveball is shown first. Cover blocks it; reaching the goal means it never arrives.
-- **Overtime doubles anybody.** Then they burn out, miss the next room and come back Unhappy. Unhappy people on Overtime quit.
-- Firing people makes your deck better and their friend Unhappy.
-- The Board remembers how you got there.
-
-## Balance to keep
-
-From `sim.js` with a bot that only thinks one card ahead: using Overtime when it matters should clearly beat using it every time, and both should beat never. When it was measured that was 42%, 27% and 13%. If "every time" wins, Overtime has stopped being a decision.
-
-English only for now. The other languages come once the rules stop moving.
+English only for now.
