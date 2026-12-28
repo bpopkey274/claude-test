@@ -138,8 +138,11 @@ export function makeCharacter(g, key, level = 1) {
 /** Somebody from the headcount. Cheap, loyal, and yours. */
 export function makeOwn(g, { quirk, joke = '', best = g.pick(SKILL_IDS), specialty = g.pick(Object.keys(LINES)), level = 1 } = {}) {
   const hates = g.pick(COMMON_HATES);
+  const taken = g.s.people.map((e) => e.name);
+  let name;
+  do name = `${g.pick(FIRST)} ${g.pick(LAST)}`; while (taken.includes(name));
   return blank(g, {
-    key: null, name: `${g.pick(FIRST)} ${g.pick(LAST)}`, title: '', skills: skillSet(SKILL_IDS.map((id) => (id === best ? 3 : 1))), specialty, quirk, joke, hates, loves: g.pick(COMMON_LOVES.filter((x) => x !== hates)),
+    key: null, name, title: '', skills: skillSet(SKILL_IDS.map((id) => (id === best ? 3 : 1))), specialty, quirk, joke, hates, loves: g.pick(COMMON_LOVES.filter((x) => x !== hates)),
     look: { skin: g.pick(LOOKS.skin), hair: g.pick(LOOKS.hair), style: g.pick(LOOKS.style), shirt: g.pick(LOOKS.shirt) }, own: true, level,
   });
 }

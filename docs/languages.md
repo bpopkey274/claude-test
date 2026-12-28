@@ -44,6 +44,9 @@ A Korean company notice: -습니다, dry, and very polite to a CEO who hasn't ea
 | Agenda | 안건 | | Combo | 콤보 |
 | Matching set | 같은 제품군 | | Multiplier | 배수 |
 | Collection | 컬렉션 | | Unlocked | 해금 |
+| Hand / Hold | 손에 든 결단 / 보류 | | Release | 출시권 |
+| Veto / Banish | 거부권 / 추방 | | Payroll limit | 급여 한도 |
+| Common / Rare / Epic | 일반 / 희귀 / 에픽 | | Duo Perk | 듀오 특전 |
 | Demand / needs | 수요 / 요구 | | Skill / Specialty | 역량 / 전문 분야 |
 
 Money stays "$1.5M", company names stay in English, and people's names are spelled in Hangul. Words inside the pictures ("ROOM 2") are part of the drawing and stay in English.

@@ -1,11 +1,11 @@
 // Every screen as HTML. It reads the game and the screen state (`ui`, kept by main.js) and never changes either.
-//   ui: { game, view: 'plan' | 'actions' | 'collection', shelf, sheet, read, pick, armed, unread, music, forced, seed }
+//   ui: { game, view: 'plan' | 'collection', shelf, sheet, read, pick, armed, banishing, unread, music, forced, seed }
 // All rules live in engine.js; everything visual comes from art/. Layout rules: docs/ui.md.
 import { Game, MAX_QUARTERS, WEEKS, fmt } from './engine.js';
 import { CEOS } from './ceos.js';
 import { ACTIONS, KINDS, AFTER, setsUp } from './actions.js';
 import { AGENDAS, SAFE } from './agendas.js';
-import { PERKS, STYLES as PLAYSTYLES } from './perks.js';
+import { PERKS, TIER_NAMES, STYLES as PLAYSTYLES } from './perks.js';
 import { PRODUCTS, STAGES, SKILL_IDS, LINES, def, stageOf, productName } from './products.js';
 import { SKILLS, QUIRKS, PROMOTIONS, TOPICS, CHARACTERS, MAX_PEOPLE, MAX_LEVEL, MAX_SKILL, TEAM, bestSkill, jokeOf, makeCharacter } from './people.js';
 import { DIRECTORS, PITCHES, BOARD_QUARTERS, ROUNDS, NEEDED, argument, patienceOf } from './board.js';
@@ -17,7 +17,6 @@ import { signed } from './util.js';
 
 const ability = (id) => QUIRKS[id] || PROMOTIONS[id];
 const tone = (ok) => (ok ? 'good' : 'bad');
-const back = (label = t`◂ BACK`) => `<button class="btn" data-act="view" data-id="plan">${label}</button>`;
 
 // ================================================================ the frame
 export function page(ui) {
@@ -25,7 +24,7 @@ export function page(ui) {
   if (!game) return `${ui.view === 'collection' ? collectionScreen(ui) : selectScreen(ui)}${ui.sheet ? sheet(ui) : ''}`;
   const { s } = game;
   const body = s.phase === 'draft' ? draftScreen(ui)
-    : s.phase === 'plan' ? (ui.view === 'actions' ? actionsScreen(ui) : planScreen(ui))
+    : s.phase === 'plan' ? planScreen(ui)
       : s.phase === 'run' ? stoppedScreen(ui)
         : s.phase === 'after' ? afterScreen(ui) : overScreen(ui);
   return `${topbar(ui)}<main class="screen">${body}</main>${ui.sheet ? sheet(ui) : ''}`;
@@ -57,22 +56,31 @@ function hud({ game }) {
   </section>`;
 }
 const meterName = (cls) => t(cls.meter.label.split(' ').pop());
-/** The five numbers that everything else depends on. Tap for what each one does. */
+/** The four numbers that everything else depends on. Tap for what each one does. */
 function vitals({ game }) {
   const { s, cls } = game;
   const cell = (label, value, bad) => `<span class="${bad ? 'bad' : ''}"><small>${label}</small><b>${value}</b></span>`;
   return `<button class="vitals" data-act="sheet" data-kind="stats" aria-label="${t`Stats`}">
-    ${cell(t`Headcount`, s.headcount)}${cell(t`Morale`, Math.round(s.morale), s.morale < 30)}${cell(t`Rep`, Math.round(s.rep), s.rep < 25)}${cell(t`Skeletons`, `${Math.round(s.skeletons)}%`, s.skeletons > 25)}${cell(meterName(cls), Math.round(s.c.meter))}
+    ${cell(t`Morale`, Math.round(s.morale), s.morale < 30)}${cell(t`Rep`, Math.round(s.rep), s.rep < 25)}${cell(t`Skeletons`, `${Math.round(s.skeletons)}%`, s.skeletons > 25)}${cell(meterName(cls), Math.round(s.c.meter))}
   </button>`;
 }
 const perkStrip = ({ game }) => (game.s.perks.length ? `<div class="perks" aria-label="${t`Your Perks`}">${game.s.perks.map((id) => `<button class="perk-chip ${game.whyNotPerk(id) ? '' : 'ready'}" data-act="sheet" data-kind="perk" data-id="${id}" aria-label="${esc(t(PERKS[id].name))}">${picture(`perk:${id}`, { small: true })}</button>`).join('')}</div>` : '');
 
-// ================================================================ before Q1
-const perkCard = (id, data) => card({ id: `perk:${id}`, name: PERKS[id].name, joke: PERKS[id].joke, text: PERKS[id].desc, tag: PERKS[id].style ? PLAYSTYLES[PERKS[id].style].name : '', data });
-function draftScreen({ game }) {
+// ================================================================ picking a Perk, before Q1 and after every quarter
+const perkTag = (id) => (PERKS[id].duo ? t`Duo: ${PERKS[id].duo.map((x) => t(PLAYSTYLES[x].name)).join(' + ')}` : PERKS[id].style ? t(PLAYSTYLES[PERKS[id].style].name) : '');
+/** One you have already comes back a tier higher. */
+function perkCard(game, id, banishing) {
+  const p = PERKS[id];
+  const up = game.has(id) ? game.tier(id) + 1 : 1;
+  return card({ id: `perk:${id}`, name: p.name, joke: p.joke, text: textOf(game, p.desc, up), tag: [up > 1 ? t(TIER_NAMES[up]) : '', perkTag(id)].filter(Boolean).join(' · '), tagTone: p.duo || up > 1 ? 'risky' : '', data: { act: banishing ? 'banish' : 'perk', id } });
+}
+const perkPicker = ({ game, banishing }) => `${banishing ? `<p class="bad tight">${t`Tap the Perk you never want to see again this run.`}</p>` : ''}
+    <div class="cards ${banishing ? 'banishing' : ''}">${game.s.perkChoices.map((id) => perkCard(game, id, banishing)).join('')}</div>
+    <div class="vetoes"><button class="btn quiet" data-act="vetoperks" ${game.s.vetoes ? '' : 'disabled'}>${t`SHOW OTHERS`}<span>${t`1 Veto`}</span></button><button class="btn quiet" data-act="banishing" ${game.s.vetoes ? '' : 'disabled'}>${banishing ? t`KEEP THEM ALL` : t`BANISH ONE`}<span>${t`1 Veto`}</span></button></div>${vetoLine(game)}`;
+const vetoLine = (game) => `<p class="muted tight center">${game.s.vetoes === 1 ? t`You have 1 Veto left.` : t`You have ${game.s.vetoes} Vetoes left.`} ${t`Every Target you beat gives one.`}</p>`;
+function draftScreen(ui) {
   return `<div class="pad"><h1>${t`PICK A PERK`}</h1>
-    <p class="muted tight">${t`You keep it for the whole run. Perks from a playstyle you already have show up more often.`}</p>
-    <div class="cards">${game.s.perkChoices.map((id) => perkCard(id, { act: 'perk', id })).join('')}</div></div>`;
+    <p class="muted tight">${t`You keep it for the whole run. Perks from a playstyle you already have show up more often.`}</p>${perkPicker(ui)}</div>`;
 }
 
 // ================================================================ Plan
@@ -80,13 +88,32 @@ function planScreen(ui) {
   const { game } = ui;
   const { s } = game;
   const waiting = s.people.filter((e) => !e.on);
-  return `${phaseBar(0)}${hud(ui)}${vitals(ui)}${perkStrip(ui)}
-    ${BOARD_QUARTERS.includes(s.quarter) ? `<button class="strip" data-act="sheet" data-kind="directors">${icon('ui:board')} <b class="grow">${t`The Board meets after this quarter`}</b>▸</button>` : ''}
-    ${s.agenda && s.agenda !== SAFE ? `<button class="strip" data-act="sheet" data-kind="agenda">${icon('type:agenda')} <b class="grow">${esc(t(AGENDAS[s.agenda].name))}</b>▸</button>` : ''}
+  const strip = (kind, key, text) => `<button class="strip" data-act="sheet" data-kind="${kind}">${icon(key)} <b class="grow">${text}</b>▸</button>`;
+  return `${phaseBar(0)}${hud(ui)}${vitals(ui)}
+    ${s.curveballs.map((b, i) => ballStrip(game, b, i)).join('')}
+    ${BOARD_QUARTERS.includes(s.quarter) ? strip('directors', 'ui:board', t`The Board meets after this quarter`) : ''}
+    ${s.agenda && s.agenda !== SAFE ? strip('agenda', 'type:agenda', esc(t(AGENDAS[s.agenda].name))) : ''}
+    ${perkStrip(ui)}
     ${waiting.length ? `<div class="waiting"><small>${t`Waiting for a product`}</small><div class="team">${waiting.map((e) => mate(game, e)).join('')}</div></div>` : ''}
     <div class="prods">${s.products.map((p) => productCard(game, p)).join('')}
-    ${game.freeFloors > 0 ? `<button class="prod-new" data-act="sheet" data-kind="launch"><b>${t`+ LAUNCH SOMETHING`}</b><span>${game.freeFloors > 1 ? t`${game.freeFloors} floors are free` : t`One floor is free`}</span></button>` : ''}</div>
-    <div class="bar"><button class="btn" data-act="view" data-id="actions">${t`TAKE ACTIONS`} ${pips(s.ap, s.apMax)}</button><button class="btn primary" data-act="run">${t`RUN ▸`}</button></div>`;
+    ${game.freeFloors > 0 ? `<button class="prod-new ${s.releases ? '' : 'no'}" data-act="sheet" data-kind="launch"><b>${t`+ LAUNCH SOMETHING`}</b><span>${s.releases ? game.freeFloors > 1 ? t`${game.freeFloors} floors are free` : t`One floor is free` : t`No release left`}</span></button>` : ''}</div>
+    <div class="offers powers">${game.powers('plan').map((a) => powerRow(game, a)).join('')}</div>
+    <div class="bar hand-bar"><div class="hand-head"><span><b>${t`YOUR HAND`}</b>${s.ap ? t`Play ${s.ap}` : t`All played`} ${pips(s.ap, Math.max(s.ap, s.apMax))}</span><button class="btn primary" data-act="run">${t`RUN ▸`}</button></div>
+      <div class="hand">${s.offers.map((o, i) => handCard(game, o, i)).join('')}</div></div>`;
+}
+/** What's coming this quarter, and what to do about it. */
+function ballStrip(game, ball, i) {
+  const now = game.look(ball);
+  return `<button class="ball ${ball.handled ? 'handled' : ''}" data-act="sheet" data-kind="ball" data-i="${i}">${picture(`curveball:${ball.id}`)}
+    <span class="grow"><small>${ball.handled ? t`HANDLED` : t`CURVEBALL ON ITS WAY`}</small><b>${esc(t(now.title))}</b>${ball.handled ? '' : `<span>${t`Weak against ${t(TOPICS[now.def.weak])}`}</span>`}</span>▸</button>`;
+}
+/** An Action in your hand: its picture, its name, its price, and what's special about it now. */
+function handCard(game, o, i) {
+  const a = ACTIONS[o.id];
+  const why = game.whyNotOffer(i);
+  const mark = o.done ? '' : game.counters(a) ? t`HANDLES IT` : game.isCombo(a) ? t`COMBO` : o.held ? t`HELD` : '';
+  return `<button class="hand-one is-${a.kind} ${o.done ? 'done' : why ? 'no' : ''}" data-act="sheet" data-kind="action" data-i="${i}" ${o.done ? 'disabled' : ''}>
+    ${picture(`action:${o.id}`)}<b>${esc(t(a.name))}</b><strong>${o.done ? '✓' : costOf(game, a)}</strong>${mark ? `<i class="tag gold">${mark}</i>` : ''}</button>`;
 }
 
 /** One of your people on a product: face, best skill and what it's worth there. A green line says the product is their specialty. */
@@ -121,39 +148,12 @@ function productCard(game, p) {
 const textOf = (game, x, ...more) => (typeof x === 'function' ? x(game, ...more) : x);
 /** "Pay $2.0M. They go up a level." */
 const priced = (game, cost, desc) => `${cost ? `${t`Pay ${fmt(game.cost(cost))}.`} ` : ''}${t(desc)}`;
-function actionsScreen(ui) {
-  const { game } = ui;
-  const { s } = game;
-  const kinds = Object.keys(KINDS);
-  const sorted = s.offers.map((o, i) => ({ o, i })).sort((a, b) => kinds.indexOf(ACTIONS[a.o.id].kind) - kinds.indexOf(ACTIONS[b.o.id].kind) || a.i - b.i);
-  return `${phaseBar(0)}${hud(ui)}
-    <div class="head"><h2>${t`TAKE ACTIONS`}</h2><span class="left">${s.ap ? t`${s.ap} left` : t`None left`} ${pips(s.ap, s.apMax)}</span></div>
-    <div class="offers">${sorted.map(({ o, i }) => offerRow(game, o, i)).join('')}</div>
-    <p class="muted hint">${t`Launching, relaunching and subscriptions take an Action too. Tap a product for those.`}</p>
-    <div class="head"><h2>${t`CEO POWERS`}</h2><span class="left">${t`Free`}</span></div>
-    <div class="offers">${game.cls.abilities.map((a) => powerRow(game, a)).join('')}</div>
-    <div class="bar">${back()}<button class="btn primary" data-act="run">${t`RUN ▸`}</button></div>`;
-}
 const costOf = (game, a, target) => { const base = typeof a.cost === 'function' ? a.cost(game, target) : a.cost; return base ? fmt(game.cost(base)) : t`Free`; };
 /** What it does as a Combo, and whether it would be one now. */
 const comboLine = (a, ready) => (a.combo ? `<em class="combo ${ready ? 'on' : ''}">${ready ? `<i class="tag gold">${t`COMBO`}</i> ${esc(t(a.combo.desc))}` : t`Combo after ${t(AFTER[a.combo.after])}: ${esc(t(a.combo.desc))}`}</em>` : '');
-/** The Actions on offer that this one would turn into a Combo. */
+/** The Actions in your hand that this one would turn into a Combo. */
 const sets = (game, o) => game.s.offers.filter((x) => x !== o && !x.done && setsUp(ACTIONS[o.id], ACTIONS[x.id]) && !game.isCombo(ACTIONS[x.id])).map((x) => t(ACTIONS[x.id].name));
 const setsLine = (list) => (list.length ? `<em class="combo sets">${t`Sets up ${esc(list.join(', '))}`}</em>` : '');
-function offerRow(game, o, i) {
-  const a = ACTIONS[o.id];
-  game.offer = o; // the hire's price depends on who it is
-  const why = game.whyNotOffer(i);
-  game.offer = o;
-  const cost = costOf(game, a);
-  game.offer = null;
-  const feel = game.feelings(a.tags);
-  const n = (by) => feel.filter((x) => x.by === by).length;
-  return `<button class="offer ${o.done ? 'done' : why ? 'no' : ''}" data-act="sheet" data-kind="action" data-i="${i}" ${o.done ? 'disabled' : ''}>
-    <span class="offer-pic">${o.who ? face(o.who) : picture(`action:${o.id}`)}</span>
-    <span class="grow"><b>${o.who ? t`Hire ${esc(t(o.who.name))}` : esc(t(a.name))}</b><span>${o.who ? `${skillTags(o.who)} ${lineTag(o.who.specialty)} ${esc(t(ability(o.who.quirk).name))}` : esc(t(textOf(game, a.desc)))}</span>${o.done ? '' : (a.combo && !game.isCombo(a) ? `<em class="combo">${t`Combo after ${t(AFTER[a.combo.after])}`}</em>` : comboLine(a, game.isCombo(a))) + setsLine(sets(game, o))}</span>
-    <span class="offer-end"><strong>${o.done ? '✓' : cost}</strong>${n(1) ? `<i class="good">${icon('ui:love')}${n(1)}</i>` : ''}${n(-1) ? `<i class="bad">${icon('ui:hate')}${n(-1)}</i>` : ''}</span></button>`;
-}
 function powerRow(game, a) {
   const why = game.whyNotPower(a);
   return `<button class="offer power ${why ? 'no' : ''}" data-act="sheet" data-kind="power" data-id="${a.id}">
@@ -162,7 +162,7 @@ function powerRow(game, a) {
 }
 
 // ================================================================ sheets
-const SHEETS = { product: productSheet, person: personSheet, place: placeSheet, launch: launchSheet, action: actionSheet, power: powerSheet, perk: perkSheet, stats: statsSheet, feed: feedSheet, directors: directorsSheet, targets: targetsSheet, agenda: agendaSheet, item: itemSheet };
+const SHEETS = { product: productSheet, person: personSheet, place: placeSheet, launch: launchSheet, action: actionSheet, power: powerSheet, perk: perkSheet, ball: ballSheet, recruit: recruitSheet, stats: statsSheet, feed: feedSheet, directors: directorsSheet, targets: targetsSheet, agenda: agendaSheet, item: itemSheet };
 function sheet(ui) {
   const body = SHEETS[ui.sheet.kind](ui);
   if (!body) return '';
@@ -199,9 +199,8 @@ function productSheet({ game, sheet: at, armed }) {
     <div class="cover">${PRODUCTS[p.id].anySkill ? `<div class="needs-line">${needsRow(game, p)}</div>` : SKILL_IDS.filter((id) => need[id]).map((id) => `<div>${skillName(id)}${pips(Math.min(have[id], need[id]), need[id], `skill-${id}`)}<b class="${tone(have[id] >= need[id])}">${have[id]}/${need[id]}</b></div>`).join('')}</div>
     <p class="muted tight">${st === 'launch' ? `${t`In Launch: this is its first quarter.`} ` : ''}${t`Its people cover ${Math.round(fit * 100)}%. It takes 80% to hold its Demand.`} ${grows ? t`${t(SKILLS[main].name)} goes up by ${grows} a quarter.` : t`Its needs don't grow.`}</p>
     <div class="why">${Object.entries(why).filter(([, v]) => Math.abs(v - 1) > 0.005).map(([k, v]) => `<span>${esc(reasons()[k])} <b class="${tone(v > 1)}">×${v.toFixed(2)}</b></span>`).join('')}</div>
-    ${planning ? `${act('relaunch', t`Relaunch it as ${esc(t(productName({ ...p, version: p.version + 1 })))}`, `${relaunch ? t`Pay ${fmt(game.cost(relaunch))}.` : t`Free.`} ${t`Demand and needs start over, ${Math.round((PRODUCTS[p.id].relaunch || 0.2) * 100)}% bigger. 1 Action.`}`, game.whyNotRelaunch(p))}
-    ${act('squeeze', t`Add a subscription`, t`It earns 50% more this quarter, then loses 30 Demand. −3 rep. 1 Action.`, game.whyNotSqueeze(p))}
-    ${act('kill', armed === p.uid ? t`Sure? Tap again to kill it` : t`Kill it`, t`Frees the floor and its people. It goes to the graveyard. No Action.`, game.s.products.length <= 1 ? t`Your only product` : null, armed === p.uid ? 'armed' : '')}` : ''}`;
+    ${planning ? `${act('relaunch', t`Relaunch it as ${esc(t(productName({ ...p, version: p.version + 1 })))}`, `${relaunch ? t`Pay ${fmt(game.cost(relaunch))}.` : t`Free.`} ${t`Demand and needs start over, ${Math.round((PRODUCTS[p.id].relaunch || 0.2) * 100)}% bigger. Uses your release.`}`, game.whyNotRelaunch(p))}
+    ${act('kill', armed === p.uid ? t`Sure? Tap again to kill it` : t`Kill it`, t`You get ${fmt(game.scrap(p))} for the parts. Frees the floor and its people. It goes to the graveyard.`, game.s.products.length <= 1 ? t`Your only product` : null, armed === p.uid ? 'armed' : '')}` : ''}`;
 }
 
 function personCard(game, e) {
@@ -244,7 +243,7 @@ function placeSheet({ game, sheet: at }) {
     ${list.map(({ e, v, step }) => `<button class="to" data-act="move" data-id="${e.id}" data-to="${p.uid}"><span class="to-face">${face(e, game.isOut(e))}</span><span class="grow"><b>${esc(t(e.name))}</b>${skillTags(e)} ${game.isSpecialist(e, p) ? lineTag(PRODUCTS[p.id].line, true) : ''} ${e.on ? `<span class="muted from">${t`from ${esc(t(productName(game.product(e.on))))}`}</span>` : ''}</span><span class="to-end">${delta(v)}${drift(step)}</span></button>`).join('')}`;
 }
 function launchSheet({ game }) {
-  return `<h1>${t`LAUNCH SOMETHING`}</h1><p class="muted tight">${t`Pick one. It takes an Action, and the other two go to a competitor.`}</p>
+  return `<h1>${t`LAUNCH SOMETHING`}</h1><p class="muted tight">${t`Pick one. It uses your release, and the other two go to a competitor.`}</p>
     <div class="cards">${game.s.launchable.map((id) => {
       const why = game.whyNotLaunch(id);
       const set = game.s.products.filter((p) => def(p).line === PRODUCTS[id].line).map((p) => esc(t(productName(p))));
@@ -269,19 +268,31 @@ const reactions = (game, tags) => {
 const countsAs = (a) => (a.tags?.length ? `<p class="muted tight">${t`Counts as ${a.tags.map((x) => t(TOPICS[x])).join(', ')}.`}</p>` : '');
 function actionSheet({ game, sheet: at }) {
   const o = game.s.offers[at.i];
-  if (!o) return '';
+  if (!o || o.done) return '';
   const a = ACTIONS[o.id];
   const why = game.whyNotOffer(at.i);
   const to = at.target || firstTarget(game, a);
-  game.offer = o;
-  const cost = costOf(game, a);
-  game.offer = null;
+  const { ball } = game;
+  const right = game.counters(a);
+  const counter = ball && game.s.ap > 0; // costs no cash there
   const sure = !a.gamble && !a.later && !why;
-  return `${o.who ? personCard(game, o.who) : `${big(`action:${o.id}`)}<div class="row between"><h1>${esc(t(a.name))}</h1><strong class="big gold">${cost}</strong></div>${joke(a.joke)}<p class="rule">${esc(t(textOf(game, a.desc)))}</p>${comboLine(a, game.isCombo(a))}${countsAs(a)}${setsLine(sets(game, o))}`}
-    ${o.who ? `<p class="muted tight">${t`Costs ${cost} to hire, then ${`$${game.payOf(o.who).toFixed(2)}M`} a quarter.`}</p>` : ''}
+  return `${big(`action:${o.id}`)}<div class="row between"><h1>${esc(t(a.name))}</h1><strong class="big gold">${costOf(game, a)}</strong></div>${joke(a.joke)}<p class="rule">${esc(t(textOf(game, a.desc)))}</p>${comboLine(a, game.isCombo(a))}${countsAs(a)}${setsLine(sets(game, o))}
     ${targets(game, a, to)}${reactions(game, a.tags)}
     ${sure ? preview(game, (h) => h.take(at.i, to)) : a.gamble && !why ? `<p class="muted tight">${t`There is luck in this one, so there is no forecast.`}</p>` : ''}
-    <button class="btn primary wide" data-act="take" data-i="${at.i}" data-to="${to || ''}" ${why ? 'disabled' : ''}>${why ? esc(t(why)) : o.who ? t`HIRE THEM` : t`DO IT`}</button>`;
+    <div class="vetoes"><button class="btn quiet" data-act="hold" data-i="${at.i}">${o.held ? t`LET IT GO` : t`HOLD IT`}<span>${t`For next quarter`}</span></button><button class="btn quiet" data-act="vetoaction" data-i="${at.i}" ${game.s.vetoes ? '' : 'disabled'}>${t`SWAP IT`}<span>${t`1 Veto of ${game.s.vetoes}`}</span></button></div>
+    <div class="do ${counter ? 'two' : ''}">${counter ? `<p>${right ? t`<b>${esc(t(game.ballDef(ball.id).title))}</b> is weak against this. Play it there and it won't come, and you earn ${signed(game.handledPay)}.` : t`Or play it on <b>${esc(t(game.ballDef(ball.id).title))}</b>. It won't come, but the Action does nothing else.`}</p>` : ''}
+      <button class="btn primary" data-act="take" data-i="${at.i}" data-to="${to || ''}" ${why ? 'disabled' : ''}>${why ? esc(t(why)) : t`DO IT`}</button>${counter ? `<button class="btn on-ball ${right ? 'right' : ''}" data-act="counter" data-i="${at.i}">${t`ON THE CURVEBALL`}</button>` : ''}</div>`;
+}
+/** A Curveball before it arrives: what it would ask, and how to keep it away. */
+function ballSheet({ game, sheet: at }) {
+  const ball = game.s.curveballs[at.i];
+  if (!ball) return '';
+  const now = game.look(ball);
+  const { ahead } = game.s;
+  return `${big(`curveball:${ball.id}`)}<h1>${esc(t(now.title))}</h1>${now.p ? `<div class="about">${t`About`} <b>${esc(t(productName(now.p)))}</b></div>` : ''}${joke(now.text)}
+    ${ball.handled ? `<p class="rule">${t`You have handled this one.`}</p>` : `<p class="rule">${t`Play any Action on it and it won't come. If the Action is about ${t(TOPICS[now.def.weak])}, you also earn ${signed(game.handledPay)}.`}</p>
+    <h2>${t`IF IT COMES, YOU PICK ONE`}</h2>${game.choices(now).map((o) => `<div class="stat"><span>${esc(t(o.label))}<small class="what">${esc(priced(game, o.c.cost, o.desc))}</small></span></div>`).join('')}`}
+    ${ahead ? `<h2>${t`NEXT QUARTER`}</h2><div class="ball is-next">${picture(`curveball:${ahead}`)}<span class="grow"><b>${esc(t(game.ballDef(ahead).title))}</b><span>${t`Weak against ${t(TOPICS[game.ballDef(ahead).weak])}`}</span></span></div><p class="muted tight">${t`Unless a scandal gets there first. That chance is your Skeleton risk.`}</p>` : ''}`;
 }
 function powerSheet({ game, sheet: at }) {
   const a = game.cls.abilities.find((x) => x.id === at.id);
@@ -294,7 +305,7 @@ function perkSheet({ game, sheet: at }) {
   const p = PERKS[at.id];
   const why = game.whyNotPerk(at.id);
   const to = p.use?.target ? at.target || firstTarget(game, p.use) : null;
-  return `${card({ id: `perk:${at.id}`, layout: 'hero', name: p.name, joke: p.joke, text: p.desc, tag: p.style ? PLAYSTYLES[p.style].name : '' })}
+  return `${card({ id: `perk:${at.id}`, layout: 'hero', name: p.name, joke: p.joke, text: textOf(game, p.desc), tag: [p.tiers ? t(TIER_NAMES[game.tier(at.id)]) : '', perkTag(at.id)].filter(Boolean).join(' · ') })}
     ${p.status ? `<p class="perk-status">${esc(t(p.status(game)))}</p>` : ''}
     ${p.use ? `${targets(game, p.use, to)}<button class="btn primary wide" data-act="useperk" data-id="${at.id}" data-to="${to || ''}" ${why ? 'disabled' : ''}>${esc(t(why || p.use.label))}</button>` : ''}`;
 }
@@ -322,7 +333,7 @@ function directorsList(game) {
   if (!nb) return '';
   return `<div class="dirs">${nb.ids.map((id) => { const d = DIRECTORS[id]; const n = Math.max(1, patienceOf(game, id, nb.quarter)); return `<div class="dir">${directorFace(id)}<b>${esc(t(d.name))}</b><small>${t`Hates`}</small><span class="hates">${esc(t(d.hates))}</span><small>${t`Listens to`}</small>${skillName(d.likes)}${pips(n, n, 'left')}</div>`; }).join('')}</div>`;
 }
-const boardStakes = (q) => (q >= MAX_QUARTERS ? t`Win and you ring the bell. Lose and the company goes public without you.` : t`Win and they wipe a Strike. Lose and they sell your best product.`);
+const boardStakes = (q) => (q >= MAX_QUARTERS ? t`Win and you ring the bell. Lose and the company goes public without you.` : t`Win and they wipe a Strike and allow one more release. Lose and they sell your best product.`);
 function directorsSheet({ game }) {
   return nextBoard(game) ? `<h1>${t`THE BOARD MEETS AFTER Q${nextBoard(game).quarter}`}</h1><p class="muted tight">${t`Talk ${NEEDED} of 3 out of all their patience, in ${ROUNDS} rounds. What they hate gives them more of it.`} ${boardStakes(nextBoard(game).quarter)}</p>${directorsList(game)}` : '';
 }
@@ -338,7 +349,7 @@ function statsSheet(ui) {
     ${row(t`Headcount`, s.headcount, t`Everyone whose name you don't know. More people, more output. Costs ${fmt(game.headPayroll())} a quarter.`)}
     ${row(t`Morale`, Math.round(s.morale), t`High morale makes products earn more. Under 25, people get unhappy.`, s.morale < 30 ? 'bad' : '')}
     ${row(t`Rep`, Math.round(s.rep), t`What the public thinks. A good rep makes products earn more.`, s.rep < 25 ? 'bad' : '')}
-    ${row(t`Skeleton risk`, `${Math.round(s.skeletons)}%`, t`The chance that this quarter's Curveball is a scandal.`, s.skeletons > 25 ? 'bad' : '')}
+    ${row(t`Skeleton risk`, `${Math.round(s.skeletons)}%`, t`The chance that the next Curveball is a scandal.`, s.skeletons > 25 ? 'bad' : '')}
     ${row(esc(t(cls.meter.label)), Math.round(s.c.meter))}
     ${row(t`Products earn`, fmt(rate.products.reduce((a, x) => a + x.amount, 0)))}
     ${row(t`Pay`, fmt(-rate.pay), t`${fmt(game.headPayroll())} for headcount, ${fmt(game.peoplePay())} for your people.`)}
@@ -347,7 +358,7 @@ function statsSheet(ui) {
     ${s.graveyard.length ? row(t`Graveyard`, s.graveyard.length, s.graveyard.map((x) => esc(t(productName(x)))).join(', ')) : ''}
     ${nb ? `<h2>${t`THE BOARD MEETS AFTER Q${nb.quarter}`}</h2>${directorsList(game)}` : ''}
     <h2>${t`YOU`}</h2><ul class="good">${cls.pros.map((p) => `<li>${esc(t(p))}</li>`).join('')}</ul><ul class="bad">${cls.cons.map((p) => `<li>${esc(t(p))}</li>`).join('')}</ul>
-    <h2>${t`YOUR PEOPLE`} ${s.people.length}/${MAX_PEOPLE}</h2>${s.people.map((e) => `<div class="mini"><span class="to-face">${face(e, game.isOut(e))}</span><span class="grow"><b>${esc(t(e.name))}</b>${skillTags(e)}</span><span class="tags">${[e.quirk, ...e.promos].map((q) => quirkBadge(q, ability(q).name)).join('')}</span></div>`).join('')}
+    ${payroll(game)}${s.people.map((e) => `<div class="mini"><span class="to-face">${face(e, game.isOut(e))}</span><span class="grow"><b>${esc(t(e.name))}</b>${skillTags(e)}</span><span class="tags">${[e.quirk, ...e.promos].map((q) => quirkBadge(q, ability(q).name)).join('')}</span></div>`).join('')}
     ${chart(game)}
     <button class="btn wide center" data-act="share">${t`CHALLENGE A FRIEND`}</button>
     ${languagePicker()}`;
@@ -383,7 +394,7 @@ function afterScreen(ui) {
   const { game } = ui;
   if (!ui.read) return `${phaseBar(2)}${resultsHtml(game)}<div class="bar one"><button class="btn primary" data-act="read">${t`CONTINUE ▸`}</button></div>`;
   const { now } = game;
-  return `${phaseBar(2)}${now.kind === 'promote' ? promoteScreen(game, now) : now.kind === 'stepup' ? stepUpScreen(game, now) : now.kind === 'board' ? boardScreen(ui) : now.kind === 'agenda' ? agendaScreen(ui) : perkScreen(ui)}`;
+  return `${phaseBar(2)}${now.kind === 'promote' ? promoteScreen(game, now) : now.kind === 'recruit' ? recruitScreen(ui) : now.kind === 'board' ? boardScreen(ui) : now.kind === 'agenda' ? agendaScreen(ui) : perkScreen(ui)}`;
 }
 function promoteScreen(game, now) {
   const e = game.person(now.emp);
@@ -393,17 +404,29 @@ function promoteScreen(game, now) {
     ${now.picks.map((id, i) => choiceButton({ label: PROMOTIONS[id].name, desc: t(PROMOTIONS[id].desc), data: { act: 'promote', i } })).join('')}
     <p class="muted">${t`They keep it for the run. The next one comes at level 5, together with the title of Vice President.`}</p></div>`;
 }
-function stepUpScreen(game, now) {
-  const e = now.who;
-  return `<div class="moment-pic crowd">${face(e)}<span class="stamp">${t`STEPPED UP`}</span></div>
-    <div class="pad"><div class="row between"><h1>${esc(t(e.name))}</h1>${skillTags(e)} ${lineTag(e.specialty)}</div>${joke(e.joke)}
-    <div class="quirk-row">${quirkBadge(e.quirk, QUIRKS[e.quirk].name)}<span>${esc(t(QUIRKS[e.quirk].desc))}</span></div>
-    <div class="likes"><span class="good">${icon('ui:love')} ${t`Loves ${t(TOPICS[e.loves])}`}</span><span class="bad">${icon('ui:hate')} ${t`Hates ${t(TOPICS[e.hates])}`}</span></div>
-    ${choiceButton({ label: t`Learn the name`, desc: t`They join your people (${game.s.people.length + 1}/${MAX_PEOPLE}). Paid half as much as someone from outside.`, data: { act: 'welcome', yes: 1 } })}
-    ${choiceButton({ label: t`Say "Great work, you"`, desc: t`They go back to the headcount.`, data: { act: 'welcome', yes: '' } })}</div>`;
+/** How many levels are on the payroll, against the limit. */
+const payroll = (game) => `<div class="head"><h2>${t`YOUR PEOPLE`}</h2><span class="left">${game.s.people.length}/${MAX_PEOPLE}</span></div><div class="payroll"><span class="track-plain"><i class="me ${game.levels > game.payrollMax ? 'too-many' : ''}" style="width:${Math.min(100, Math.round((game.levels / game.payrollMax) * 100))}%"></i></span><small>${t`Payroll: ${game.levels} of ${game.payrollMax} levels. The limit goes up by 2 every quarter.`}</small></div>`;
+/** Somebody to hire, once a quarter: two from outside, one from the headcount. */
+function recruitScreen({ game }) {
+  const { s } = game;
+  return `<div class="pad"><h1>${t`HIRE SOMEONE`}</h1><p class="muted tight">${t`One a quarter. If there is no room, somebody else has to leave.`}</p>${payroll(game)}
+    <div class="recruits">${s.recruits.map((e, i) => `<button class="recruit" data-act="sheet" data-kind="recruit" data-i="${i}"><span class="to-face">${face(e)}</span><span class="grow"><b>${esc(t(e.name))}</b><span>${skillTags(e)} ${lineTag(e.specialty)}</span><span class="what">${quirkBadge(e.quirk, QUIRKS[e.quirk].name)} ${esc(t(QUIRKS[e.quirk].desc))}</span></span><span class="offer-end"><strong>${game.hireCost(e) ? fmt(game.cost(game.hireCost(e))) : t`Free`}</strong><small>${t`Level ${e.level}`}</small></span></button>`).join('')}</div>
+    <div class="vetoes"><button class="btn quiet" data-act="vetorecruits" ${s.vetoes ? '' : 'disabled'}>${t`SHOW OTHERS`}<span>${t`1 Veto`}</span></button><button class="btn quiet" data-act="pass">${t`HIRE NOBODY`}<span>${t`Next up: a Perk`}</span></button></div>${vetoLine(game)}</div>`;
 }
-function perkScreen({ game }) {
-  return `<div class="pad"><h1>${t`PICK A PERK`}</h1><p class="muted tight">${t`Next up: Q${game.s.quarter + 1}, with a Target of ${fmt(game.target(game.s.quarter + 1))}.`}</p><div class="cards">${game.s.perkChoices.map((id) => perkCard(id, { act: 'perk', id })).join('')}</div></div>`;
+function recruitSheet({ game, sheet: at }) {
+  const who = game.now?.kind === 'recruit' && game.s.recruits?.[at.i];
+  if (!who) return '';
+  const alone = game.whyNotRecruit(who);
+  const swaps = alone ? game.s.people.filter((e) => !game.whyNotRecruit(who, e.id)).sort((a, b) => a.level - b.level) : [];
+  const out = swaps.find((e) => e.id === at.target) || swaps[0];
+  const cost = game.hireCost(who);
+  return `${personCard(game, who)}<p class="muted tight">${cost ? t`Costs ${fmt(game.cost(cost))} to hire, then ${`$${game.payOf(who).toFixed(2)}M`} a quarter.` : t`Free, then ${`$${game.payOf(who).toFixed(2)}M`} a quarter. Comes out of the headcount.`}</p>
+    <div class="do">${out ? `<h2>${t`WHO LEAVES TO MAKE ROOM?`}</h2><p>${esc(t(alone))}. ${t`Letting somebody go costs 4 morale.`}</p><div class="targets people one-row">${swaps.map((e) => `<button class="target ${e === out ? 'on' : ''}" data-act="target" data-id="${e.id}" aria-pressed="${e === out}">${face(e, game.isOut(e))}<b class="skill-${bestSkill(e)}">${shortName(e)} ${e.level}</b></button>`).join('')}</div>` : ''}
+    <button class="btn primary wide" data-act="recruit" data-i="${at.i}" data-to="${out?.id || ''}" ${alone && !out ? 'disabled' : ''}>${out ? t`SWAP THEM` : alone ? esc(t(alone)) : t`HIRE THEM`}</button></div>`;
+}
+function perkScreen(ui) {
+  const { game } = ui;
+  return `<div class="pad"><h1>${t`PICK A PERK`}</h1><p class="muted tight">${t`Next up: Q${game.s.quarter + 1}, with a Target of ${fmt(game.target(game.s.quarter + 1))}.`}</p>${perkPicker(ui)}</div>`;
 }
 
 /** What the next quarter is about: the safe one, or a risk with a reward. */
@@ -425,7 +448,7 @@ function boardScreen({ game, pick = 0 }) {
     const won = board.result === 'won';
     const last = s.quarter >= MAX_QUARTERS;
     return `<div class="room">${heading}${row}</div><div class="pad center"><div class="verdict ${tone(won)}">${won ? t`THEY SAID YES` : t`THEY SAID NO`}</div>
-      <p>${won ? (last ? t`The company is going public. So are you.` : t`A Strike is gone. If you had none, your rep went up.`) : last ? t`The company is going public. You are going home.` : board.lost ? t`They sold ${esc(t(board.lost))} to a competitor.` : t`There was nothing to sell, so it is a Strike.`}</p></div>
+      <p>${won ? (last ? t`The company is going public. So are you.` : t`A Strike is gone. If you had none, your rep went up. Next quarter you get one more release.`) : last ? t`The company is going public. You are going home.` : board.lost ? t`They sold ${esc(t(board.lost))} to a competitor.` : t`There was nothing to sell, so it is a Strike.`}</p></div>
       <div class="bar one"><button class="btn primary" data-act="leaveboard">${t`CONTINUE ▸`}</button></div>`;
   }
   const speakers = s.people.map((e) => ({ e, n: argument(game, e, d), gone: board.spoke.includes(e.id) || game.isOut(e) }));
@@ -514,10 +537,11 @@ function itemSheet({ sheet: at }) {
   if (type === 'person') return `${personCard(sample(), makeCharacter(sample(), id))}<p class="tags item-tags">${stamp}</p>`;
   const x = { product: PRODUCTS, perk: PERKS, action: ACTIONS }[type][id];
   const game = sample(x.cls);
-  const tags = [x.cls ? CEOS[x.cls].name : '', type === 'product' ? LINES[x.line] : type === 'perk' ? PLAYSTYLES[x.style]?.name : KINDS[x.kind]].filter(Boolean);
+  const tags = [x.cls ? CEOS[x.cls].name : '', type === 'product' ? LINES[x.line] : type === 'perk' ? perkTag(id) : KINDS[x.kind]].filter(Boolean);
   const cost = typeof x.cost === 'number' && x.cost ? t`Costs ${fmt(x.cost)} in Q1.` : type === 'perk' ? '' : t`Free.`;
   return `${big(at.id)}<h1>${esc(t(x.name))}</h1><p class="tags item-tags">${stamp}${tags.map((n) => `<i class="tag">${esc(t(n))}</i>`).join('')}</p>
     ${joke(x.joke)}<p class="rule">${esc(t(textOf(game, x.desc)))}</p>
+    ${x.tiers ? [2, 3].map((n) => `<p class="tight"><i class="tag gold">${t(TIER_NAMES[n])}</i> ${esc(t(textOf(game, x.desc, n)))}</p>`).join('') : ''}
     ${type === 'product' ? `<div class="needs-line">${t`Needs`} ${SKILL_IDS.map((s, i) => (x.needs[i] ? `<span class="skill skill-${s}" aria-label="${t(SKILLS[s].name)}">${icon(`skill:${s}`)}${x.needs[i]}</span>` : '')).join('')}</div>` : ''}
     ${type === 'action' ? comboLine(x, false) + countsAs(x) : ''}${cost ? `<p class="muted tight">${cost}</p>` : ''}`;
 }
@@ -547,10 +571,10 @@ function selectScreen(ui) {
         ${scores.length ? scores.map((r, i) => `<div class="score-row"><span>${i + 1}.</span><span class="mini-portrait">${portrait(r.cls)}</span><span class="grow">${esc(r.company || '')}<small>${r.win ? t`IPO` : t`fired Q${r.q}`} · ${t`seed ${esc(r.seed)}`}</small></span><b>${fmt(r.score)}</b></div>`).join('')
           : `<p class="muted">${t`No runs yet. Score = total profit (x1.5 if you IPO).`}</p>`}</div>
       <details class="box"><summary><h2>${t`▸ HOW TO PLAY`}</h2></summary>
-        <p>${t`<b>Plan.</b> Put your people on your products and take 3 Actions. Every product needs its own mix of Tech, Sales and Ops, and people bring theirs. Everyone has a specialty, and is better on those products.`}</p>
+        <p>${t`<b>Plan.</b> You can see this quarter's Curveball coming. Put your people on products: each needs its own mix of Tech, Sales and Ops. Launch or relaunch one. Then play your hand of 3 Actions. Play an Action for what it says, or on the Curveball to keep it away.`}</p>
         <p>${t`<b>Run.</b> Watch ${WEEKS} weeks go by. The quarter stops when something happens, and what you answer counts right away. Tap to lead. It is worth $1,000 a tap.`}</p>
-        <p>${t`<b>After.</b> Beat the Target or get a Strike. Then promote someone, meet someone new, pick a Perk and set the Agenda: play the next quarter safe, or take a risk for a reward. The Board meets after Q4 and Q8.`}</p>
-        <p>${t`<b>Builds.</b> Bonuses in % add up. Bonuses with an × multiply everything, so collect those. Some Actions become a Combo after another one, and products from the same line help each other.`}</p>
-        <p>${t`Cover what a product needs and its Demand goes up. Fall short and it drops. Its needs keep growing, so relaunch it, squeeze it or kill it. Actions cost cash. Shareholders take half of every profit, and the other half is your cash.`}</p></details>
+        <p>${t`<b>After.</b> Beat the Target or get a Strike. Then hire someone, if your payroll has room, pick a Perk, and set the Agenda: play the next quarter safe, or take a risk for a reward. The Board meets after Q4 and Q8.`}</p>
+        <p>${t`<b>Builds.</b> Pick a Perk again and it becomes Rare, then Epic. Two playstyles together unlock a Duo Perk. Bonuses with an × multiply everything. A Veto shows you other Perks, people or Actions, or banishes a Perk for good.`}</p>
+        <p>${t`Cover what a product needs and its Demand goes up. Fall short and it drops. Its needs keep growing, so relaunch it or kill it. Actions cost cash. Shareholders take half of every profit, and the other half is your cash.`}</p></details>
     </main>`;
 }

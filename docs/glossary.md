@@ -25,17 +25,27 @@ You take **Actions**, you keep **Perks**, people have **Quirks**, and **Curvebal
 | Quirk | a person's special trait, always shown as a labelled badge | `QUIRKS` |
 | Promotion | a second trait, picked at level 3 and level 5 | `PROMOTIONS` |
 | Vice President | someone who reached level 5. Can turn up in a later run | `s.vpMade` |
-| Stepping up | someone from the headcount becomes one of your people | `stepUp()` |
+| Candidate | somebody you can hire after a quarter: two from outside, one from the headcount. One a quarter | `s.recruits`, `rollRecruits()` |
+| Payroll limit | how many levels your people may have together when you hire. Goes up by 2 a quarter | `g.levels`, `g.payrollMax` |
 | Burned out | misses the next quarter, unless a Perk says otherwise | `e.out` |
-| Action | what you do in the Plan, 3 a quarter | `ACTIONS` |
+| Action | what you play in the Plan, for what it says or on the Curveball | `ACTIONS` |
+| Hand | the Actions you drew this quarter: one for products, one for people, one for the company | `s.offers` |
+| Hold | keep one Action for the next quarter, on top of the new hand | `g.hold()` |
+| Release | one launch or relaunch. You get one a quarter, and one more after winning over the Board | `s.releases` |
+| Veto | shows you another Action, other candidates or other Perks. You get one for every Target you beat | `s.vetoes` |
+| Banish | use a Veto to never see a Perk again this run | `g.banish()` |
 | Combo | an Action that does more because something else happened first this quarter | `combo`, `g.isCombo()` |
 | Agenda | what the next quarter is about: the safe one, or a risk with a reward. Picked after the Perk | `AGENDAS`, `s.agenda` |
 | Matching set | two or more products from the same line. They help each other | `g.matching()` |
 | Multiplier | a bonus with an ×. It multiplies everything, where a % only adds up | `g.multipliers()` |
 | CEO Power | a CEO's special ability | `abilities` |
 | Perk | a permanent bonus for the run | `PERKS` |
+| Common, Rare, Epic | a Perk you pick again goes up one of these | `tiers`, `g.tier()` |
+| Duo Perk | a Perk that needs two playstyles before it turns up | `duo` |
 | Playstyle | a group of Perks that work together, like The Axe | `STYLES` in `perks.js` |
-| Curveball | company-wide surprise, one per quarter | `EVENTS` |
+| Curveball | something that is about to happen to the whole company, one per quarter. You see it coming, and the next one too | `EVENTS`, `s.curveballs`, `s.ahead` |
+| Weak against | the kind of Action that also pays when you play it on a Curveball | `weak` |
+| Handled | a Curveball you played an Action on. It doesn't come | `g.counter()` |
 | Staff Drama | a personal curveball about one of your people | `STAFF_NEWS` |
 | Board Meeting | after Q4 and Q8: convince 2 of 3 directors | `board.js` |
 | Patience | what a director has left. At 0 they're convinced | `d.left` |
@@ -53,6 +63,8 @@ Ids in code can stay as they are. Words on screen can't.
 | Don't say | Say |
 |---|---|
 | move, action card, card | Action |
+| counter, block | play it on the Curveball |
+| reroll | Veto |
 | ability, superpower | CEO Power |
 | job, role (for what somebody is good at) | Skill, or Specialty |
 | age, life, popularity (of a product) | Demand |

@@ -4,7 +4,7 @@
 //   earnMult(g, p, stage)  what this CEO does to a product's earnings; flat(g): $M a quarter, shown as flatLabel
 //   lean         { skill: points }  added on every product, whoever is on it
 //   needs        how fast the needs of a product grow for them (2 is twice as fast)
-//   spendMult, relaunchMult, targetMult, targetClimb, maxStrikes, repCap, calm (misses cost no morale), noPoaching, hireLevel, shrugOff, immune
+//   spendMult, relaunchMult, releases (launches and relaunches a quarter), targetMult, targetClimb, maxStrikes, repCap, calm (misses cost no morale), noPoaching, hireLevel, shrugOff, immune
 //   boardExtra(g, quarter)  extra patience for every director; below zero is less
 //   meter: { label } the CEO Meter, 0 to 100, stored in g.s.c.meter (its color lives in art/<style>/theme.css)
 //   abilities: CEO Powers [{ id, name, scene, when: ['plan'|'stop'], cooldown, cost, target, desc, can(g) -> true|why not, run(g, target) }]
@@ -25,6 +25,7 @@ export const CEOS = {
     difficulty: 'Fast start · easily bored',
     meter: { label: 'Hype' },
     pros: [
+      'Two releases a quarter instead of one.',
       'Relaunching costs half, and gives +8 Hype.',
       'Hype makes products in Launch and Boom earn more: +25% at 100, nothing at 50.',
       'You could sell anything, and have: +1 Sales on every product.',
@@ -40,7 +41,8 @@ export const CEOS = {
     start: { products: [['candle', 1], ['chair', 0]], people: ['tech', 'tech', 'sales', 'ops'] },
     lean: { sales: 1, tech: -1 },
     relaunchMult: 0.5,
-    targetMult: 0.65,
+    releases: 2,
+    targetMult: 0.6,
     needs: 1.5,
     init(g) { Object.assign(g.s.c, { meter: 70, clock: null, credibility: 3, pivots: 0 }); },
     earnMult: (g, p, st) => (st === 'launch' || st === 'boom' ? 1 + (g.s.c.meter - 50) / 200 : 1),
@@ -61,10 +63,9 @@ export const CEOS = {
         id: 'pivot', name: 'Pivot!', scene: 'An office chair spinning so fast that the logo on it has changed', when: ['plan'], cooldown: 2, target: 'product',
         desc: 'A product becomes a different product, back in Launch and 15% bigger. +10 Hype. Every other quarter.',
         run(g, p) {
-          const own = [...g.s.products, ...g.s.graveyard].map((x) => x.id);
           const was = productName(p);
           const old = g.s.company;
-          p.id = g.pick(Object.keys(PRODUCTS).filter((x) => !own.includes(x)));
+          [p.id] = g.unseen(g.s.launchable);
           g.bigger(p, 0.15);
           Object.assign(p, { version: 1, roll: undefined, demand: def(p).forever ? ROCK : START });
           g.restart(p);
@@ -96,7 +97,7 @@ export const CEOS = {
     ],
     events: [
       {
-        id: 'pk_demo', scene: 'A cardboard box on stage with a screen drawn on in marker', title: 'Investor Wants a Live Demo',
+        id: 'pk_demo', weak: 'shady', scene: 'A cardboard box on stage with a screen drawn on in marker', title: 'Investor Wants a Live Demo',
         text: 'A fund would like to see the product working, on a stage, tomorrow. The product is a cardboard box. Someone has drawn a screen on it.',
         choices: [
           { label: 'Draw a better screen', desc: '+20 Hype. +10% Skeleton risk.', run: (g) => { g.meter(20); g.skeletons(10); } },
@@ -104,7 +105,7 @@ export const CEOS = {
         ],
       },
       {
-        id: 'pk_mag', scene: 'A magazine cover of a turtleneck with a halo above it', title: 'Magazine Cover Offer',
+        id: 'pk_mag', weak: 'stunts', scene: 'A magazine cover of a turtleneck with a halo above it', title: 'Magazine Cover Offer',
         text: 'They want you in a turtleneck, looking at something slightly above the reader. The halo is included.',
         choices: [
           { label: 'Look slightly above the reader', desc: '+25 Hype. −6 morale.', run: (g) => { g.meter(25); g.morale(-6); } },
@@ -164,7 +165,7 @@ export const CEOS = {
     ],
     events: [
       {
-        id: 'em_vp', scene: 'A small executive on a leash, looking at an open door', title: 'A VP Asks for Autonomy',
+        id: 'em_vp', weak: 'money', scene: 'A small executive on a leash, looking at an open door', title: 'A VP Asks for Autonomy',
         text: 'A VP would like to own their roadmap. They have found the end of the leash and are looking at an open door.',
         choices: [
           { label: 'Unclip them', desc: 'All products earn 10% more, all run. −8 Brand Loyalty.', run: (g) => { g.all(0.1); g.meter(-8); } },
@@ -172,7 +173,7 @@ export const CEOS = {
         ],
       },
       {
-        id: 'em_pet', scene: 'A very old dragon asleep on a pile of unsold gadgets', title: 'Your Pet Project Is Asleep',
+        id: 'em_pet', weak: 'cuts', scene: 'A very old dragon asleep on a pile of unsold gadgets', title: 'Your Pet Project Is Asleep',
         text: 'The dragon you designed in 2003 is asleep on a pile of unsold gadgets. It eats two million a year. Everyone tiptoes.',
         choices: [
           { label: 'Feed the dragon', cost: 1.5, desc: '40%: all products earn 20% more, all run. 60%: nothing.', run: (g) => { if (g.luck(0.4)) { g.all(0.2); g.log('It works. You were right. You will mention this forever.', 'good'); } else g.log('It rolled over. Finance has been asked to celebrate that.', 'bad'); } },
@@ -180,7 +181,7 @@ export const CEOS = {
         ],
       },
       {
-        id: 'em_board', cond: (g) => !!g.s.nextBoard, scene: 'A boardroom chair on a campaign poster, wearing a rosette', title: 'Board Election',
+        id: 'em_board', weak: 'money', cond: (g) => !!g.s.nextBoard, scene: 'A boardroom chair on a campaign poster, wearing a rosette', title: 'Board Election',
         text: 'Two board seats are up. One of the chairs is running a campaign. The chair is polling well.',
         choices: [
           { label: 'Campaign against the chair', cost: 1.5, desc: 'Every director starts the next Board Meeting with 1 less patience.', run: (g) => { g.s.boardBonus -= 1; } },
@@ -218,7 +219,7 @@ export const CEOS = {
     start: { products: [['umbrella', 1], ['box', 0]], people: ['tech', 'sales', 'ops', 'ops'] },
     lean: { tech: 1, ops: -1 },
     shrugOff: 0.3,
-    targetMult: 0.75,
+    targetMult: 0.73,
     boardExtra: () => -1,
     init(g) { Object.assign(g.s.c, { meter: 35, timer: 3 }); },
     earnMult: (g) => 1 + g.s.c.meter / 200,
@@ -261,7 +262,7 @@ export const CEOS = {
     ],
     events: [
       {
-        id: 'tk_grudge', scene: 'A toddler riding a rocket and shaking a fist at a newspaper', title: 'Grudge Mode',
+        id: 'tk_grudge', weak: 'stunts', scene: 'A toddler riding a rocket and shaking a fist at a newspaper', title: 'Grudge Mode',
         text: 'A columnist has called you "a toddler with a rocket." You have read it eleven times. Ignoring it is not on the list.',
         choices: [
           { label: 'Respond with a drawing', desc: '−8 rep. +8 Heat. +5 morale.', run: (g) => { g.rep(-8); g.meter(8); g.morale(5); } },
@@ -270,7 +271,7 @@ export const CEOS = {
         ],
       },
       {
-        id: 'tk_buy', scene: 'A blue bird in a shopping cart under the moon', title: 'It Is After Midnight',
+        id: 'tk_buy', weak: 'money', scene: 'A blue bird in a shopping cart under the moon', title: 'It Is After Midnight',
         text: 'There is a social network in your shopping cart. You do not remember adding it. Board approval is not required after midnight.',
         choices: [
           { label: 'Check out', cost: 5, desc: 'All products earn 25% more, all run. +20 Heat.', run: (g) => { g.all(0.25); g.meter(20); } },
@@ -278,7 +279,7 @@ export const CEOS = {
         ],
       },
       {
-        id: 'tk_bio', scene: 'A book with its mouth open, talking', title: 'Unauthorized Biography',
+        id: 'tk_bio', weak: 'rules', scene: 'A book with its mouth open, talking', title: 'Unauthorized Biography',
         text: 'The book about you has started talking. Chapter nine is called "The Thanksgiving Incident." It is in its third printing.',
         choices: [
           { label: 'Offer to sign copies', desc: (g) => `${signed(g.slice(0.2))} this quarter. −8 rep.`, run: (g) => { g.earn(g.slice(0.2), 'Unauthorized Biography'); g.rep(-8); } },
@@ -317,7 +318,7 @@ export const CEOS = {
     calm: true,
     noPoaching: true,
     maxStrikes: 4,
-    targetMult: 0.62,
+    targetMult: 0.56,
     init(g) { Object.assign(g.s.c, { meter: 30, tell: 3 }); g.s.rep = 40; g.s.skeletons = 10; },
     earnMult: (g) => 1 + (g.s.quarter - 1) * 0.035,
     onKill: (g) => g.meter(15),
@@ -350,7 +351,7 @@ export const CEOS = {
     ],
     events: [
       {
-        id: 'pa_tour', scene: "A pale man in a cape holding a hot dog at arm's length", title: 'A Relatable Press Tour',
+        id: 'pa_tour', weak: 'rest', scene: "A pale man in a cape holding a hot dog at arm's length", title: 'A Relatable Press Tour',
         text: 'PR would like you to be photographed eating a hot dog at a baseball game. You have asked which end is the front.',
         choices: [
           { label: 'Hold the hot dog', desc: '50%: +15 rep. 50%: −10 rep.', run: (g) => { if (g.luck(0.5)) { g.rep(15); g.log('You held it like a baby. People liked that.', 'good'); } else { g.rep(-10); g.log('You held it like evidence. It is a meme now.', 'bad'); } } },
@@ -358,7 +359,7 @@ export const CEOS = {
         ],
       },
       {
-        id: 'pa_rand', scene: 'A marble statue holding up a very heavy paperback', title: 'Ideology Creep',
+        id: 'pa_rand', weak: 'shady', scene: 'A marble statue holding up a very heavy paperback', title: 'Ideology Creep',
         text: 'Every article about the company now mentions a very long novel. A statue in the lobby has started holding it up. We did not order the statue.',
         choices: [
           { label: 'Order more statues', desc: '+20 Influence. −8 morale.', run: (g) => { g.meter(20); g.morale(-8); } },

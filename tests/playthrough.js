@@ -43,15 +43,15 @@ async function play(ceo, from = null) {
   const once = (what, n = 1) => { const k = `${JSON.parse(last || '{}').quarter}:${what}`; seen[k] = (seen[k] || 0) + 1; return seen[k] <= n; }; // so many times a quarter
   const seen = {};
   // the first thing a player could tap, in the order they'd need it. A number: at most so often a quarter.
-  const SHEET = ['.sheet [data-act=target]:not(.on)|1', '.sheet .primary[data-act]:not(:disabled)|9', '.sheet [data-act=launch]:not(:disabled)|1', '.sheet [data-act=relaunch]:not(:disabled)|1', '.sheet [data-act=squeeze]:not(:disabled)|1', '.sheet [data-act=move]:not(:disabled)|2', '.sheet [data-act=close].sheet-x'];
-  const PAGE = ['[data-act=skip]', '[data-act=answer]:not(:disabled)', '[data-act=read]', '[data-act=promote]', '[data-act=welcome]', '[data-act=agenda]:nth-child(2)', '[data-act=argue]:not(:disabled)', '[data-act=pitch]:not(:disabled)', '[data-act=concede]', '[data-act=leaveboard]', '[data-act=perk]',
-    '.perk-chip.ready|2', '.prod-new|1', '.prod-pic|2', '.mate.none|1', '.mate[data-kind=person]|2', '[data-act=view][data-id=actions]|1', '.offer.power:not(.no)|1', '.offer:not(.done):not(.no)|4', '[data-act=run]'];
+  const SHEET = ['.sheet [data-act=hold]|1', '.sheet .on-ball.right|1', '.sheet [data-act=vetoaction]:not(:disabled)|1', '.sheet [data-act=target]:not(.on)|1', '.sheet .primary[data-act]:not(:disabled)|9', '.sheet [data-act=launch]:not(:disabled)|1', '.sheet [data-act=relaunch]:not(:disabled)|1', '.sheet [data-act=move]:not(:disabled)|2', '.sheet [data-act=close].sheet-x'];
+  const PAGE = ['[data-act=skip]', '[data-act=answer]:not(:disabled)', '[data-act=read]', '[data-act=promote]', '.recruit|2', '[data-act=pass]', '[data-act=banishing]:not(:disabled)|1', '[data-act=banish]', '[data-act=agenda]:nth-child(2)', '[data-act=argue]:not(:disabled)', '[data-act=pitch]:not(:disabled)', '[data-act=concede]', '[data-act=leaveboard]', '[data-act=perk]',
+    '.perk-chip.ready|2', '.prod-new|1', '.prod-pic|2', '.mate.none|1', '.mate[data-kind=person]|2', '.ball[data-act]|1', '.offer.power:not(.no)|1', '.hand-one:not(.done):not(.no)|4', '[data-act=run]'];
   while (!(await has('.over')) && taps < 500) {
     let tapped = '';
     for (const step of (await has('.sheet')) ? SHEET : PAGE) {
       const [sel, n] = step.split('|');
       if (!(await has(sel)) || (n && !once(sel, Number(n)))) continue;
-      tapped = sel;
+      tapped = sel; used.add(step);
       break;
     }
     if (!tapped) { problems.push(`${ceo}: nothing left to tap after ${taps} taps`); break; }
@@ -115,7 +115,7 @@ async function collection() {
 
 const CEOS = ['pivot', 'emperor', 'technoking', 'patriarch'];
 await Promise.all([collection(), ...CEOS.map((c) => play(c)), ...CEOS.map((c) => play(c, lateRun(c)))]);
-for (const need of ['led a quarter', '[data-act=skip]', '[data-act=perk]', '[data-act=promote]', '[data-act=welcome]', '[data-act=agenda]:nth-child(2)', '[data-act=argue]:not(:disabled)', '[data-act=leaveboard]', '.sheet [data-act=launch]:not(:disabled)', '.sheet [data-act=relaunch]:not(:disabled)', '.sheet [data-act=move]:not(:disabled)', '.offer.power:not(.no)', '.offer:not(.done):not(.no)', '.perk-chip.ready']) if (!used.has(need)) problems.push(`no run ever used ${need}`);
+for (const need of ['led a quarter', '[data-act=skip]', '[data-act=perk]', '[data-act=promote]', '.recruit|2', '[data-act=banish]', '.sheet .on-ball.right|1', '.sheet [data-act=hold]|1', '[data-act=agenda]:nth-child(2)', '[data-act=argue]:not(:disabled)', '[data-act=leaveboard]', '.sheet [data-act=launch]:not(:disabled)|1', '.sheet [data-act=relaunch]:not(:disabled)|1', '.sheet [data-act=move]:not(:disabled)|2', '.offer.power:not(.no)|1', '.hand-one:not(.done):not(.no)|4', '.perk-chip.ready|2']) if (!used.has(need)) problems.push(`no run ever used ${need}`);
 // A seed has to mean the same game everywhere, so play some in Node and in the browser and compare where they end up.
 const sameSeed = async (root) => {
   const { playRun, POLICIES } = await import(`${root}tests/policies.js`);

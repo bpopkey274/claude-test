@@ -6,7 +6,7 @@ import { CATALOG, byType } from '../js/catalog.js';
 import { CEOS } from '../js/ceos.js';
 import { Game } from '../js/engine.js';
 import { ACTIONS, KINDS, AFTER } from '../js/actions.js';
-import { PERKS, STYLES } from '../js/perks.js';
+import { PERKS, STYLES, TIER_NAMES } from '../js/perks.js';
 import { STAGES, LINES } from '../js/products.js';
 import { SKILLS, ORIGINS, PROMOTIONS, CHARACTERS, firstName } from '../js/people.js';
 import { WORK, IDLE, REVIEWS, review } from '../js/contribution.js';
@@ -65,14 +65,14 @@ function fixedText() {
       say(item.name, item.scene, def.tag, def.joke, def.desc, def.text, def.title, def.says, item.type === 'person' ? '' : def.hates, def.does, def.catch, def.reward, def.combo?.desc); // what a person hates is a topic's id
       (def.choices || []).forEach((c) => say(c.label, c.desc));
     }
-    for (const p of Object.values(PERKS)) if (!p.cls || p.cls === cls) say(p.use?.label, p.status);
+    for (const p of Object.values(PERKS)) if (!p.cls || p.cls === cls) { say(p.use?.label, p.status); if (p.tiers) add(p.desc(g, 2), p.desc(g, 3)); }
     const c = CEOS[cls];
     add(c.quote, c.summary, c.difficulty, ...c.pros, ...c.cons, c.meter.label, c.meter.label.split(' ').pop(), c.flatLabel);
   }
   for (const x of [STYLES, STAGES, AFTER, SKILLS, LINES]) for (const v of Object.values(x)) add(v.name, typeof v === 'string' ? v : '');
   add(...CHARACTERS.map((e) => firstName(e)), ...Object.values(KINDS), ...ORIGINS.map((x) => x.joke), ...Object.values(PROMOTIONS).map((x) => x.name));
   for (const w of [...WORK, IDLE]) add(w.did, w.says);
-  add(...Object.values(REVIEWS).flat());
+  add(...Object.values(REVIEWS).flat(), ...Object.values(TIER_NAMES));
   return out;
 }
 
@@ -82,12 +82,13 @@ function liveText(g, add) {
   s.log.slice(-25).forEach((e) => add(e.msg));
   s.people.forEach((e) => { add(e.name); add(firstName(e)); add(e.title); add(e.joke); });
   s.perks.forEach((id) => { add(PERKS[id].status?.(g)); add(g.whyNotPerk(id)); });
-  if (s.phase === 'plan') s.offers.forEach((o, i) => { const { desc } = ACTIONS[o.id]; add(typeof desc === 'function' ? desc(g) : desc); add(g.whyNotOffer(i)); if (o.who) { add(o.who.title); add(o.who.joke); } });
+  if (s.phase === 'plan') s.offers.forEach((o, i) => { const { desc } = ACTIONS[o.id]; add(typeof desc === 'function' ? desc(g) : desc); add(g.whyNotOffer(i)); });
   g.powers('plan').concat(g.powers('stop')).forEach((a) => { add(typeof a.desc === 'function' ? a.desc(g) : a.desc); add(g.whyNotPower(a)); });
-  s.products.forEach((p) => { add(g.whyNotRelaunch(p)); add(g.whyNotSqueeze(p)); });
+  s.products.forEach((p) => { add(g.whyNotRelaunch(p)); });
   s.launchable.forEach((id) => add(g.whyNotLaunch(id)));
   if (s.stop) { add(g.stopNow().text); g.choices().forEach((c) => { add(c.label); add(c.desc); }); }
-  if (g.now?.kind === 'stepup') { add(g.now.who.title); add(g.now.who.joke); }
+  if (g.now?.kind === 'recruit') s.recruits.forEach((e) => { add(e.name); add(e.title); add(e.joke); add(g.whyNotRecruit(e)); });
+  s.curveballs.forEach((b) => { const x = g.look(b); add(x.text); g.choices(x).forEach((c) => { add(c.label); add(c.desc); }); });
   if (s.board?.last) add(s.board.last.name);
   add(s.board?.lost);
   if (s.report) { [...s.report.products, ...s.report.flats, ...s.report.extras].forEach((x) => { add(x.label); add(x.name); }); add(review(s.report, s.quarter)); add(review({ ...s.report, hit: true, profit: s.report.target + 0.01, earned: 0.1 }, s.quarter)); }
