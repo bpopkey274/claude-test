@@ -34,8 +34,8 @@ svg { display: block; width: 100%; height: 100%; } .i { width: 1em; height: 1em;
 .card.hits { border-color: var(--red); } .card.blocks { border-color: var(--blue); } .card.junk { border-color: #8b8597; background: #ece9f0; }
 .card .pic { flex: none; height: 68px; } .card .cost { position: absolute; z-index: 1; left: 4px; top: 4px; width: 25px; height: 25px; border-radius: 50%; background: var(--ink); color: #fff; font: 400 16px/24px var(--head); }
 .card .name { font: 700 16px/1 var(--body); padding: 6px 3px 0; } .card .text { font-size: 15.5px; line-height: 1.12; padding: 0 4px; margin: auto 0; } .card .text b { font: 400 1.35em/1 var(--head); }
-.four.three { grid-template-columns: repeat(2, minmax(0, 1fr)); } .four .card { height: 184px; }
-.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.two .card { height: clamp(202px, 30.5vh, 250px); } .two .card .pic { height: 38%; } .two .card .name { font-size: 19px; line-height: 1.05; padding-top: 8px; } .two .card .text { font-size: 18px; line-height: 1.15; padding: 0 8px; }
 
 /* ---------- the building */
 .pad { flex: 1; overflow-y: auto; } .floors { position: relative; background: repeating-linear-gradient(#0000 0 85px, #e9b91e 85px 88px) 0 150px; } .floors > svg { position: absolute; inset: 0; }
@@ -46,30 +46,32 @@ svg { display: block; width: 100%; height: 100%; } .i { width: 1em; height: 1em;
 
 /* ---------- a meeting */
 .fight { height: 100%; display: flex; flex-direction: column; }
-.them { flex: 1; min-height: 100px; position: relative; overflow: hidden; } .who-pic { position: absolute; right: 0; top: 0; bottom: 0; width: 66%; }
+.them { flex: 1; min-height: 80px; position: relative; overflow: hidden; } .who-pic { position: absolute; right: 0; top: 0; bottom: 0; width: 66%; }
 .next { position: absolute; left: 10px; top: 10px; max-width: 46%; background: #fff; border-radius: 10px 10px 10px 0; padding: 6px 12px 8px; box-shadow: 0 3px 0 #0003; font-weight: 600; font-size: 16px; line-height: 1.1; } .next b { display: flex; flex-wrap: wrap; gap: 2px 10px; font: 400 27px/1.15 var(--head); } .next b span { display: flex; align-items: center; gap: 4px; } .next .hit { color: var(--red); } .next .gone { text-decoration: line-through; opacity: .4; } .next .blk { color: var(--blue); } .next .eg { color: var(--violet); font-size: 20px; }
 .plate { flex: none; padding: 6px 14px 10px; background: var(--ink); color: #fff; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; } .plate h2 { font-size: 20px; } .plate .bar { flex: 0 0 100%; margin-top: 6px; background: #ffffff2e; }
 .marks .i { margin-right: 4px; } .marks { display: flex; gap: 10px; font-weight: 700; font-size: 16px; } .plate .marks { color: var(--pad); }
-.note { flex: none; height: 58px; padding: 6px 14px 0; display: flex; align-items: center; line-height: 1.15; font-size: 17px; } .note .tip { font-weight: 700; } .blame { display: flex; gap: 10px; align-items: center; width: 100%; } .blame > span { flex: 1; } .blame .btn { flex: none; width: auto; min-height: 48px; font-size: 18px; padding-inline: 14px; }
-.team { flex: none; display: flex; justify-content: center; gap: 8px; padding: 4px 10px 6px; min-height: 76px; align-items: center; } .person { width: 64px; text-align: center; font-weight: 600; font-size: 15px; line-height: 1.1; } .person span { display: block; height: 50px; width: 58px; margin: 0 auto 1px; border-radius: 8px; overflow: hidden; box-shadow: var(--drop); } .person.on span { outline: 3px solid var(--red); } .team.small { padding-bottom: calc(8px + env(safe-area-inset-bottom)); border-top: 3px solid var(--fold); padding-top: 8px; }
+.note { position: absolute; left: 10px; right: 10px; bottom: 8px; background: #fff; border-radius: 10px; padding: 8px 12px; box-shadow: 0 3px 0 #0003; line-height: 1.15; font-size: 17px; } .note .tip { font-weight: 700; } .them:has(.note) .next { font-size: 0; max-width: 92%; top: 6px; padding: 3px 10px 4px; } .them:has(.note) .next b { flex-wrap: nowrap; font-size: 22px; } .them:has(.note) .next .eg { font-size: 18px; } .note { font-size: 16px; } .blame { display: flex; gap: 10px; align-items: center; width: 100%; } .blame > span { flex: 1; } .blame .btn { flex: none; width: auto; min-height: 48px; font-size: 18px; padding-inline: 14px; }
+.team { flex: none; display: flex; justify-content: center; gap: 8px; padding: 4px 10px; min-height: 62px; align-items: center; } .person { width: 64px; text-align: center; font-weight: 600; font-size: 14px; line-height: 1.05; } .person span { display: block; height: 38px; width: 52px; margin: 0 auto 1px; border-radius: 8px; overflow: hidden; box-shadow: var(--drop); } .person.on span { outline: 3px solid var(--red); } .team.small .person span { height: 50px; width: 58px; } .team.small { padding-bottom: calc(8px + env(safe-area-inset-bottom)); border-top: 3px solid var(--fold); padding-top: 8px; }
 .me { flex: none; display: flex; align-items: center; gap: 12px; padding: 5px 14px; } .me .who { font: 400 18px/1 var(--head); } .me .shield { left: -14px; }
-.hand { flex: none; display: flex; justify-content: center; padding: 14px 6px 5px; } .hand .card { flex: 0 1 100px; margin: 0 2px; height: 146px; transition: transform .12s; touch-action: none; } .hand .pic { height: 40px; } .hand .name { font-size: 14.5px; padding-top: 5px; } .hand .text { font-size: 14px; line-height: 1.06; } .hand .cost { width: 23px; height: 23px; line-height: 22px; font-size: 15px; }
-.hand .card.on { flex: 0 0 104px; transform: translateY(-10px); outline: 3px solid var(--ink); } .hand .card.no .cost { background: var(--red); } .hand .card.no { filter: saturate(.3); }
-.n6 .card:not(.on), .n7 .card:not(.on) { margin: 0 1px; } .n6 .card:not(.on) .text, .n7 .card:not(.on) .text { font-size: 12px; line-height: 1; padding: 0 1px; } .n6 .card:not(.on) .name, .n7 .card:not(.on) .name { font-size: 11.8px; letter-spacing: -.02em; padding-inline: 1px; }
+/* the hand: a stack. The front card is big; the rest peek out either side, showing what they cost */
+.hand { flex: none; position: relative; height: calc(var(--h) + 24px); --h: clamp(204px, 36vh, 290px); touch-action: none; }
+.hand .card { position: absolute; top: 8px; height: var(--h); --w: min(240px, 100% - 20px - (var(--n) - 1) * 26px); width: var(--w); left: calc((100% - var(--w) - (var(--n) - 1) * 26px) / 2 + var(--i) * 26px); transition: left .18s, transform .18s, width .18s; touch-action: none; box-shadow: 0 0 0 2px #1d1a2b26, 0 4px 8px #0003; }
+.hand .card.left, .hand .card.right { transform: translateY(12px); }
+.hand .card.left > :not(.pic, .cost), .hand .card.right > :not(.pic, .cost) { visibility: hidden; }
+.hand .card.right .cost { left: auto; right: 2px; } .hand .card.left .cost { left: 2px; }
+.hand .cost { width: 24px; height: 24px; line-height: 23px; font-size: 16px; } .hand .front .cost { left: 8px; top: 8px; width: 36px; height: 36px; line-height: 35px; font-size: 23px; }
+.hand .pic { flex: 1 1 0; height: auto; min-height: 0; }
+.hand .name { font-size: 22px; line-height: 1.05; padding: 9px 8px 0; } .hand .text { font-size: 20px; line-height: 1.15; padding: 0 12px; margin: 6px 0 0; }
+.flavour { display: block; font-size: 15px; line-height: 1.1; color: var(--mut); padding: 8px 12px 9px; min-height: 50px; }
+.why { position: absolute; left: 0; right: 0; top: 34%; background: var(--red); color: #fff; font: 400 18px/1 var(--head); padding: 7px 4px 9px; }
+.hand .card.no .cost { background: var(--red); } .hand .card.no .pic { filter: saturate(.25); }
 .desk { flex: none; display: grid; grid-template-columns: auto 1fr; gap: 10px; padding: 5px 10px calc(9px + env(safe-area-inset-bottom)); } .cups { display: flex; align-items: center; gap: 7px; background: #fff; border-radius: 8px; padding: 0 16px; font-size: 26px; box-shadow: var(--drop); } .cups b { font: 400 28px/1 var(--head); }
 
 .shade { position: absolute; inset: 0; background: #1d1a2bb0; display: flex; align-items: flex-end; z-index: 10; } .sheet { width: 100%; max-height: 90%; display: flex; flex-direction: column; background: var(--pad); border-radius: 14px 14px 0 0; } .sheet ul { padding-left: 20px; } .sheet li { margin-top: 8px; }
 .float { position: absolute; font: 400 40px/1 var(--head); color: #fff; padding: 4px 11px 7px; border-radius: 7px; background: var(--red); white-space: nowrap; } .float.blk { background: var(--blue); } .float.good { background: var(--green); } .float.bad { background: var(--ink); }
 .stamp { position: absolute; left: 50%; top: 24%; transform: translate(-50%, 0) rotate(-6deg); font: 400 46px/1 var(--head); color: var(--red); border: 6px solid; border-radius: 8px; padding: 8px 18px 12px; background: #fffffff2; white-space: nowrap; }
-@media (max-height: 640px) { .them { min-height: 88px; } .top { height: calc(42px + env(safe-area-inset-top)); } .note { height: 48px; font-size: 15.5px; } .team { min-height: 60px; padding-block: 2px; } .person span { height: 38px; } .hand { padding-top: 11px; } .hand .card { height: 128px; } .hand .pic { height: 26px; } .hand .text { font-size: 13px; } .hand .name { padding-top: 3px; } .next b { font-size: 22px; } .plate h2 { font-size: 17px; } .plate .bar { height: 20px; margin-top: 3px; } }
-@media (min-height: 760px) { .hand .card { height: 172px; } .hand .pic { height: 54px; } }
+@media (max-height: 640px) { .blame > span { display: none; } .blame .btn { flex: 1; min-height: 40px; font-size: 17px; } .them { min-height: 70px; } .top { height: calc(42px + env(safe-area-inset-top)); } .note { font-size: 15.5px; padding: 5px 10px; bottom: 4px; } .team { min-height: 48px; padding-block: 2px; } .person span { height: 30px; } .person { font-size: 13px; } .hand .name { font-size: 19px; padding-top: 6px; } .hand .text { font-size: 17px; margin-top: 4px; } .flavour { display: none; } .hand .card { padding-bottom: 8px; } .hand { height: calc(var(--h) + 18px); --h: 204px; } .hand .card { top: 4px; } .next { font-size: 14px; padding: 4px 10px 5px; top: 6px; } .next b { font-size: 21px; } .plate { padding-bottom: 7px; } .plate h2 { font-size: 17px; } .plate .bar { height: 20px; margin-top: 3px; } .me { padding-block: 3px; } .desk { padding-top: 2px; } .desk .btn { min-height: 46px; padding-block: 4px 6px; } }
 @media (prefers-reduced-motion: reduce) { .node.go i { animation: none; } .card, .bar i { transition: none; } }
-.hand .card.on .text { font-size: 13.5px; line-height: 1; }
-/* one card picked: the others give up a little room */
-.hand:has(.on) .card:not(.on) .text { font-size: 12.5px; line-height: 1; } .hand:has(.on) .card:not(.on) .name { font-size: 13px; padding-inline: 1px; }
-.n7:has(.on) .card:not(.on) .text { font-size: 11px; } .n7:has(.on) .card:not(.on) .name { font-size: 11px; }
-@media (max-width: 380px) { .hand:has(.on) .card:not(.on) .name { font-size: 11.5px; } .n7:has(.on) .card:not(.on) .text, .n7:has(.on) .card:not(.on) .name { font-size: 10.5px; } }
-
 /* choosing what kind of CEO you are */
 .kind { display: block; width: 100%; text-align: left; background: #fff; color: inherit; border-radius: 10px; padding: 8px 12px 8px; margin-top: 9px; box-shadow: 0 3px 0 #0003; }
 .kind h3 { font: 400 22px/1.1 var(--head); margin: 0; } .kind > b { display: block; font-size: 17px; font-weight: 500; margin: 2px 0 8px; }
@@ -78,4 +80,4 @@ svg { display: block; width: 100%; height: 100%; } .i { width: 1em; height: 1em;
 /* which kind of CEO a card is for, how rare it is, and when it is at its best */
 .of { font-size: 13px; font-weight: 600; opacity: .55; padding-bottom: 7px; text-align: center; } .of.yours { opacity: 1; }
 .card.rare .name { background: var(--ink, #1d1a2b); color: #ffd84a; padding-block: 3px; }
-.hand .card.hot:not(.on) { outline: 3px solid #fff; box-shadow: 0 0 0 6px #e08a00; z-index: 1; }
+.hand .card.hot { outline: 3px solid #fff; box-shadow: 0 0 0 6px #e08a00; }

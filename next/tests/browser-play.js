@@ -9,20 +9,21 @@ async function climb(n) {
   page.on('console', (m) => { if (m.type() === 'error') problems.add(m.text()); }); page.on('pageerror', (e) => problems.add(e.message));
   await page.goto(`${base}next/index.html?fast&seed=tap${n}`); await page.locator('[data-do="new"]').tap(); let taps = 0; let end = 'stuck';
   for (; taps < 900; taps++) {
-    await page.waitForFunction(() => !document.querySelector('[aria-busy]'));
+    await page.waitForFunction(() => !document.querySelector('[aria-busy]') && !document.getAnimations().some((a) => a.constructor.name === 'Animation' && a.playState === 'running'));
     const now = await page.evaluate(() => {
       const q = (s) => document.querySelector(s); const num = (s) => Number(q(s)?.textContent.split('/')[0] || 0);
-      const cut = [...document.querySelectorAll('.card, .note, .fight, .row, .next')].filter((e) => e.scrollHeight > e.clientHeight + 2 || e.scrollWidth > e.clientWidth + 2).map((e) => `cut off: ${e.textContent.trim().slice(0, 60)} (${e.className}, ${e.parentElement.className}, ${e.scrollHeight - e.clientHeight} high, ${e.scrollWidth - e.clientWidth} wide)`);
+      const cut = [...document.querySelectorAll('.card.front, .two .card, .note, .fight, .row, .next')].filter((e) => e.scrollHeight > e.clientHeight + 2 || e.scrollWidth > e.clientWidth + 2).map((e) => `cut off: ${e.textContent.trim().slice(0, 60)} (${e.className}, ${e.parentElement.className}, ${e.scrollHeight - e.clientHeight} high, ${e.scrollWidth - e.clientWidth} wide)`);
       const lose = Number(q('[data-do="end"] small')?.textContent.match(/lose (\d+)/)?.[1] || 0);
       return { cut, fight: !!q('.fight'), map: !!q('.pad'), over: !q('.top') && q('.scroll h1')?.textContent, lose, mine: num('.me .mine b') };
     });
     now.cut.forEach((c) => problems.add(c));
-    const tap = async (sel) => { const l = page.locator(sel); if (!await l.count()) return false; await l.first().tap(); return true; };
+    // a card further back in the stack can only be touched on the edge that sticks out
+    const tap = async (sel) => { const l = page.locator(sel); if (!await l.count()) return false; const el = l.first(); const side = await el.evaluate((e) => (e.classList.contains('left') ? 0 : e.classList.contains('right') ? 1 : null)); if (side === null) await el.tap(); else { const b = await el.boundingBox(); await el.tap({ position: { x: side ? b.width - 8 : 8, y: 60 } }); } return true; };
     if (now.over) { end = now.over; break; }
     if (now.map) await tap('[data-do="goto"]');
     else if (now.fight) {
       if (now.lose >= now.mine && await tap('.person')) { if (await tap('[data-do="blame"]:not([disabled])')) continue; }
-      if (await tap('.hand .card.on:not(.no)')) continue;
+      // tap a card to bring it to the front, then tap it again
       if (now.lose > 4 && await tap('.hand .blocks:not(.no)')) continue;
       if (!await tap('.hand .card:not(.no):not(.blocks)')) await tap('[data-do="end"]');
     } else if (!await tap('.scroll [data-do]:not([disabled])')) await tap('.foot .btn');
