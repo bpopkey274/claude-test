@@ -25,6 +25,18 @@ Open any screen directly: `index.html?test=perk&ceo=technoking&q=5`. The list is
 - **Every text a player sees exists in every language.** Rules stay in English; screens translate with `t`. The evals fail otherwise.
 - **Use the words in the glossary** on screen, in docs and in chat.
 
+## Log every decision
+
+Every update to this repo adds an entry to `docs/decisions.md`, in the same pull request. Not in a follow-up, and without being asked.
+
+- One entry per update, at the top, in the format shown there. Ten lines at most.
+- Write down what the code can't say: what was asked for, why this way, what was turned down and why, what's still open. Not a list of changed files.
+- A small fix with nothing to decide gets one line.
+- Only write down reasons somebody gave or that you acted on. If you don't know why, say so.
+- The repo is public: no names, email addresses, or anything private from the chat.
+- Never rewrite an old entry. If a decision changes, add a new one and mark the old one "Replaced by" with the date.
+- Don't read the whole log at the start. Search it when you're about to change something and want to know why it's like that.
+
 ## Read first
 
 | When you're about to... | Read |
@@ -35,5 +47,6 @@ Open any screen directly: `index.html?test=perk&ceo=technoking&q=5`. The list is
 | change a screen | `docs/ui.md` |
 | add or change any text, or add a language | `docs/languages.md` |
 | add a product, an Action or a Perk, change a number or a rule | `docs/design.md` |
+| undo or redo something, or wonder why it's like that | search `docs/decisions.md` |
 
 Taste goes in those docs. Exact values live in one data file each. Anything a computer can check goes in the evals.
