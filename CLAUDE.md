@@ -1,28 +1,29 @@
 # CEO Simulator
 
-A phone-only browser roguelike. Plain HTML, CSS and JavaScript modules: no build step, no dependencies. Merging to `master` deploys to GitHub Pages.
+A phone-only browser roguelike: launch one product for eight quarters, fire whoever doesn't fit, and collect executives. Plain HTML, CSS and JavaScript modules: no build step, no dependencies. Merging to `master` deploys to GitHub Pages.
 
 ## Run and test
 
 ```sh
-python3 -m http.server 8000        # http://localhost:8000 and http://localhost:8000/gallery.html
-node tests/evals.js --quick        # a few seconds: content, art, invariants, a little balance
-node tests/evals.js --runs 50      # before any change to rules or numbers, and again after
-node tests/evals.js --pictures     # what still needs a picture
-node tests/screenshots.js          # phone screenshots + console errors (needs Playwright)
+python3 -m http.server 8000                       # http://localhost:8000
+node tests/rules.js                               # a second: every executive, director and item, whole runs
+node tests/sim.js --runs 24 --bot careful,casual  # before any change to rules or numbers, and again after
+node tests/play.js                                # whole runs by tapping (needs Playwright)
+node tests/shots.js screenshots                   # a picture of every screen, and console errors
 ```
 
-Open any screen directly: `index.html?test=perk&ceo=technoking&q=5`. The list is in `js/testlinks.js`.
+Open any screen directly: `?test=shop&q=5`. The list is in `js/testlinks.js`.
 
 ## Hard rules
 
-- **Phone only.** Check changes at iPhone 13 size (390 px wide), by eye.
-- **Content never knows about art.** Every item has an id and a `scene`. Colors, fonts, emoji, border sizes and pictures live in `art/<style>/`, looked up by id. The evals fail otherwise.
-- **Same seed, same game.** All randomness in the rules goes through `g.rand()`, `g.chance()`, `g.pick()`. Never `Math.random()`. Shuffle with `g.shuffle()`, never with `sort()`: browsers sort differently. Adding a roll changes every seed, so rerun the evals.
-- **No DOM in the rules.** `engine.js` and all the content files (`actions.js`, `products.js`, `people.js`, `perks.js`, `agendas.js`, `content.js`, `dramas.js`, `ceos.js`, `board.js`) run in Node.
+- **Simple first.** Earlier versions failed by being busy. A screen shows what the next tap needs, and the rest is one tap away. Before adding a system, say what it earns or replaces.
+- **Phone only, held sideways.** Check changes at iPhone 13 size (750×342 inside Safari, 844×390 at most), by eye.
+- **Words and looks stay apart.** Rules and text files know ids. Pictures live in `art/`, colors and fonts in `art/theme.css`, layout in `style.css`.
+- **Same seed, same game.** All randomness in the rules goes through `g.rand()`, `g.int()`, `g.pick()`, `g.shuffle()`. Never `Math.random()`, and never shuffle with `sort()`. Adding a roll changes every seed.
+- **No DOM in the rules.** `engine.js`, `sets.js`, `executives.js`, `people.js` and `content.js` run in Node.
 - **State is JSON.** Everything in `g.s` must survive `JSON.stringify`. If old saves can't load, bump `SAVE_VERSION` in `js/engine.js`.
-- **Test links never touch a saved run or the scores.**
-- **Every text a player sees exists in every language.** Rules stay in English; screens translate with `t`. The evals fail otherwise.
+- **Test links never touch a saved run.**
+- **English only for now, ready for more.** Screen text goes through `t` (see `js/i18n.js`). Rules and saves stay in English.
 - **Use the words in the glossary** on screen, in docs and in chat.
 
 ## Log every decision
@@ -42,11 +43,11 @@ Every update to this repo adds an entry to `docs/decisions.md`, in the same pull
 | When you're about to... | Read |
 |---|---|
 | name anything, or write any text a player sees | `docs/glossary.md` |
-| write a joke, a product, an Action, a Perk, a Curveball or Staff Drama | `docs/voice.md` |
-| write a scene, draw a picture, add or change a style | `docs/art.md` |
+| write a joke, an executive, a director or a goodbye | `docs/voice.md` |
+| write a scene or draw a picture | `docs/art.md` |
 | change a screen | `docs/ui.md` |
-| add or change any text, or add a language | `docs/languages.md` |
-| add a product, an Action or a Perk, change a number or a rule | `docs/design.md` |
+| add content, change a number or a rule, design a CEO | `docs/design.md` |
 | undo or redo something, or wonder why it's like that | search `docs/decisions.md` |
+| bring back something from an earlier version | `docs/history.md` |
 
-Taste goes in those docs. Exact values live in one data file each. Anything a computer can check goes in the evals.
+Taste goes in those docs. Exact values live in one data file each. Anything a computer can check goes in `tests/rules.js`.
