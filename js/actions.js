@@ -1,18 +1,18 @@
-// Actions: the hand you play in the Plan. You draw three a quarter: one for a product, one for people, one for the company.
-// Each can be played for what it says, or on the Curveball. Launching and relaunching are releases, in engine.js.
+// Actions: the hand you play in the Plan. You draw five a quarter and play up to three. What they have in common makes a Play
+// (plays.js). Each can be played for what it says, or on the Curveball. Launching and relaunching are releases, in engine.js.
 //   joke    the memo line (docs/voice.md)
 //   desc    what it does, plain and exact. A function when the number depends on the run.
-//   cost    in $M of cash, before the price rise. Never comes out of profit.
+//   cost    in $M of cash, before COST in engine.js. Never comes out of profit.
 //   tags    what it is to the people who love or hate that kind of thing (TOPICS in people.js)
 //   target  'product' or 'person': you pick which. ok(g, target) says who qualifies.
 //   combo   { after, desc }: it does this if something with the tag `after` happened earlier this quarter. 'launch' counts
 //           launches and relaunches. run() gets told in its third argument. This is how one Action sets up the next.
 //   gamble  there is a roll in it, so the screen doesn't promise a forecast
 //   cls     only this CEO is offered it
-// Money coming in now goes through g.earn() (profit) or g.cash() (not profit).
+// Money coming in now goes through g.earn() (Revenue, in thousands, before Hype) or g.cash() (yours, in $M).
 import { stageOf, productName, def, BOOM, PRODUCTS } from './products.js';
 import { MAX_PEOPLE, MAX_LEVEL, CHARACTERS, TOPICS, makeCharacter, makeOwn, raiseTo, stepUp } from './people.js';
-import { fmt, r2, signed, plus } from './util.js';
+import { fmt, r2, revenue, plus } from './util.js';
 
 const room = (g) => (g.s.people.length >= MAX_PEOPLE ? 'You already know 8 people' : g.levels < g.payrollMax || 'Over the payroll limit');
 const floor = (g) => g.freeFloors > 0 || 'Every floor is taken';
@@ -41,13 +41,13 @@ export const ACTIONS = {
   },
   moonshot: {
     name: 'Moonshot Bet', kind: 'product', cost: 3, tags: ['gadgets', 'stunts'], gamble: true, scene: 'A napkin with a drawing of the moon and an arrow',
-    joke: 'The plan is a drawing of the moon and an arrow.', desc: 'In two quarters: 50% chance that all products earn double that quarter.', can: (g) => g.s.quarter <= 6 || 'Too late for the moon',
+    joke: 'The plan is a drawing of the moon and an arrow.', desc: 'In two quarters: 50% chance of +10 Hype that quarter.', can: (g) => g.s.quarter <= 6 || 'Too late for the moon',
     run: (g) => later(g, 'moonshot', 2),
-    later(g) { if (g.luck(0.5)) { g.all(1, NOW); g.log('The moonshot landed. Everything earns double this quarter. You say you always knew. There is footage of you not knowing.', 'good'); } else g.log('The moonshot has quietly become a "learning."', 'bad'); },
+    later(g) { if (g.luck(0.5)) { g.hype(10, NOW); g.log('The moonshot landed. It is all anyone talks about. You say you always knew. There is footage of you not knowing.', 'good'); } else g.log('The moonshot has quietly become a "learning."', 'bad'); },
   },
   partnership: {
     name: 'Strategic Partnership', kind: 'product', tags: ['rules'], scene: 'Two logos shaking hands, one of them much bigger',
-    joke: 'Our values align on paper. It is their paper.', desc: (g) => `${signed(g.slice(0.12))} this quarter, and about the same next quarter. −3 rep.`,
+    joke: 'Our values align on paper. It is their paper.', desc: (g) => `${revenue(g.slice(0.12))} this quarter, and about the same next quarter. −3 rep.`,
     combo: { after: 'stunts', desc: 'It pays double this quarter.' },
     run: (g, _, combo) => { g.earn(g.slice(combo ? 0.24 : 0.12), 'Strategic Partnership'); g.rep(-3); later(g, 'partnership', 1); },
     later(g) { g.earn(g.slice(0.12), 'Strategic Partnership'); g.log('The partnership has paid out again. Nobody remembers with whom.', 'good'); },
@@ -102,7 +102,7 @@ export const ACTIONS = {
   },
   influencer: {
     name: 'Send It to an Influencer', kind: 'product', cost: 0.5, tags: ['stunts'], gamble: true, scene: 'A person filming themselves opening an empty box with great joy',
-    joke: 'She has nine million followers. She has unboxed the box.', desc: (g) => `60%: ${signed(g.slice(0.3))} this quarter, +4 rep. 40%: −8 rep.`,
+    joke: 'She has nine million followers. She has unboxed the box.', desc: (g) => `60%: ${revenue(g.slice(0.3))} this quarter, +4 rep. 40%: −8 rep.`,
     combo: { after: 'launch', desc: 'It always works.' },
     run: (g, _, combo) => { if (combo || g.luck(0.6)) { g.earn(g.slice(0.3), 'Send It to an Influencer'); g.rep(4); g.log('She loved it. She is now selling the box.', 'good'); } else { g.rep(-8); g.log('She cried in the video. It was not that kind of crying.', 'bad'); } },
   },
@@ -124,7 +124,7 @@ export const ACTIONS = {
   },
   tk_rocket: {
     cls: 'technoking', name: 'Launch a Rocket', kind: 'product', cost: 2, tags: ['gadgets', 'stunts'], gamble: true, scene: 'A rocket leaning slightly, with a crowd in folding chairs',
-    joke: 'It either lands or it teaches.', desc: (g) => `60%: ${signed(g.slice(0.55))} this quarter, +10 rep. 40%: −8 rep, +10 Heat.`,
+    joke: 'It either lands or it teaches.', desc: (g) => `60%: ${revenue(g.slice(0.55))} this quarter, +10 rep. 40%: −8 rep, +10 Heat.`,
     combo: { after: 'gadgets', desc: 'It lands 85% of the time.' },
     run: (g, _, combo) => { if (g.luck(combo ? 0.85 : 0.6)) { g.earn(g.slice(0.55), 'Launch a Rocket'); g.rep(10); g.log('It landed. You cried. You have asked for the footage to say you did not.', 'good'); } else { g.rep(-8); g.meter(10); g.log('It has been described as a rapid unscheduled learning.', 'bad'); } },
   },
@@ -174,9 +174,9 @@ export const ACTIONS = {
   },
   crunch: {
     name: 'Crunch Time', kind: 'people', tags: ['shady'], gamble: true, scene: 'A calendar with the weekends torn off', joke: 'Sleep has been moved to the next sprint.',
-    desc: 'All products earn 25% more this quarter. One of your people burns out. −8 morale.',
+    desc: '+2.5 Hype this quarter. One of your people burns out. −8 morale.',
     combo: { after: 'rest', desc: 'Nobody burns out.' },
-    run: (g, _, combo) => { g.all(0.25, NOW); if (!combo) g.burn(g.anyone()); g.morale(-8); },
+    run: (g, _, combo) => { g.hype(2.5, NOW); if (!combo) g.burn(g.anyone()); g.morale(-8); },
   },
   mentorship: {
     name: 'Mentorship Program', kind: 'people', cost: 1.5, tags: ['rules'], scene: 'A tall person handing a very small person a very large binder',
@@ -215,19 +215,19 @@ export const ACTIONS = {
   },
   tk_factory: {
     cls: 'technoking', name: 'Sleep at the Factory', kind: 'people', tags: ['stunts'], scene: 'A sleeping bag on a conveyor belt', joke: 'You sleep on the factory floor. The floor was in use.',
-    desc: 'All products earn 20% more this quarter. −8 morale.',
-    run: (g) => { g.all(0.2, NOW); g.morale(-8); },
+    desc: '+2 Hype this quarter. −8 morale.',
+    run: (g) => { g.hype(2, NOW); g.morale(-8); },
   },
 
   // =============================================================== company
   aitraining: {
     name: 'AI Training', kind: 'company', cost: 3, tags: ['gadgets', 'cuts'], scene: 'A robot teaching a class of two nervous people', joke: "A two-day course taught by the thing it's about.",
-    desc: (g) => `All products earn 15% more, all run. ${plus(-Math.round(g.s.headcount * 0.15))} headcount.`,
-    run: (g) => { g.all(0.15); g.heads(-g.s.headcount * 0.15); g.count('aitraining'); },
+    desc: (g) => `+1.5 Hype, all run. ${plus(-Math.round(g.s.headcount * 0.15))} headcount.`,
+    run: (g) => { g.hype(1.5); g.heads(-g.s.headcount * 0.15); g.count('aitraining'); },
   },
   layoffs: {
     name: 'Layoffs', kind: 'company', tags: ['cuts'], scene: 'A family photo with several people cut out of it', joke: 'We are a family. This is a smaller family.',
-    desc: (g) => `−${Math.round(g.s.headcount * 0.2)} headcount, and their pay. ${signed(g.slice(0.12))} this quarter. −10 morale.`,
+    desc: (g) => `−${Math.round(g.s.headcount * 0.2)} headcount, and their pay. ${revenue(g.slice(0.12))} this quarter. −10 morale.`,
     combo: { after: 'rules', desc: 'No morale lost.' },
     run: (g, _, combo) => { g.earn(g.slice(0.12), 'Layoffs'); g.layoff(g.s.headcount * 0.2, { morale: combo ? 0 : 10 }); },
   },
@@ -242,11 +242,11 @@ export const ACTIONS = {
   },
   raise: {
     name: 'Raise a Round', kind: 'company', tags: ['money'], scene: 'An investor handing over a bag of money with a very long string on it', joke: 'They love the vision. They have asked for most of it.',
-    desc: (g) => `+${fmt(g.worth(7))} cash. Every Target from now on is 6% higher.`, run: (g) => { g.cash(g.worth(7)); g.s.targetMult = r2(g.s.targetMult * 1.06); },
+    desc: (g) => `+${fmt(g.worth(5))} cash. Every Target from now on is 6% higher.`, run: (g) => { g.cash(g.worth(5)); g.s.targetMult = r2(g.s.targetMult * 1.06); },
   },
   corners: {
     name: 'Cut Corners', kind: 'company', tags: ['shady'], scene: 'An office building that has become perfectly round', joke: 'The building is now round. It passed inspection by phone.',
-    desc: 'All products earn 10% more, all run. +12% Skeleton risk.', run: (g) => { g.all(0.1); g.skeletons(12); },
+    desc: '+1 Hype, all run. +12% Skeleton risk.', run: (g) => { g.hype(1); g.skeletons(12); },
   },
   lobby: {
     name: 'Lobby Congress', kind: 'company', cost: 1, tags: ['shady', 'money'], scene: 'A senator reading a cheque with tears in his eyes', joke: 'The senator found our argument moving, and moved it to his account.',
@@ -254,9 +254,9 @@ export const ACTIONS = {
   },
   accounting: {
     name: 'Accounting Magic', kind: 'company', tags: ['shady', 'rules'], scene: 'A magician pulling a spreadsheet out of a hat', joke: 'The revenue is real. The month is more of a suggestion.',
-    desc: (g) => `${signed(g.slice(0.3))} this quarter. The same comes off next quarter. +8% Skeleton risk.`,
+    desc: (g) => `${revenue(g.slice(0.3))} this quarter. The same comes off next quarter. +8% Skeleton risk.`,
     combo: { after: 'shady', desc: 'Only half comes off next quarter.' },
-    run: (g, _, combo) => { const amount = g.slice(0.3); g.earn(amount, 'Accounting Magic'); g.skeletons(8); later(g, 'accounting', 1, { amount: combo ? r2(amount / 2) : amount }); },
+    run: (g, _, combo) => { const amount = g.slice(0.3); g.earn(amount, 'Accounting Magic'); g.skeletons(8); later(g, 'accounting', 1, { amount: combo ? Math.round(amount / 2) : amount }); },
     later(g, x) { g.earn(-x.amount, 'Accounting Magic'); g.log('Last quarter would like its money back.', 'bad'); },
   },
   techdebt: {
@@ -280,11 +280,11 @@ export const ACTIONS = {
   },
   pingpong: {
     name: 'Culture Initiative', kind: 'company', tags: ['rest', 'money'], scene: 'A ping-pong table being lowered into a room where it does not fit', joke: 'Morale is measured in table tennis. The table is measured in square feet.',
-    desc: '+4 morale every quarter, all run. Costs $0.3M a quarter.', can: (g) => g.s.moraleDrift < 8 || 'There is no floor left', run: (g) => { g.s.moraleDrift += 4; g.s.flatPay = r2(g.s.flatPay + 0.3); g.morale(4); },
+    desc: '+4 morale every quarter, all run. Costs $15K Revenue a quarter.', can: (g) => g.s.moraleDrift < 8 || 'There is no floor left', run: (g) => { g.s.moraleDrift += 4; g.s.flatPay = g.s.flatPay + 15; g.morale(4); },
   },
   fourday: {
     name: 'Four-Day Week', kind: 'company', tags: ['rest'], scene: 'A calendar with Friday cut out and somebody asleep in the hole', joke: 'Friday has been let go. It was not a culture fit.',
-    desc: '+20 morale. All products earn 6% less, all run.', run: (g) => { g.morale(20); g.all(-0.06); },
+    desc: '+20 morale. −1 Hype, all run.', run: (g) => { g.morale(20); g.hype(-1); },
   },
   rebrand: {
     name: 'Rebrand', kind: 'company', cost: 1.5, tags: ['stunts', 'money'], scene: 'Two men carrying a logo that is the old logo, slightly tilted', joke: 'The new logo is the old logo, leaning. It tested as "forward."',
@@ -292,7 +292,7 @@ export const ACTIONS = {
     run: (g, _, combo) => { g.s.rep = Math.min(g.cls.repCap || 100, 60); if (combo) g.skeletons(-15); },
   },
   movehq: {
-    name: 'Move the Headquarters', kind: 'company', tags: ['shady'], scene: 'A tall office building squeezed into a small mailbox', joke: 'The company now lives in a mailbox in Delaware. The commute is hard to describe.',
+    name: 'Move the Headquarters', kind: 'company', tags: ['shady', 'cuts'], scene: 'A tall office building squeezed into a small mailbox', joke: 'The company now lives in a mailbox in Delaware. The commute is hard to describe.',
     desc: 'Headcount costs 20% less, all run. +10% Skeleton risk. −6 morale.', run: (g) => { g.s.headPay = r2(g.s.headPay * 0.8); g.skeletons(10); g.morale(-6); },
   },
   mascot: {
@@ -306,21 +306,21 @@ export const ACTIONS = {
   },
   meetingfree: {
     name: 'Meeting-Free Monday', kind: 'company', tags: ['rest'], scene: 'An empty meeting room on Monday, and an extremely full one on Sunday', joke: 'The meetings have been moved to Sunday.',
-    desc: 'All products earn 12% more this quarter. +3 morale.', combo: { after: 'rest', desc: 'They earn 25% more this quarter instead.' },
-    run: (g, _, combo) => { g.all(combo ? 0.25 : 0.12, NOW); g.morale(3); },
+    desc: '+1.2 Hype this quarter. +3 morale.', combo: { after: 'rest', desc: '+2.5 Hype this quarter instead.' },
+    run: (g, _, combo) => { g.hype(combo ? 2.5 : 1.2, NOW); g.morale(3); },
   },
   pk_party: {
     cls: 'pivot', name: 'Launch Party', kind: 'company', cost: 1, tags: ['stunts', 'money'], scene: 'An ice sculpture of the CEO, melting onto a buffet', joke: 'The ice sculpture is of you. It lasted longer than the product.',
-    desc: '+25 Hype. +4 morale.', run: (g) => { g.meter(25); g.morale(4); },
+    desc: '+25 Buzz. +4 morale.', run: (g) => { g.meter(25); g.morale(4); },
   },
   pk_ted: {
     cls: 'pivot', name: 'TED Talk', kind: 'company', tags: ['stunts'], scene: 'A man in a turtleneck on a round red carpet with nothing on the slide', joke: '18 minutes, one turtleneck, no numbers.',
-    desc: '+15 Hype. +6 rep. +5% Skeleton risk.', combo: { after: 'stunts', desc: '+30 Hype instead.' },
+    desc: '+15 Buzz. +6 rep. +5% Skeleton risk.', combo: { after: 'stunts', desc: '+30 Buzz instead.' },
     run: (g, _, combo) => { g.meter(combo ? 30 : 15); g.rep(6); g.skeletons(5); },
   },
   tk_coin: {
     cls: 'technoking', name: 'Pump a Meme Coin', kind: 'company', tags: ['stunts', 'shady'], gamble: true, scene: 'A dog on a gold coin, looking for the exit', joke: 'It is backed by a dog. The dog has sold.',
-    desc: (g) => `50%: ${signed(g.slice(0.5))} this quarter. 50%: +20 Heat.`,
+    desc: (g) => `50%: ${revenue(g.slice(0.5))} this quarter. 50%: +20 Heat.`,
     run: (g) => { if (g.luck(0.5)) { g.earn(g.slice(0.5), 'Pump a Meme Coin'); g.log('The coin went up. You were asleep. You have called it a strategy.', 'good'); } else { g.meter(20); g.log('The coin went down. The dog has a lawyer.', 'bad'); } },
   },
   pa_dinner: {
@@ -352,35 +352,33 @@ function star(g, lvl) {
   g.log(`${e.name} has joined.`, 'good', 'ui:hire');
 }
 
-/** One more for the hand: something that can be played, and likes what's already in it. */
-function draw(g, kind, hand, not = []) {
+/** One more for the hand: something that can be played. */
+function draw(g, hand, not = []) {
   const { s } = g;
   const pool = Object.keys(ACTIONS).filter((id) => {
     const a = ACTIONS[id];
-    if (a.kind !== kind || (a.cls && a.cls !== s.classId) || hand.some((o) => o.id === id) || not.includes(id)) return false;
+    if ((a.cls && a.cls !== s.classId) || hand.some((o) => o.id === id) || not.includes(id)) return false;
     if (a.target && !g.targetsOf(a).length) return false;
     return !a.can || a.can(g) === true;
   });
   if (!pool.length) return null;
   const fits = (x) => hand.some((o) => setsUp(ACTIONS[o.id], ACTIONS[x]) || setsUp(ACTIONS[x], ACTIONS[o.id])); // Combos have to turn up to be planned
-  return { id: g.weightedPick(pool, (x) => (ACTIONS[x].cls ? 1.8 : 1) * (fits(x) ? 2.5 : 1) * ((s.lastOffers || []).includes(x) ? 0.25 : 1)) };
+  return { id: g.weightedPick(pool, (x) => (ACTIONS[x].cls ? 1.8 : 1) * (fits(x) ? 1.5 : 1) * ((s.lastOffers || []).includes(x) ? 0.25 : 1)) };
 }
-const HAND = ['product', 'people', 'company'];
-/** This quarter's hand: as many as you can play, one of each kind first. What you held comes on top. */
+/** This quarter's hand. What you held comes on top. */
 export function dealActions(g, held = []) {
   const { s } = g;
   const hand = held.map((o) => ({ id: o.id, kept: true }));
-  const n = s.apMax + s.extraOffers + (s.people.some((e) => g.can(e, 'organizer')) ? 1 : 0);
-  for (let i = 0; i < n; i++) { const o = draw(g, HAND[i % 3], hand); if (o) hand.push(o); }
+  const n = g.handSize;
+  for (let i = 0; i < n; i++) { const o = draw(g, hand); if (o) hand.push(o); }
   s.offers = hand;
   s.lastOffers = hand.map((o) => o.id);
 }
-/** Another Action in place of this one, of any kind. */
-export function redraw(g, i) {
+/** Other Actions in place of these. None of the ones you turned down comes back right away. */
+export function redraw(g, which) {
   const { offers } = g.s;
-  const old = offers[i].id;
-  offers[i] = draw(g, g.pick(HAND), offers.filter((o, k) => k !== i), [old]) || offers[i];
-  g.s.lastOffers.push(offers[i].id);
+  const old = which.map((i) => offers[i].id);
+  which.forEach((i) => { offers[i] = draw(g, offers.filter((o, k) => k !== i), old) || offers[i]; g.s.lastOffers.push(offers[i].id); });
 }
 /** Who's at the door after a quarter: two from outside, and one who steps out of the headcount. */
 export function rollRecruits(g) {
@@ -388,7 +386,7 @@ export function rollRecruits(g) {
   for (let i = 0; i < 2; i++) { const e = candidate(g, i === 0); if (e) out.push(e); }
   const own = stepUp(g);
   if (own) out.push(own);
-  g.s.recruits = out;
+  return out;
 }
 /** What people saved as Vice President before there were skills were best at. */
 const OLD_JOBS = { maker: 'tech', seller: 'sales', keeper: 'ops', talker: 'sales' };

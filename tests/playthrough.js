@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Plays one full run per CEO by tapping real buttons on an emulated iPhone 13. Fails on console errors, a stuck
+// Plays one full run per CEO by tapping real buttons on an emulated iPhone 13, held sideways. Fails on console errors, a stuck
 // screen, or a reload that loses the run. Also checks that opening a test link leaves the saved run alone.
 // These taps are not clever and lose early, so each CEO also continues a run the smart bot brought to Q6, through Q8.
 import { openBrowser } from './browser.js';
@@ -35,6 +35,7 @@ async function play(ceo, from = null) {
     await page.goto(`${base}index.html`);
   } else {
     await page.goto(`${base}index.html?seed=browser&ceo=${ceo}`);
+    await page.locator(`.ceo-tab[data-id=${ceo}]`).tap();
     await page.locator(`[data-act=start][data-cls=${ceo}]`).tap();
   }
   const saved = () => page.evaluate(() => localStorage.getItem('ceo-sim-save-v1'));
@@ -43,10 +44,11 @@ async function play(ceo, from = null) {
   const once = (what, n = 1) => { const k = `${JSON.parse(last || '{}').quarter}:${what}`; seen[k] = (seen[k] || 0) + 1; return seen[k] <= n; }; // so many times a quarter
   const seen = {};
   // the first thing a player could tap, in the order they'd need it. A number: at most so often a quarter.
-  const SHEET = ['.sheet [data-act=hold]|1', '.sheet .on-ball.right|1', '.sheet [data-act=vetoaction]:not(:disabled)|1', '.sheet [data-act=target]:not(.on)|1', '.sheet .primary[data-act]:not(:disabled)|9', '.sheet [data-act=launch]:not(:disabled)|1', '.sheet [data-act=relaunch]:not(:disabled)|1', '.sheet [data-act=move]:not(:disabled)|2', '.sheet [data-act=close].sheet-x'];
-  const PAGE = ['[data-act=skip]', '[data-act=answer]:not(:disabled)', '[data-act=read]', '[data-act=promote]', '.recruit|2', '[data-act=pass]', '[data-act=banishing]:not(:disabled)|1', '[data-act=banish]', '[data-act=agenda]:nth-child(2)', '[data-act=argue]:not(:disabled)', '[data-act=pitch]:not(:disabled)', '[data-act=concede]', '[data-act=leaveboard]', '[data-act=perk]',
-    '.perk-chip.ready|2', '.prod-new|1', '.prod-pic|2', '.mate.none|1', '.mate[data-kind=person]|2', '.ball[data-act]|1', '.offer.power:not(.no)|1', '.hand-one:not(.done):not(.no)|4', '[data-act=run]'];
-  while (!(await has('.over')) && taps < 500) {
+  const SHEET = ['.sheet-action [data-act=hold]|1', '.sheet .on-ball.right|1', '.sheet [data-act=target]:not(.on)|1', '.sheet-sale [data-act=banish]:not(:disabled)|1', '.sheet [data-act=raise]:not(:disabled)|1', '.sheet [data-act=moveperk]:not(:disabled)|1', '.sheet-perk .danger[data-act=sellperk]', '.sheet-perk [data-act=sellperk]|1',
+    '.sheet .primary[data-act]:not(:disabled)|19', '.sheet [data-act=launch]:not(:disabled)|1', '.sheet [data-act=relaunch]:not(:disabled)|1', '.sheet [data-act=move]:not(:disabled)|2', '.sheet [data-act=close].sheet-x'];
+  const PAGE = ['[data-act=skip]', '[data-act=answer]:not(:disabled)', '[data-act=read]', '[data-act=promote]', '[data-act=swap]:not(:disabled)', '[data-act=mark]:not(.marked)|2', '.ware.is-recruit:not(.sold):not(.no)|1', '.ware.is-sale:not(.sold):not(.no)|2', '.ware.is-expense:not(.sold):not(.no)|1', '[data-act=reroll]:not(:disabled)|1', '[data-act=leaveshop]', '[data-act=agenda]:nth-child(2)', '[data-act=argue]:not(:disabled)', '[data-act=pitch]:not(:disabled)', '[data-act=concede]', '[data-act=leaveboard]', '[data-act=perk]',
+    '.side-target|1', '.slot.ready|2', '.slot[data-act]|3', '.prod-new|1', '.prod-mid|2', '.mate.none|1', '.mate[data-kind=person]|2', '[data-act=swapping]:not(:disabled)|1', '.note.is-ball|1', '.score|1', '.power:not(.no)|1', '.hand-one:not(.done):not(.no)|4', '[data-act=run]'];
+  while (!(await has('.over')) && taps < 900) {
     let tapped = '';
     for (const step of (await has('.sheet')) ? SHEET : PAGE) {
       const [sel, n] = step.split('|');
@@ -60,9 +62,10 @@ async function play(ceo, from = null) {
     taps++; used.add(tapped);
     if (watching) { // the pivot watches one whole quarter and leads it, instead of skipping
       const before = await saved();
+      if (!(await has('.counting'))) continue; // something else came up first
       for (let i = 0; i < 10; i++) await page.locator('.tap-btn').tap();
       if ((await saved()) !== before) problems.push(`${ceo}: the quarter was saved before it was over`);
-      await page.waitForSelector('.stage', { state: 'detached', timeout: 30000 });
+      await page.waitForSelector('.counting', { state: 'detached', timeout: 30000 });
       led += 10;
       const { report } = JSON.parse(await saved());
       if (report) { used.add('led a quarter'); if (report.taps !== led) problems.push(`${ceo}: tapped ${led} times, ${report.taps} counted`); }
@@ -73,7 +76,7 @@ async function play(ceo, from = null) {
     if (same > 30) { problems.push(`${ceo}: stuck on ${tapped}`); break; }
     if (!reloaded && JSON.parse(now)?.quarter === 2 && JSON.parse(now).phase === 'plan') {
       reloaded = true;
-      await page.goto(`${base}index.html?test=perk&ceo=emperor&q=5`); // a test link in the middle of a run
+      await page.goto(`${base}index.html?test=draft&ceo=emperor`); // a test link in the middle of a run
       await page.locator('[data-act=perk]').first().tap();
       await page.goto(`${base}index.html`);
       if ((await saved()) !== now) problems.push(`${ceo}: the saved run changed after opening a test link and reloading`);
@@ -96,7 +99,7 @@ async function collection() {
   await page.goto(`${base}index.html`);
   await page.locator('[data-act=view][data-id=collection]').tap();
   let n = 0;
-  for (const shelf of ['person', 'product', 'perk', 'action']) {
+  for (const shelf of ['person', 'product', 'perk', 'expense', 'action']) {
     await page.locator(`[data-act=shelf][data-id=${shelf}]`).tap();
     const tiles = await page.locator('.tile').count();
     for (let i = 0; i < tiles; i++) {
@@ -115,7 +118,7 @@ async function collection() {
 
 const CEOS = ['pivot', 'emperor', 'technoking', 'patriarch'];
 await Promise.all([collection(), ...CEOS.map((c) => play(c)), ...CEOS.map((c) => play(c, lateRun(c)))]);
-for (const need of ['led a quarter', '[data-act=skip]', '[data-act=perk]', '[data-act=promote]', '.recruit|2', '[data-act=banish]', '.sheet .on-ball.right|1', '.sheet [data-act=hold]|1', '[data-act=agenda]:nth-child(2)', '[data-act=argue]:not(:disabled)', '[data-act=leaveboard]', '.sheet [data-act=launch]:not(:disabled)|1', '.sheet [data-act=relaunch]:not(:disabled)|1', '.sheet [data-act=move]:not(:disabled)|2', '.offer.power:not(.no)|1', '.hand-one:not(.done):not(.no)|4', '.perk-chip.ready|2']) if (!used.has(need)) problems.push(`no run ever used ${need}`);
+for (const need of ['led a quarter', '[data-act=skip]', '[data-act=perk]', '[data-act=promote]', '[data-act=leaveshop]', '[data-act=swap]:not(:disabled)', '[data-act=reroll]:not(:disabled)|1', '.ware.is-recruit:not(.sold):not(.no)|1', '.ware.is-sale:not(.sold):not(.no)|2', '.ware.is-expense:not(.sold):not(.no)|1', '.sheet-sale [data-act=banish]:not(:disabled)|1', '.sheet [data-act=raise]:not(:disabled)|1', '.sheet [data-act=moveperk]:not(:disabled)|1', '.sheet-perk .danger[data-act=sellperk]', '.sheet .on-ball.right|1', '.sheet-action [data-act=hold]|1', '[data-act=agenda]:nth-child(2)', '[data-act=argue]:not(:disabled)', '[data-act=leaveboard]', '.sheet [data-act=launch]:not(:disabled)|1', '.sheet [data-act=relaunch]:not(:disabled)|1', '.sheet [data-act=move]:not(:disabled)|2', '.power:not(.no)|1', '.hand-one:not(.done):not(.no)|4', '.slot.ready|2']) if (!used.has(need)) problems.push(`no run ever used ${need}`);
 // A seed has to mean the same game everywhere, so play some in Node and in the browser and compare where they end up.
 const sameSeed = async (root) => {
   const { playRun, POLICIES } = await import(`${root}tests/policies.js`);

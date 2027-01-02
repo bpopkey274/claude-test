@@ -67,11 +67,11 @@ jobs:
           {
             echo "<!-- phone-screenshots -->"
             echo "### Phone screenshots"
-            echo "Emulated iPhone 13, latest push. Tap one to zoom."
+            echo "Emulated iPhone 13 held sideways, latest push. Tap one to zoom."
             echo
             for f in shots/*.png; do
               n=$(basename "$f" .png)
-              echo "<details><summary>$n</summary><img width=\"390\" src=\"https://raw.githubusercontent.com/$REPO/$SHA/pr-$PR/$n.png\"></details>"
+              echo "<details><summary>$n</summary><img width=\"750\" src=\"https://raw.githubusercontent.com/$REPO/$SHA/pr-$PR/$n.png\"></details>"
             done
           } > body.md
           id=$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" --jq '[.[] | select(.body | startswith("<!-- phone-screenshots -->"))][0].id // empty')

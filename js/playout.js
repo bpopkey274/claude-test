@@ -1,21 +1,17 @@
-// When things happen while a stretch of the quarter plays out: from one stop to the next. It takes s.seg (engine.js) and
-// spreads the money over the weeks; the total always ends where the rules say. No DOM in here, so the evals can check
-// that. js/results.js draws it.
-import { WEEKS } from './engine.js';
+// How long the count takes: when each step goes off, in milliseconds. It starts slow enough to read and gets faster.
+// No DOM, no randomness.
+const FIRST = 420;  // the first step
+const LAST = 130;   // what a step speeds up to
+const MOST = 9000;  // a company with everything in it doesn't take longer than this
+export const TOTAL_MS = 1300;   // Revenue and Hype become profit, up to the Target or not
+export const VERDICT_MS = 1500;
 
-export { WEEKS };
-export const WEEK_MS = 780;
-export const INTRO_MS = 500;
-export const VERDICT_MS = 2200;
-const BILLS_AT = 0.62; // the bills arrive in one envelope per stretch
-const MAX_MOMENTS = 4;
-
-/** `pay`: what headcount and people cost in this stretch, `seg.moments`: one-offs, which land right at the start. */
-export function playout(seg, pay = 0) {
-  const change = seg.end - seg.start;
-  const moments = seg.moments.slice(0, MAX_MOMENTS).map((m, i) => ({ ...m, at: 0.05 + 0.1 * i }));
-  const extra = moments.reduce((a, m) => a + m.amount, 0);
-  const steady = change - extra + pay; // everything else comes in day by day
-  const total = (k) => seg.start + steady * k + moments.reduce((a, m) => a + (m.at <= k ? m.amount : 0), 0) - (k >= BILLS_AT ? pay : 0);
-  return { moments, bills: pay > 0 ? [{ at: BILLS_AT, amount: -pay }] : [], total, run: Math.max(1200, (seg.to - seg.from) * WEEK_MS) };
+/** When each of `n` steps goes off, and when they're all done. */
+export function playout(n) {
+  const gaps = Array.from({ length: n }, (_, i) => Math.max(LAST, FIRST * 0.93 ** i));
+  const sum = gaps.reduce((a, b) => a + b, 0);
+  const squeeze = Math.min(1, MOST / Math.max(1, sum));
+  let at = 0;
+  const times = gaps.map((g) => { at += g * squeeze; return Math.round(at); });
+  return { times, end: Math.round(at + 350) };
 }

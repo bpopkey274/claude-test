@@ -1,18 +1,22 @@
-// Perks: permanent bonuses for the run. You pick one of three before Q1, and one more after every quarter, hit or miss.
+// Perks: what your build is made of. You start with one of three, and buy the rest in the shop. There are five slots, and at the
+// end of a quarter they go off from left to right, so a + belongs to the left of an ×.
 //   joke    the memo line, deadpan (docs/voice.md)
 //   desc    what it does, plain and exact
 //   style   which playstyle it belongs to (docs/design.md). Perks from a playstyle you already have are offered more often.
-//   tiers   optional: the number it works with when you've picked it once, twice (Rare) and three times (Epic)
+//   tiers   optional: the number it works with when you've bought it once, twice (Rare) and three times (Epic)
+//   score   optional: what it does to the count at the end of a quarter: { hype: n } adds, { x: n } multiplies, { rev: n } adds
+//           Revenue in thousands. Empty means it has nothing to say this time.
+//   cost    in $M, when it isn't the usual 5 (7 for a Duo Perk)
 //   duo     two playstyles: it's only offered once you have a Perk from both
-//   apply   runs once, when you pick it
+//   apply   runs once, when you get it. Anything that should stop when you sell it is not in here
 //   status  optional: what it's doing right now, shown when you tap it
 //   use     optional: a button you can press once a quarter, in the Plan: { label, target, ok, can(g) -> true | why not, run }
-// What a Perk does to earnings is in bonuses() in engine.js if it's in %, and in multipliers() if it has an ×. Each playstyle
-// has one Perk with an ×: % add up, but an × multiplies everything, so that one is what a build is built around. The rest is where it happens: layoff(), kill(), relaunch().
+// Each playstyle has one Perk with an ×, and that one is what a build is built around. What a Perk does outside the count is where
+// it happens in engine.js: layoff(), kill(), relaunch().
 import { stageOf, productName } from './products.js';
 import { MAX_PEOPLE } from './people.js';
 import { dealActions } from './actions.js';
-import { signed } from './util.js';
+import { r1, revenue, hype } from './util.js';
 
 export const STYLES = {
   axe: { name: 'The Axe', idea: 'Headcount is a number. It can go down.' },
@@ -35,14 +39,14 @@ export const PERKS = {
     name: 'Scapegoat Program', style: 'axe', scene: 'A goat in a suit carrying a cardboard box of desk things',
     joke: 'He has resigned from eleven companies this year. Excellent references.',
     tiers: [1.03, 1.045, 1.06],
-    desc: tiered('scapegoat', (v) => `All products earn ×${v} for every 20 people you have laid off this run.`),
+    desc: tiered('scapegoat', (v) => `×${v} Hype for every 20 people you have laid off this run.`), score: (g) => ({ x: g.goats }),
     status: (g) => `${g.s.fired} laid off: ×${times(g.goats)}.`,
   },
   severance: {
     name: 'Severance Package', style: 'axe', scene: 'A cardboard parcel with two legs in dress shoes sticking out',
     joke: 'We thank Greg for his service. Greg ships Tuesday.',
-    desc: "Laying off 20 people pays 10% of a quarter's product money, up to 30% a quarter.",
-    status: (g) => `${signed(g.slice(0.1))} for 20 people right now.`,
+    desc: "Laying off 20 people pays 10% of a quarter's Revenue, up to 30% a quarter.",
+    status: (g) => `${revenue(g.slice(0.1))} for 20 people right now.`,
   },
   openfloor: {
     name: 'Open Floor Plan', style: 'axe', scene: 'An office with a trapdoor open where a desk used to be',
@@ -56,22 +60,22 @@ export const PERKS = {
     name: 'Skeleton Crew', style: 'closet', scene: 'A skeleton wearing an office lanyard and badge',
     joke: 'Low salary, no lunch breaks, knows where everything is buried.',
     tiers: [1.05, 1.08, 1.11],
-    desc: tiered('skeletoncrew', (v) => `All products earn ×${v} for every 10% of Skeleton risk.`),
+    desc: tiered('skeletoncrew', (v) => `×${v} Hype for every 10% of Skeleton risk.`), score: (g) => ({ x: g.power('skeletoncrew') ** (g.s.skeletons / 10) }),
     status: (g) => `×${times(g.power('skeletoncrew') ** (g.s.skeletons / 10))} right now.`,
   },
   badpress: {
     name: 'No Such Thing as Bad Press', style: 'closet', scene: 'A CEO giving a thumbs up in front of a burning headquarters',
     joke: 'The photo tested very well with men aged 18 to 34.',
     tiers: [0.45, 0.7, 1],
-    desc: tiered('badpress', (v) => `When a scandal hits, earn ${Math.round(v * 100)}% of a quarter's product money on the spot.`),
-    status: (g) => `${Math.round(g.s.skeletons)}% chance of a scandal. It would pay ${signed(g.slice(g.power('badpress')))}.`,
+    desc: tiered('badpress', (v) => `When a scandal hits, earn ${Math.round(v * 100)}% of a quarter's Revenue on the spot.`),
+    status: (g) => `${Math.round(g.s.skeletons)}% chance of a scandal. It would pay ${revenue(g.slice(g.power('badpress')))}.`,
   },
   shredder: {
     name: 'Chief Shredding Officer', style: 'closet', scene: 'A paper shredder in a tie at the head of a boardroom table',
     joke: 'He attended every meeting. There are no minutes.',
     tiers: [0.2, 0.3, 0.4],
-    desc: tiered('shredder', (v) => `Once a quarter: turn 15% of Skeleton risk into ${Math.round(v * 100)}% of a quarter's product money.`),
-    status: (g) => `It would pay ${signed(g.slice(g.power('shredder')))} right now.`,
+    desc: tiered('shredder', (v) => `Once a quarter: turn 15% of Skeleton risk into ${Math.round(v * 100)}% of a quarter's Revenue.`),
+    status: (g) => `It would pay ${revenue(g.slice(g.power('shredder')))} right now.`,
     use: { label: 'Shred', can: (g) => g.s.skeletons >= 15 || 'Needs 15% Skeleton risk', run: (g) => { g.skeletons(-15); g.earn(g.slice(g.power('shredder')), 'Chief Shredding Officer'); g.log('Several boxes are no longer boxes.', 'good'); } },
   },
   // ---------------------------------------------------------------- The Tiny Team
@@ -79,7 +83,7 @@ export const PERKS = {
     name: 'Wearing Many Hats', style: 'tiny', scene: 'One man wearing a tower of nine different hats',
     joke: 'He is also the fire marshal. There has been a fire.',
     tiers: [1.06, 1.09, 1.12],
-    desc: tiered('hats', (v) => `All products earn ×${v} for every one of your ${MAX_PEOPLE} people you don't have.`),
+    desc: tiered('hats', (v) => `×${v} Hype for every one of your ${MAX_PEOPLE} people you don't have.`), score: (g) => ({ x: g.power('hats') ** (MAX_PEOPLE - g.s.people.length) }),
     status: (g) => `${MAX_PEOPLE - g.s.people.length} empty: ×${times(g.power('hats') ** (MAX_PEOPLE - g.s.people.length))}.`,
   },
   lonewolf: {
@@ -105,7 +109,7 @@ export const PERKS = {
     name: 'The Hamster Wheel', style: 'candle', scene: 'Three hamsters in lanyards running in a wheel wired to the servers',
     joke: 'Renewable energy. The hamsters have asked what "renewable" means.',
     tiers: [1.2, 1.3, 1.4],
-    desc: tiered('hamster', (v) => `All products earn ×${v}. Every quarter, one of your people burns out.`),
+    desc: tiered('hamster', (v) => `×${v} Hype. Every quarter, one of your people burns out.`), score: (g) => ({ x: g.power('hamster') }),
   },
   nappods: {
     name: 'Nap Pods', style: 'candle', scene: 'An open coffin with a pillow, a USB port and a company logo',
@@ -122,15 +126,15 @@ export const PERKS = {
   ribbon: {
     name: 'Ribbon Cutting', style: 'relaunch', scene: 'Enormous gold scissors about to cut a very small ribbon',
     joke: 'The scissors cost more than the product. The scissors are the product.',
-    tiers: [0.75, 1.1, 1.5],
-    desc: tiered('ribbon', (v) => `Products in Launch earn ${Math.round(v * 100)}% more.`),
+    tiers: [3, 5, 7], score: (g) => ({ hype: g.power('ribbon') * g.s.products.filter((p) => stageOf(p) === 'launch').length }),
+    desc: tiered('ribbon', (v) => `+${v} Hype for every product in Launch.`),
     status: (g) => { const p = g.s.products.filter((x) => stageOf(x) === 'launch'); return p.length ? `Helping ${names(p)}.` : 'Nothing is in Launch.'; },
   },
   sequel: {
     name: 'The Sequel Department', style: 'relaunch', scene: 'A cinema poster of a toaster with a very large number 4',
     joke: 'They have written parts five to nine. They are waiting for part two to fail.',
     tiers: [1.06, 1.08, 1.1],
-    desc: tiered('sequel', (v) => `All products earn ×${v} for every relaunch from now on.`),
+    desc: tiered('sequel', (v) => `×${v} Hype for every relaunch from now on.`), score: (g) => ({ x: g.power('sequel') ** (g.s.perkData.sequels || 0) }),
     status: (g) => `×${times(g.power('sequel') ** (g.s.perkData.sequels || 0))} right now.`,
   },
   // ---------------------------------------------------------------- The Graveyard
@@ -138,14 +142,14 @@ export const PERKS = {
     name: 'Estate Sale', style: 'graveyard', scene: 'A gravestone with a price tag hanging from it',
     joke: 'Everything must go. It has gone. Everything else must go.',
     tiers: [0.25, 0.4, 0.6],
-    desc: tiered('wake', (v) => `Killing a product pays ${Math.round(v * 100)}% of a quarter's product money.`),
-    status: (g) => `The next one pays ${signed(g.slice(g.power('wake')))}.`,
+    desc: tiered('wake', (v) => `Killing a product pays ${Math.round(v * 100)}% of a quarter's Revenue.`),
+    status: (g) => `The next one pays ${revenue(g.slice(g.power('wake')))}.`,
   },
   uncancelled: {
     name: 'Nobody Cancelled', style: 'graveyard', scene: 'A ghost at a kitchen table, opening a monthly bill',
     joke: 'The product is gone. The subscription is thriving.',
     tiers: [1.08, 1.1, 1.12],
-    desc: tiered('uncancelled', (v) => `All products earn ×${v} for every product in your graveyard.`),
+    desc: tiered('uncancelled', (v) => `×${v} Hype for every product in your graveyard.`), score: (g) => ({ x: g.power('uncancelled') ** g.s.graveyard.length }),
     status: (g) => `×${times(g.power('uncancelled') ** g.s.graveyard.length)} right now.`,
   },
   compost: {
@@ -169,18 +173,18 @@ export const PERKS = {
   awake: {
     name: 'The Last One Awake', duo: ['tiny', 'candle'], scene: 'One wide-eyed person at midnight behind a wall of empty coffee cups',
     joke: 'She is four departments. Two of them are not speaking.',
-    desc: 'With 4 people or fewer, all products earn ×1.25 for every one of them who is burned out.',
+    desc: 'With 4 people or fewer, ×1.25 Hype for every one of them who is burned out.', score: (g) => ({ x: g.s.people.length <= 4 ? 1.25 ** g.s.people.filter((e) => g.isOut(e)).length : 1 }),
     status: (g) => `${g.s.people.length} people, ${g.s.people.filter((e) => g.isOut(e)).length} burned out.`,
   },
   offbooks: {
     name: 'Off the Books', duo: ['closet', 'candle'], scene: 'A second, smaller ledger hidden inside a hollowed-out ledger',
     joke: 'The overtime does not exist. It has been a very good year for it.',
-    desc: "Whenever someone burns out, you get 15% of a quarter's product money in cash.",
+    desc: 'Whenever someone burns out, you get $1.0M cash.',
   },
   defense: {
     name: 'The Rebrand Defense', duo: ['closet', 'relaunch'], scene: 'A product in a fake moustache standing next to its own wanted poster',
     joke: 'The old name is under investigation. The new name has never met it.',
-    desc: "Every relaunch earns 25% of a quarter's product money and adds 8% Skeleton risk.",
+    desc: "Every relaunch earns 25% of a quarter's Revenue and adds 8% Skeleton risk.",
   },
   undead: {
     name: 'Undead Edition', duo: ['relaunch', 'graveyard'], scene: 'A hand reaching out of a grave holding a brand new product box',
@@ -191,12 +195,12 @@ export const PERKS = {
   extra_ap: {
     name: 'Chief of Staff', scene: 'An assistant with six arms, each holding a different phone', weight: 0.7,
     joke: 'She has already read this memo, replied to it and scheduled your regret.',
-    desc: 'Every quarter you draw 1 more Action, and may play 1 more.', apply: (g) => { g.s.apMax += 1; if (g.s.phase === 'draft') g.s.ap += 1; },
+    desc: 'Every quarter you draw 1 more Action, and may play 1 more.', cost: 7,
   },
   bigger_hand: {
     name: 'Strategy Retreat', scene: 'A hand with seven fingers fanning out playing cards',
     joke: 'Three days in a cabin. You came back with more options and fewer directors.',
-    desc: 'Every quarter you draw 2 more Actions to choose from.', apply: (g) => { g.s.extraOffers += 2; },
+    desc: 'Every quarter you draw 2 more Actions to choose from, and get 1 more Swap.',
   },
   prfirm: {
     name: 'PR Firm on Retainer', scene: 'A sheepdog in a blazer herding a flock of reporters',
@@ -211,7 +215,7 @@ export const PERKS = {
   mulligan: {
     name: 'Pivot Deck', scene: 'A slide deck going into a paper shredder and coming out as a new slide deck',
     joke: 'Slide one says the previous strategy was always temporary.',
-    desc: 'Once a quarter: swap your whole hand for a new one.',
+    desc: 'Once a quarter: swap your whole hand for a new one, without using a Swap.',
     use: { label: 'Swap the hand', run: (g) => { dealActions(g); g.log('The strategy deck has been replaced. The old one was a draft. So is this one.', 'info'); } },
   },
   kombucha: {
@@ -222,15 +226,50 @@ export const PERKS = {
   synergy: {
     name: 'Synergy', scene: 'A two-headed employee shaking hands with himself',
     joke: 'Two roles have been combined. Both of them were Dave.',
-    tiers: [0.05, 0.08, 0.12],
-    desc: tiered('synergy', (v) => `Every Action you play also earns ${Math.round(v * 100)}% of what your products make in a quarter.`),
-    status: (g) => `${signed(g.slice(g.power('synergy')))} for each Action right now.`,
+    tiers: [1, 1.5, 2], score: (g) => ({ hype: g.power('synergy') * g.s.played.length }),
+    desc: tiered('synergy', (v) => `+${v} Hype for every Action you played this quarter.`),
+    status: (g) => `+${r1(g.power('synergy') * g.s.played.length)} Hype right now.`,
+  },
+  consultant: {
+    name: 'The Consultant', scene: 'A man in a suit holding up a mirror to a colleague and an invoice to you', cost: 8, weight: 0.8,
+    joke: 'He repeated what she said, in a better jacket.',
+    desc: 'Does to Hype and Revenue what the Perk to its right does.', score: (g) => { const next = g.s.perks[g.s.perks.indexOf('consultant') + 1]; return next ? PERKS[next].score?.(g) || {} : {}; },
+    status: (g) => { const next = g.s.perks[g.s.perks.indexOf('consultant') + 1]; return !next ? 'Nobody is standing to its right.' : PERKS[next].score ? `Agrees with ${PERKS[next].name}.` : `${PERKS[next].name} gives it nothing to repeat.`; },
+  },
+  warchest: {
+    name: 'Rainy Day Fund', scene: 'A piggy bank in a raincoat under a very small umbrella',
+    joke: 'It has been raining since March. We are waiting for a better rain.',
+    tiers: [1, 1.5, 2], desc: tiered('warchest', (v) => `+${v} Hype for every $2M of cash you have, up to $20M.`), score: (g) => ({ hype: g.power('warchest') * Math.floor(Math.max(0, Math.min(20, g.s.cash)) / 2) }),
+    status: (g) => `+${r1(g.power('warchest') * Math.floor(Math.max(0, Math.min(20, g.s.cash)) / 2))} Hype right now.`,
+  },
+  encore: {
+    name: 'Standing Ovation', scene: 'A toaster taking a bow on a stage covered in roses',
+    joke: 'They clapped until the doors were unlocked.',
+    desc: 'Your best product counts twice.', cost: 6, score: (g) => ({ rev: Math.max(0, ...g.s.products.map((p) => g.earns(p))) }),
+  },
+  cleandesk: {
+    name: 'Clean Desk Policy', scene: 'A completely empty office with one pencil in the middle of the floor',
+    joke: 'The desks were the first thing to go.',
+    tiers: [1.25, 1.35, 1.5], desc: tiered('cleandesk', (v) => `×${v} Hype for every Perk slot you leave empty.`), score: (g) => ({ x: g.power('cleandesk') ** g.freeSlots }),
+    status: (g) => `${g.freeSlots} empty: ×${times(g.power('cleandesk') ** g.freeSlots)}.`,
+  },
+  trophycase: {
+    name: 'Trophy Case', scene: 'A glass cabinet full of trophies for the same small achievement',
+    joke: 'The largest one is for the cabinet.',
+    tiers: [1.5, 2.25, 3], desc: tiered('trophycase', (v) => `+${v} Hype for every Target you have beaten this run.`), score: (g) => ({ hype: g.power('trophycase') * g.s.history.filter((x) => x.hit).length }),
+    status: (g) => `+${r1(g.power('trophycase') * g.s.history.filter((x) => x.hit).length)} Hype right now.`,
+  },
+  poster: {
+    name: 'Motivational Poster', scene: 'A framed poster of an eagle carrying away a smaller motivational poster',
+    joke: 'It says TEAMWORK. One person was paid to put it up.',
+    tiers: [1.5, 1.75, 2], desc: tiered('poster', (v) => `×${v} Hype when your Play is a Campaign or The Master Plan.`), score: (g) => ({ x: ['campaign', 'masterplan'].includes(g.play?.id) ? g.power('poster') : 1 }),
+    status: (g) => (['campaign', 'masterplan'].includes(g.play?.id) ? 'It is working.' : 'Nobody has looked at it yet this quarter.'),
   },
   // ---------------------------------------------------------------- one per CEO
   hypeman: {
     name: 'Professional Hype Man', scene: 'A man with a megaphone standing in front of another man with a megaphone', cls: 'pivot',
     joke: 'He introduces you to rooms you are already in.',
-    desc: '+20 Hype now, and Hype fades half as fast.', apply: (g) => g.meter(20),
+    desc: '+20 Buzz now, and Buzz fades half as fast.', apply: (g) => g.meter(20),
   },
   loyal_cfo: {
     name: 'Loyal CFO', scene: 'An old bulldog in a bow tie guarding a stack of ledgers', cls: 'emperor',

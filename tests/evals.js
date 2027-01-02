@@ -27,7 +27,7 @@ import { fileURLToPath } from 'node:url';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { availableParallelism } from 'node:os';
 import { dirname, join } from 'node:path';
-import { Game, MAX_QUARTERS, WEEKS } from '../js/engine.js';
+import { Game, MAX_QUARTERS, WEEKS, HYPE, SLOTS, BUDGET, RAISE } from '../js/engine.js';
 import { CEOS } from '../js/ceos.js';
 import { ACTIONS, setsUp } from '../js/actions.js';
 import { EVENTS, SCANDAL_EVENT } from '../js/content.js';
@@ -35,12 +35,14 @@ import { STAFF_NEWS } from '../js/dramas.js';
 import { PERKS, STYLES } from '../js/perks.js';
 import { PRODUCTS, SKILL_IDS, LINES, stageOf } from '../js/products.js';
 import { CHARACTERS, PROMOTIONS, ORIGINS, TOPIC_IDS, QUIRKS, bestSkill, MAX_SKILL, MAX_PEOPLE, TEAM, MAX_LEVEL, makeCharacter } from '../js/people.js';
+import { PLAYS, PLAY_IDS, playOf, CAMPAIGNS } from '../js/plays.js';
+import { EXPENSES } from '../js/expenses.js';
 import { PITCHES, DIRECTORS, openBoard } from '../js/board.js';
 import { AGENDAS, SAFE } from '../js/agendas.js';
 import { TAP_MAX, tapMoney, countTaps, WORK, IDLE, REVIEWS } from '../js/contribution.js';
-import { playout, WEEK_MS } from '../js/playout.js';
+import { playout } from '../js/playout.js';
 import { artChecks } from './art-checks.js';
-import { languageChecks } from './language-checks.js';
+import { languageChecks, heard } from './language-checks.js';
 import { POLICIES, playRun, continueRun } from './policies.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -48,6 +50,7 @@ const BASELINE = join(HERE, 'baseline.json');
 const args = isMainThread ? process.argv.slice(2) : workerData.args;
 const flag = (f) => args.includes(f);
 const opt = (f, d) => { const i = args.indexOf(f); return i >= 0 && args[i + 1] ? args[i + 1] : d; };
+const JOBS = Number(opt('--jobs', availableParallelism()));
 const QUICK = flag('--quick');
 const RUNS = Number(opt('--runs', QUICK ? 3 : 10));
 const STRICT = flag('--strict');
@@ -64,7 +67,7 @@ const BANDS = {
   randomWinMax: 15, // random clicking shouldn't win
   skillGapMin: 20, // smart bot should beat random bot by this many points
   idleWinMax: 10, // doing nothing shouldn't win
-  medianRatioMax: 18, // final-quarter profit / target, for a player who tries everything first. Builds have no cap, so that's a lot; Pivot King's two releases make the most of it. Above this it's a money loop
+  medianRatioMax: 18, // final-quarter profit / target, for a player who tries everything first. Perks that multiply have no cap, so that's a lot. Above this it's a money loop
   boardWinMin: 40, // the Board should lose some and win some
   boardWinMax: 92, // somebody who tries every argument first. The casual player loses more than a third
   perkLeadMax: 25, // a run that opens with one Perk shouldn't win this many points more than the average opening
@@ -90,13 +93,15 @@ function voiceChecks() {
     const text = typeof v === 'function' ? v(g, at) : v;
     if (typeof text !== 'string' || !text) fail(`${where} has a text missing`); else lines.push([where, text]);
   };
-  for (const [id, p] of [...Object.entries(PERKS), ...Object.entries(ACTIONS), ...Object.entries(PRODUCTS)]) { add(`${id} (joke)`, p.joke); add(id, p.desc); if (p.combo) add(`${id} (Combo)`, p.combo.desc); }
+  for (const [id, p] of [...Object.entries(PERKS), ...Object.entries(ACTIONS), ...Object.entries(PRODUCTS), ...Object.entries(EXPENSES)]) { add(`${id} (joke)`, p.joke); add(id, p.desc); if (p.combo) add(`${id} (Combo)`, p.combo.desc); }
   for (const [id, a] of Object.entries(AGENDAS)) { add(`${id} (joke)`, a.joke); add(id, a.catch); if (id !== SAFE) add(`${id} (reward)`, a.reward); }
   for (const e of [...EVENTS, SCANDAL_EVENT, ...CLASSES.flatMap((c) => CEOS[c].events), ...Object.entries(STAFF_NEWS).map(([id, n]) => ({ id, ...n }))]) {
     add(e.id, e.text);
     if (e.choices.length < 2) fail(`${e.id} needs at least two choices`);
     e.choices.forEach((c) => { add(e.id, c.label); add(e.id, c.desc); });
   }
+  Object.entries(PLAYS).forEach(([id, p]) => add(id, p.desc));
+  Object.entries(DIRECTORS).forEach(([id, d]) => { if (!d.rule) fail(`${id} has no Board Rule`); add(id, d.desc); });
   CHARACTERS.forEach((c) => add(c.name, c.joke));
   ORIGINS.forEach((x) => add('origin', x.joke));
   Object.entries({ ...QUIRKS, ...PROMOTIONS }).forEach(([id, q]) => add(id, q.desc));
@@ -129,8 +134,12 @@ function castChecks() {
     if (CHARACTERS.filter((c) => c.specialty === line).length < 4) fail(`fewer than 4 people specialize in ${line}`);
   }
   for (const e of [...EVENTS, SCANDAL_EVENT, ...CLASSES.flatMap((c) => CEOS[c].events)]) if (!TOPIC_IDS.includes(e.weak)) fail(`${e.id} is weak against "${e.weak}", which isn't a topic`);
+  for (const t of TOPIC_IDS) { if (!CAMPAIGNS[t]) fail(`a Campaign about ${t} has no name`); const n = Object.values(ACTIONS).filter((a) => !a.cls && (a.tags || []).includes(t)).length; if (n < 5) fail(`only ${n} Actions are about ${t}: nobody would ever get a Campaign out of it`); }
   for (const kind of ['product', 'people', 'company']) { const n = Object.values(ACTIONS).filter((a) => a.kind === kind && !a.cls).length; if (n < 12) fail(`only ${n} Actions about ${kind}: they'd repeat too often`); }
 }
+
+/** Everything in the rules, to see whether something is used at all. */
+const RULES = ['engine', 'actions', 'people', 'products', 'ceos', 'content', 'dramas'].map((f) => readFileSync(join(HERE, `../js/${f}.js`), 'utf8')).join('\n');
 
 function contentChecks() {
   console.log('\nCONTENT');
@@ -275,13 +284,13 @@ function contentChecks() {
       const strikes = g.s.strikes;
       g.run();
       while (g.s.stop) if (!g.answer(g.choices().findIndex((c) => !c.locked))) throw new Error('no answer fits');
-      g.s.banked = beat ? 5000 : 0;
+      g.s.extras.push({ id: 'test', label: 'test', amount: beat ? 9e6 : -9e6 });
       if (!g.endQuarter(0)) throw new Error('the quarter does not end');
       checkState(g, id);
       const { agenda } = g.s.report;
       if (id === SAFE ? agenda : agenda?.paid !== beat) throw new Error('the results say something else');
       if (id === 'bet' && !beat && g.s.strikes !== strikes + 2) throw new Error(`${g.s.strikes - strikes} Strikes instead of 2`);
-      if (id === 'stretch' && beat && g.s.queue.filter((x) => x.kind === 'perk').length !== 2) throw new Error('no extra Perk');
+      if (id === 'stretch' && beat && g.s.freePerks !== 1) throw new Error('no free Perk');
     });
     for (const [id, p] of Object.entries(PERKS)) if (!p.cls || p.cls === cls) attempt(`${cls}: Perk ${id}`, () => {
       const g = fresh();
@@ -292,6 +301,11 @@ function contentChecks() {
         if (p.tiers.length !== 3 || p.tiers.some((x, i) => i && x <= p.tiers[i - 1])) throw new Error('needs three tiers, each better than the last');
         if (new Set([1, 2, 3].map((n) => p.desc(g, n))).size !== 3) throw new Error('the tiers read the same');
       }
+      if (p.score) {
+        const x = p.score(g);
+        for (const [k, v] of Object.entries(x)) if (!['hype', 'x', 'rev'].includes(k) || !Number.isFinite(v)) throw new Error(`adds ${k}: ${v}`);
+      }
+      if (!p.score && !p.use && !p.apply && !RULES.includes(`has('${id}')`)) throw new Error('does nothing');
       if (p.use) {
         const why = g.whyNotPerk(id);
         if (why) throw new Error(`button refused: ${why}`);
@@ -301,18 +315,38 @@ function contentChecks() {
       }
       checkState(finish(g), id);
     });
+    for (const [id, x] of Object.entries(EXPENSES)) attempt(`${cls}: Expense ${id}`, () => {
+      const g = fresh();
+      openShop(g);
+      const item = { id, play: 'double' };
+      text(x.desc, g, item);
+      g.s.shop.expenses = [item];
+      const before = JSON.stringify({ ...g.s, cash: 0, log: 0, shop: 0, did: 0 });
+      for (const to of x.target ? g.targetsOf(x).map((y) => y.uid || y.id).slice(0, 1) : [null]) {
+        const why = g.whyNotExpense(0);
+        if (why) throw new Error(`can't be bought: ${why}`);
+        if (!g.buyExpense(0, to)) throw new Error('refused');
+        if (g.buyExpense(0, to)) throw new Error('could be bought twice');
+      }
+      if (JSON.stringify({ ...g.s, cash: 0, log: 0, shop: 0, did: 0 }) === before) throw new Error('does nothing');
+      checkState(g, id);
+      g.leaveShop();
+      checkState(g, id);
+    });
   }
-  if (!failures) ok(`${n} Actions, Curveballs, Staff Dramas, products, Quirks, Perks, Agendas, Powers and pitches ran cleanly for every CEO`);
+  if (!failures) ok(`${n} Actions, Curveballs, Staff Dramas, products, Quirks, Perks, Expenses, Agendas, Powers and pitches ran cleanly for every CEO`);
 }
+/** The shop, on any day. */
+function openShop(g) { Object.assign(g.s, { phase: 'after', queue: [{ kind: 'shop' }] }); g.openNext(); }
 /** Clicks through one piece of good news, without caring. */
 function skip(g) {
   const { kind } = g.now;
-  if (kind === 'promote') g.promote(0); else if (kind === 'recruit') g.passRecruits(); else if (kind === 'perk') g.choosePerk(g.s.perkChoices[0]); else if (kind === 'agenda') g.chooseAgenda('usual'); else { g.concede(); g.leaveBoard(); }
+  if (kind === 'promote') g.promote(0); else if (kind === 'shop') g.leaveShop(); else if (kind === 'agenda') g.chooseAgenda('usual'); else { g.concede(); g.leaveBoard(); }
   if (g.s.phase !== 'after') g.s.queue = [];
 }
 
 // ---------------------------------------------------------------- 2. invariants
-const NUMS = ['cash', 'morale', 'rep', 'skeletons', 'headcount', 'strikes', 'totalProfit', 'banked', 'mult', 'times', 'qmult', 'comp', 'ap'];
+const NUMS = ['cash', 'morale', 'rep', 'skeletons', 'headcount', 'strikes', 'totalProfit', 'runHype', 'nowHype', 'times', 'comp', 'ap', 'swaps', 'raised', 'payrollExtra', 'freePerks'];
 function checkState(g, where) {
   const { s } = g;
   for (const k of NUMS) if (typeof s[k] !== 'number' || !Number.isFinite(s[k])) throw new Error(`${where}: s.${k} is ${s[k]}`);
@@ -320,6 +354,8 @@ function checkState(g, where) {
   if (!Number.isFinite(s.c.meter)) throw new Error(`${where}: meter is ${s.c.meter}`);
   if (s.ap < 0) throw new Error(`${where}: ${s.ap} Actions left`);
   if (s.headcount < 20) throw new Error(`${where}: headcount is ${s.headcount}`);
+  if (s.perks.length > SLOTS) throw new Error(`${where}: ${s.perks.length} Perks in ${SLOTS} slots`);
+  if (new Set(s.perks).size !== s.perks.length) throw new Error(`${where}: the same Perk twice`);
   if (s.people.length > MAX_PEOPLE) throw new Error(`${where}: ${s.people.length} people`);
   if (s.products.length > s.floors) throw new Error(`${where}: ${s.products.length} products on ${s.floors} floors`);
   if (!s.products.length) throw new Error(`${where}: no products left`);
@@ -338,15 +374,27 @@ function checkState(g, where) {
   if (new Set(s.products.map((p) => p.id)).size !== s.products.length) throw new Error(`${where}: the same product twice`);
 }
 
-/** The results screen has to add up: what it lists is the profit. */
+/** The count has to add up: what goes off on screen, one by one, is the profit. Returns what's wrong, or null. */
+function addsUp({ steps, rev, hype, profit }) {
+  let r = 0; let h = steps[0]?.hype ? steps[0].at.hype - steps[0].hype : steps[0]?.at.hype ?? HYPE; // a Board Rule can start it lower
+  if (![HYPE, HYPE / 2].some((x) => Math.abs(x - h) < 0.01)) return `Hype starts at ${h}`;
+  for (const x of steps) {
+    if (x.rev) r += x.rev; else if (x.hype) h += x.hype; else if (x.x) h *= x.x; else return `${x.id} does nothing`;
+    if (Math.abs(x.at.rev - r) > 1.01 || Math.abs(x.at.hype - h) > 0.11) return `after ${x.id} it is ${r} × ${h}, the screen says ${x.at.rev} × ${x.at.hype}`;
+    r = x.at.rev; h = x.at.hype; // it rounds as it goes, and so does the screen
+  }
+  if (Math.abs(r - rev) > 1 || Math.abs(h - hype) > 0.11) return `it ends on ${r} × ${h}, not ${rev} × ${hype}`;
+  return Math.abs((rev * Math.max(0, hype)) / 1000 - profit) > 0.02 ? `${rev} × ${hype} is not ${profit}` : null;
+}
 function checkResults(g, where) {
   const r = g.s.report;
   if (!r || g.s.phase !== 'after') return;
-  const total = [...r.products, ...r.flats, ...r.extras].reduce((a, x) => a + x.amount, 0) - r.pay + r.earned;
-  if (Math.abs(total - r.profit) > 0.15) throw new Error(`${where}: the results add up to ${total.toFixed(2)}, profit is ${r.profit.toFixed(2)}`);
+  const wrong = addsUp({ ...r, profit: r.profit - r.earned });
+  if (wrong) throw new Error(`${where}: ${wrong}`);
+  if (Math.abs(r.budget.reduce((a, x) => a + x.amount, 0) - r.kept) > 0.01) throw new Error(`${where}: the budget does not add up`);
 }
 
-/** Letting people go on a loop: with all three Axe Perks, how much does laying off everybody earn in a quarter? */
+/** Letting people go on a loop: with all three Axe Perks, how much Revenue does laying off everybody make in a quarter? */
 function moneyLoop() {
   let worst = 0;
   for (const cls of CLASSES) for (let i = 0; i < 5; i++) {
@@ -355,33 +403,39 @@ function moneyLoop() {
     g.s.perks = ['scapegoat', 'severance', 'openfloor'];
     const quarter = g.s.products.reduce((a, p) => a + g.earns(p), 0);
     for (let k = 0; k < 30; k++) { g.usePerk('openfloor'); g.layoff(20); }
-    worst = Math.max(worst, g.s.banked / quarter);
+    worst = Math.max(worst, g.s.extras.reduce((a, x) => a + x.amount, 0) / quarter);
   }
   return worst;
 }
 
-/** What builds are made of: an × multiplies everything, products from one line help each other, and a big win raises no Target. */
+/** What builds are made of: Perks go off in order, products from one line help each other, and a big win raises no Target. */
 function buildChecks() {
   const g = Game.newRun('pivot', 'builds');
   g.choosePerk(g.s.perkChoices[0]);
+  const plain = g.paper();
+  const adds = Object.keys(PERKS).find((id) => PERKS[id].score && PERKS[id].score(g).hype > 0);
+  const total = (perks) => { g.s.perks = perks; return g.tally().hype; };
+  if (Math.abs(total(['hamster']) - plain.hype * 1.2) > 0.11) fail(`an × doesn't multiply: ${plain.hype}, ${total(['hamster'])}`);
+  if (!adds || !(total([adds, 'hamster']) > total(['hamster', adds]))) fail(`the order of Perks makes no difference (${adds})`);
   g.s.perks = [];
   const p = g.s.products[0];
-  const near = (a, b) => Math.abs(a / b - 1) < 0.01; // it rounds to $10K
-  const plain = g.earns(p);
-  g.s.perks = ['hamster'];
-  const one = g.earns(p);
-  g.s.times = 1.12;
-  if (!near(one, plain * 1.2) || !near(g.earns(p), plain * 1.2 * 1.12)) fail(`an × doesn't multiply: ${plain}, ${one}, ${g.earns(p)}`);
   g.s.products = [p];
-  const alone = g.earns(p);
   const friend = Object.keys(PRODUCTS).find((id) => id !== p.id && PRODUCTS[id].line === PRODUCTS[p.id].line && !PRODUCTS[id].feeds);
   g.addProduct(friend);
-  if (!(g.earns(p) > alone)) fail('a second product from the same line helps nothing');
+  if (g.pairs().length !== 1 || !g.tally().steps.some((x) => x.id === 'set' && x.hype > 0)) fail('a second product from the same line helps nothing');
   const step = g.step(p);
   g.addProduct('water');
   if (!(g.step(p) > step)) fail('Dehydrated Water sends nobody to the other products');
-  const [a, b] = [1, 1000].map((profit) => { const h = Game.newRun('emperor', 'builds'); h.choosePerk(h.s.perkChoices[0]); h.run(); while (h.s.stop) h.answer(h.choices().findIndex((c) => !c.locked)); h.s.banked = profit; h.endQuarter(0); return h.target(2); });
-  if (a !== b) fail(`winning big changes the next Target: ${a} or ${b}`);
+  const [a, b] = [1, 1e6].map((rev) => { const h = Game.newRun('emperor', 'builds'); h.choosePerk(h.s.perkChoices[0]); h.run(); while (h.s.stop) h.answer(h.choices().findIndex((c) => !c.locked)); h.s.extras.push({ id: 'test', label: 'test', amount: rev }); h.endQuarter(0); return [h.target(2), h.s.cash]; });
+  if (a[0] !== b[0]) fail(`winning big changes the next Target: ${a[0]} or ${b[0]}`);
+  if (Math.abs(a[1] - b[1]) > BUDGET.hit) fail(`winning big buys the whole shop: $${a[1]}M or $${b[1]}M`);
+  // Plays: the best one counts, and every one can be made
+  if (playOf([])) fail('no Actions make a Play');
+  for (const id of PLAY_IDS) {
+    const ids = Object.keys(ACTIONS); let found = false;
+    for (let i = 0; i < ids.length && !found; i++) for (let k = i + 1; k < ids.length && !found; k++) { if (id === 'double') found = playOf([ids[i], ids[k]])?.id === id; else for (let m = k + 1; m < ids.length && !found; m++) found = playOf([ids[i], ids[k], ids[m]])?.id === id; }
+    if (!found) fail(`no Actions make ${PLAYS[id].name}`);
+  }
 }
 
 /** The quarter as docs/design.md describes it: the Curveball is known, the hand is played, hiring and releases happen once. */
@@ -391,8 +445,8 @@ function quarterChecks() {
     const want = (ok, what) => { if (!ok) fail(`${cls}: ${what}`); };
     if (['hire', 'launch', 'relaunch'].some((id) => ACTIONS[id])) fail('hiring and releases are not Actions');
     let g = start();
-    const size = g.s.apMax + (g.s.people.some((e) => g.can(e, 'organizer')) ? 1 : 0);
-    want(g.s.offers.length === size && new Set(g.s.offers.map((o) => ACTIONS[o.id].kind)).size === 3, 'the hand is not one Action of each kind');
+    const size = g.handSize;
+    want(size >= 5 && g.s.offers.length === size && new Set(g.s.offers.map((o) => o.id)).size === size, `the hand is ${g.s.offers.length} Actions`);
     const [ball] = g.s.curveballs; const next = g.s.ahead;
     want(ball && next && g.look(ball).title, 'no Curveball to see coming');
     g.run();
@@ -415,15 +469,52 @@ function quarterChecks() {
     g = start();
     g.s.floors = 6; g.s.releases = 1;
     want(g.launch(g.s.launchable[0]) && !g.launch(g.s.launchable[0]), 'one release is not one release');
-    // Vetoes run out, and what's banished stays away
+    // a Swap replaces what you turn in and nothing else, and they run out
     g = start();
-    g.s.phase = 'after'; g.s.queue = [{ kind: 'perk' }]; g.rollPerks(); g.s.vetoes = 1;
-    const [gone] = g.s.perkChoices;
-    want(g.banish(gone) && g.s.perkChoices.length === 3 && !g.vetoPerks(), 'a Veto does not banish, or never runs out');
-    for (let i = 0; i < 30; i++) { g.rollPerks(); if (g.s.perkChoices.includes(gone)) { fail(`${cls}: a banished Perk came back`); break; } }
+    const hand = g.s.offers.map((o) => o.id); const swaps = g.s.swaps;
+    want(g.swap([0, 2]) && g.s.offers.length === size && g.s.offers[1].id === hand[1] && ![hand[0], hand[2]].some((id) => g.s.offers.some((o) => o.id === id)), 'a Swap does not replace what you turned in');
+    for (let i = 1; i < swaps; i++) g.swap([0]);
+    want(g.s.swaps === 0 && !g.swap([0]), 'Swaps never run out');
+    // your own Target: only before the first Action, and it pays
+    g = start();
+    const target = g.target();
+    want(g.raiseTarget() && Math.abs(g.target() / target - RAISE.by) < 0.02 && g.raisePays === RAISE.pays[0], 'raising the Target does not raise it');
+    while (g.raiseTarget());
+    want(g.s.raised === RAISE.pays.length, 'the Target can be raised forever');
+    g = start();
+    g.counter(0);
+    want(!g.raiseTarget(), 'the Target can be raised after an Action');
+    // the shop: buying, selling, order, slots, rerolls, and what never comes back
+    g = start();
+    g.s.perks = []; openShop(g); g.s.cash = 90;
+    const [first, second] = g.s.shop.perks.map((x) => x.id);
+    want(g.buyPerk(first) && g.buyPerk(second) && !g.buyPerk(first) && g.s.cash < 90, 'a Perk can be bought for nothing, or twice');
+    want(g.movePerk(second, -1) && g.s.perks[0] === second && !g.movePerk(second, -1), 'Perks do not change places');
+    const cash = g.s.cash;
+    want(g.sellPerk(first) && !g.has(first) && g.s.cash > cash && g.sellPrice(second) < g.basePrice(second), 'selling a Perk pays nothing, or too much');
+    want(g.rerollCost < ((g.reroll(), g.rerollCost)), 'rerolls do not get more expensive');
+    const gone = g.s.shop.perks[0].id;
+    want(g.banish(gone) && g.s.shop.perks.length === 3, 'banishing leaves a hole');
+    for (let i = 0; i < 30; i++) if (g.rollPerks().includes(gone)) { fail(`${cls}: a banished Perk came back`); break; }
+    g.s.perks = Object.keys(PERKS).filter((id) => !PERKS[id].duo && !PERKS[id].cls && !PERKS[id].apply).slice(0, SLOTS);
+    g.stock();
+    const other = g.s.shop.perks.find((x) => !g.has(x.id));
+    if (other) want(!g.buyPerk(other.id) && g.s.perks.length === SLOTS, 'a sixth Perk fits in five slots');
+    // every director bends a rule, and only in the quarter before the meeting
+    for (const id of Object.keys(DIRECTORS)) {
+      g = start();
+      g.s.nextBoard = { ...g.s.nextBoard, quarter: 1, ids: [id, ...Object.keys(DIRECTORS).filter((x) => x !== id).slice(0, 2)] };
+      g.s.perks = ['hamster']; g.s.played = ['marketing', 'marketing'];
+      g.s.products.forEach((p, i) => { p.age = i % 2; if (!PRODUCTS[p.id].forever) p.demand = i % 2 ? 60 : 30; });
+      g.startQuarter(); g.s.played = ['marketing', 'rebrand', 'influencer'].filter((x) => ACTIONS[x]);
+      const ruled = [g.tally().profit, g.s.ap];
+      g.s.nextBoard.quarter = 4;
+      want(g.tally().profit > ruled[0] || g.apMax > ruled[1], `the rule of ${id} makes no difference`);
+      want(g.rule === null, 'the Board bends a rule a quarter early');
+    }
     // the payroll: over the limit somebody has to go
-    g.s.queue = [{ kind: 'recruit' }]; g.openNext();
-    const hire = g.s.recruits[0];
+    openShop(g); g.s.cash = 90;
+    const hire = g.s.shop.people[0].who;
     const out = g.s.people.find((e) => !e.founder);
     out.level = 5; g.s.people.filter((e) => !e.founder && e !== out).forEach((e) => { e.level = 5; });
     while (g.levels <= g.payrollMax) g.s.people.push({ ...out, id: `x${g.s.people.length}`, name: `X ${g.s.people.length}` });
@@ -433,7 +524,7 @@ function quarterChecks() {
   // a Duo Perk needs both its playstyles
   for (const [id, p] of Object.entries(PERKS)) if (p.duo) {
     const g = Game.newRun('pivot', 'duo');
-    const roll = () => { for (let i = 0; i < 60; i++) { g.rollPerks(); if (g.s.perkChoices.includes(id)) return true; } return false; };
+    const roll = () => { for (let i = 0; i < 60; i++) if (g.rollPerks().includes(id)) return true; return false; };
     const of = (style) => Object.keys(PERKS).find((x) => PERKS[x].style === style);
     g.s.perks = [of(p.duo[0])];
     if (roll()) fail(`${id} is offered with only one of its playstyles`);
@@ -466,40 +557,40 @@ function forecastChecks() {
     const g = Game.newRun(cls, `forecast-${i}`);
     g.choosePerk(g.s.perkChoices[0]);
     const before = JSON.stringify(g.s);
-    const { products, flats, pay, total } = g.rate();
-    g.forecast(); g.whatIf((x) => x.layoff(40)); g.s.products.forEach((p) => g.earns(p, {}));
+    const all = g.tally(); const shown = g.paper();
+    g.forecast(); g.tally({ people: true }); g.whatIf((x) => x.layoff(40)); g.s.products.forEach((p) => g.earns(p, {}));
     if (JSON.stringify(g.s) !== before) fail(`${cls}: looking at the forecast changed the run`);
-    if (Math.abs([...products, ...flats].reduce((a, x) => a + x.amount, 0) - pay - total) > 0.02) fail(`${cls}: what comes in minus what goes out is not the forecast`);
+    for (const x of [all, shown, g.tally({ people: true })]) { const wrong = addsUp(x); if (wrong) fail(`${cls}: ${wrong}`); }
+    if (shown.steps.some((x) => x.id.startsWith('perk:'))) fail(`${cls}: the Plan gives away what the Perks will do`);
+    if (Math.abs(g.tally({ people: true }).profit - all.profit) > 0.01) fail(`${cls}: counting people one by one changes the profit`);
     const quiet = new Game(JSON.parse(before));
     Object.assign(quiet.s, { phase: 'run', stops: [] });
     quiet.goOn();
-    if (quiet.s.week !== WEEKS || Math.abs(quiet.s.banked - g.forecast()) > 0.05) fail(`${cls}: a quarter where nothing happens ends on ${quiet.s.banked}, the forecast said ${g.forecast()}`);
+    const said = quiet.forecast();
+    quiet.endQuarter(0);
+    if (Math.abs(quiet.s.history[0].profit - said) > 0.01 || said !== all.profit) fail(`${cls}: a quarter where nothing happens ends on ${quiet.s.history[0].profit}, the forecast said ${all.profit}`);
   }
 }
 
-/** The quarter playing out: it ends on the real number, and tapping may add its tiny amount and nothing else. */
+/** The count: short at the start, never long, and tapping may add its tiny amount and nothing else. */
 function playoutChecks() {
-  const MAX_SHARE = 0.07; // of the Target: what a full quarter of tapping may be worth, even in Q1
+  const MAX_SHARE = 0.03; // of the Target: what a full quarter of tapping may be worth, even in Q1
+  for (const n of [0, 1, 8, 20, 40, 80]) {
+    const { times, end } = playout(n);
+    if (times.length !== n || times.some((x, i) => i && x <= times[i - 1]) || (n && end < times.at(-1))) fail(`${n} steps don't go off in order`);
+    if (end > 10000) fail(`a count of ${n} steps takes ${end} ms`);
+  }
   for (const cls of CLASSES) for (let i = 0; i < 5; i++) {
-    let seen = null; let ms = 0;
-    playRun(cls, `playout-${i}`, POLICIES.greedy, { onStep: (g) => {
+    playRun(cls, `playout-${i}`, POLICIES.casual, { onStep: (g) => {
       const { s } = g;
       const at = `${cls}/playout-${i} Q${s.quarter}`;
-      if (s.phase !== 'run' || !s.seg) return;
-      const id = `${s.quarter}|${s.seg.from}`;
-      if (id !== seen) {
-        seen = id;
-        const p = playout(s.seg, s.seg.pay);
-        if (s.seg.from === 0) ms = 0;
-        ms += p.run;
-        if (Math.abs(p.total(1) - s.seg.end) > 1e-6 || Math.abs(p.total(0) - s.seg.start) > 1e-6) fail(`${at}: the race runs from ${p.total(0)} to ${p.total(1)}, the money from ${s.seg.start} to ${s.seg.end}`);
-        if (s.week === WEEKS && !s.stop && (ms < 8000 || ms > 15000)) fail(`${at}: the quarter plays for ${ms} ms, want 8 to 15 seconds (a week is ${WEEK_MS} ms)`);
-      }
-      if (s.stop || s.week < WEEKS) return;
+      if (s.phase !== 'run' || s.stop || s.week < WEEKS) return;
       const end = (taps) => { const h = new Game(JSON.parse(JSON.stringify(s))); h.endQuarter(taps); return h.s; };
       const idle = end(0); const busy = end(60); const cheat = end(1e9);
       if (Math.abs(busy.report.profit - idle.report.profit - tapMoney(60)) > 2e-3) fail(`${at}: 60 taps changed the profit by ${busy.report.profit - idle.report.profit}`);
       if (cheat.report.taps !== TAP_MAX || tapMoney(TAP_MAX) > g.target() * MAX_SHARE) fail(`${at}: tapping is worth too much`);
+      const { end: ms } = playout(idle.report.steps.length);
+      if (ms < 1500) fail(`${at}: the count is over in ${ms} ms`);
     } });
   }
   for (const odd of [NaN, undefined, -5, 'x']) if (countTaps(odd) !== 0) fail(`${odd} taps should count as none`);
@@ -507,7 +598,7 @@ function playoutChecks() {
 
 /** Same seed, same game in every browser: a random sort comparator breaks that, and so does Math.random(). */
 function seedChecks() {
-  for (const f of ['engine.js', 'actions.js', 'content.js', 'dramas.js', 'products.js', 'people.js', 'ceos.js', 'board.js', 'perks.js', 'agendas.js', 'contribution.js', 'playout.js']) {
+  for (const f of ['engine.js', 'actions.js', 'content.js', 'dramas.js', 'products.js', 'people.js', 'ceos.js', 'board.js', 'perks.js', 'agendas.js', 'plays.js', 'expenses.js', 'contribution.js', 'playout.js']) {
     const code = readFileSync(join(HERE, '../js', f), 'utf8');
     if (/sort\([^\n]*(rand|chance)\(/.test(code)) fail(`js/${f} shuffles with sort(): use g.shuffle()`);
     if (f !== 'engine.js' && code.includes('Math.random')) fail(`js/${f} uses Math.random(): use g.rand()`);
@@ -517,10 +608,11 @@ function seedChecks() {
   if (clean.vps.length) fail('a run without Vice Presidents has some');
 }
 
-function invariantChecks() {
-  console.log('\nINVARIANTS');
-  const before = failures;
-  for (const cls of CLASSES) {
+/** Whole runs of one CEO, looked at after every step. Returns what's wrong. Runs in a worker: the smart bot is slow. */
+function wholeRuns(cls) {
+  const problems = [];
+  const fail = (m) => problems.push(m);
+  {
     for (const [pname, policy] of Object.entries(POLICIES)) {
       for (let i = 0; i < Math.min(RUNS, 3); i++) {
         const seed = `inv-${i}`;
@@ -548,6 +640,13 @@ function invariantChecks() {
       }
     } catch (e) { fail(`${cls}: save/load run threw: ${e.message}`); }
   }
+  return problems;
+}
+
+async function invariantChecks(runs) {
+  console.log('\nINVARIANTS');
+  const before = failures;
+  (await runs).flat().forEach(fail);
   forecastChecks();
   emptyCompanyChecks();
   playoutChecks();
@@ -634,6 +733,20 @@ function summarize(runs, stats) {
   };
 }
 
+/** Does every task in a worker thread, a few at a time. Resolves to the answers, in the order of the tasks. */
+function spread(tasks) {
+  const answers = []; let n = 0;
+  const worker = () => new Promise((resolve, reject) => {
+    const w = new Worker(new URL(import.meta.url), { workerData: { args } });
+    let at;
+    const next = () => { at = n++; if (at < tasks.length) w.postMessage(tasks[at]); else { w.terminate(); resolve(); } };
+    w.on('message', (m) => { answers[at] = m; next(); });
+    w.on('error', reject);
+    next();
+  });
+  return Promise.all(Array.from({ length: Math.min(tasks.length, JOBS) }, worker)).then(() => answers);
+}
+
 /** Every CEO x policy, spread over worker threads. Each combination is self-contained, so results don't depend on --jobs. */
 function measureAll() {
   const tasks = CLASSES.flatMap((cls) => Object.keys(POLICIES).map((p) => ({ cls, p })));
@@ -650,16 +763,7 @@ function measureAll() {
     for (let from = 0; from < RUNS; from += size) out.push({ cls, p, from, to: Math.min(RUNS, from + size) });
     return out;
   }).concat(combos.flatMap((perks) => CLASSES.map((cls) => ({ cls, p: 'greedy', perks, from: 0, to: Math.ceil(RUNS / 5) })))).sort((a, b) => (a.p === 'greedy' ? 0 : 1) - (b.p === 'greedy' ? 0 : 1));
-  const parts = [];
-  const jobs = Math.min(queue.length, Number(opt('--jobs', availableParallelism())));
-  const worker = () => new Promise((resolve, reject) => {
-    const w = new Worker(new URL(import.meta.url), { workerData: { args } });
-    const next = () => { const t = queue.shift(); if (t) w.postMessage(t); else { w.terminate(); resolve(); } };
-    w.on('message', (m) => { parts.push(m); next(); });
-    w.on('error', reject);
-    next();
-  });
-  return Promise.all(Array.from({ length: jobs }, worker)).then(() => {
+  return spread(queue).then((parts) => {
     const out = {};
     for (const { cls, p } of tasks) {
       const mine = parts.filter((x) => !x.perks && x.cls === cls && x.p === p).sort((a, b) => a.from - b.from);
@@ -789,12 +893,13 @@ async function main() {
   buildChecks();
   quarterChecks();
   artChecks({ fail, ok, listPictures: flag('--pictures') });
-  languageChecks({ fail, ok });
-  invariantChecks();
+  const whole = await spread([...CLASSES.map((wholeRun) => ({ wholeRun })), ...CLASSES.map((listen) => ({ listen }))]);
+  languageChecks({ fail, ok }, whole.slice(CLASSES.length));
+  await invariantChecks(whole.slice(0, CLASSES.length));
   await balance();
   console.log(`\n${failures ? `✗ ${failures} failure(s)` : '✓ all checks passed'}${warnings.length && !STRICT ? `, ${warnings.length} balance warning(s)` : ''} in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
   process.exitCode = failures ? 1 : 0;
 }
 
 if (isMainThread) await main();
-else parentPort.on('message', ({ cls, p, from, to, perks }) => parentPort.postMessage({ cls, p, from, perks, ...play(cls, p, from, to, perks) }));
+else parentPort.on('message', ({ cls, p, from, to, perks, wholeRun, listen }) => parentPort.postMessage(wholeRun ? wholeRuns(wholeRun) : listen ? heard(listen) : { cls, p, from, perks, ...play(cls, p, from, to, perks) }));

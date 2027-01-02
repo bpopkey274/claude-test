@@ -9,7 +9,7 @@ Every item has a `scene`: one plain sentence saying what's in the picture. It's 
 - One subject, one odd detail. "A rat in a navy suit and red tie."
 - Things you can see. Not "a sense of dread", but "a goat holding a cardboard box".
 - Never how it's drawn: no "pixel", "cartoon", "in blue tones".
-- It has to work at 112 px wide. If the joke needs small print, find another joke.
+- It has to work at 74 px wide. If the joke needs small print, find another joke.
 
 ## Drawing for a phone
 
@@ -17,7 +17,8 @@ Every item has a `scene`: one plain sentence saying what's in the picture. It's 
 - Plain background behind the subject. Two or three background shapes at most.
 - The face and the joke object get the brightest colors, and something has to separate them from what's behind.
 - Text inside a picture: one short word, or none.
-- Check it at every size: 74 px in the list of Actions, 112 px on a Perk card and full width on a Curveball. `gallery.html` shows both.
+- The middle matters most: the hand and the Perk slots cut off the top and the bottom.
+- Check it at every size: 74 px in a Perk slot, 100 px in the hand, and large in its sheet. `gallery.html` shows both.
 
 ## The paper style (the default)
 
@@ -50,7 +51,7 @@ art/paper/index.js      ties it together, including id -> picture
 art/paper/paper.js      the toolkit: colors, light, shapes, shadows, faces, hands, small props
 art/paper/props.js      bigger props that turn up in more than one picture
 art/paper/people.js     CEO portraits, the faces of your people, the desk
-art/paper/perks.js      the Perk pictures. Also actions.js, products.js, curveballs.js, dramas.js, agendas.js, directors.js, and powers.js (with the Board pitches)
+art/paper/perks.js      the Perk pictures. Also actions.js, products.js, expenses.js, curveballs.js, dramas.js, agendas.js, directors.js, and powers.js (with the Board pitches)
 art/pixel/              the original pixel style: Perks and Curveballs drawn, icons for the rest
 art/memo/               a third, much simpler style: no pictures at all
 ```

@@ -2,7 +2,7 @@
 //   text    (g, { e, p }) => the story. e: the person, p: the product they're on (or null).
 //   cond    (g, e) => who it can happen to
 //   run     (g, { e, p }) => what happens
-import { signed } from './util.js';
+import { revenue } from './util.js';
 
 const lvl = (g, e) => g.levelUp(e);
 const stays = (e) => `${e.name} has decided to stay. They have asked for a plaque.`;
@@ -38,7 +38,7 @@ export const STAFF_NEWS = {
     choices: [
       { label: 'Move their desk away from the window', desc: 'Their pay doubles. They stay.', run: (g, { e }) => { e.raise = (e.raise || 1) * 2; } },
       { label: 'Let them look', desc: '50%: they leave. 50%: nothing.', run: (g, { e }) => { if (g.luck(0.5)) g.log(`${e.name} looked. There was a parking lot.`, 'good'); else g.leave(e, `${e.name} saw something out there.`); } },
-      { label: 'Ask the great-aunt\'s money to invest', desc: (g) => `50%: ${signed(g.slice(0.35))} this quarter. 50%: they are unhappy.`, run: (g, { e }) => { if (g.luck(0.5)) { g.earn(g.slice(0.35), 'An Inheritance'); g.log('The great-aunt would have hated it. The money did not mind.', 'good'); } else { e.mood = -1; g.log('It was too soon. There was a funeral programme on the desk.', 'bad'); } } },
+      { label: 'Ask the great-aunt\'s money to invest', desc: (g) => `50%: ${revenue(g.slice(0.35))} this quarter. 50%: they are unhappy.`, run: (g, { e }) => { if (g.luck(0.5)) { g.earn(g.slice(0.35), 'An Inheritance'); g.log('The great-aunt would have hated it. The money did not mind.', 'good'); } else { e.mood = -1; g.log('It was too soon. There was a funeral programme on the desk.', 'bad'); } } },
     ],
   },
   mba: {
@@ -54,13 +54,13 @@ export const STAFF_NEWS = {
     choices: [
       { label: 'Send them somewhere cool', desc: 'They miss next quarter and go up a level.', run: (g, { e }) => { e.out = g.s.quarter + 1; g.count('burnouts'); lvl(g, e); } },
       { label: 'Keep typing with what is left', desc: '50%: nothing. 50%: they leave.', run: (g, { e }) => { if (g.luck(0.5)) g.log(`${e.name} has set again. Slightly to the left.`, 'good'); else g.leave(e, `${e.name} has been poured into a taxi.`); } },
-      { label: 'Give the keyboard their job', desc: 'They leave. All products earn 6% more, all run.', cond: (g, { e }) => g.canLeave(e), run: (g, { e }) => { g.leave(e, `${e.name} has been replaced by the part of them that was typing.`); g.all(0.06); } },
+      { label: 'Give the keyboard their job', desc: 'They leave. +0.6 Hype, all run.', cond: (g, { e }) => g.canLeave(e), run: (g, { e }) => { g.leave(e, `${e.name} has been replaced by the part of them that was typing.`); g.hype(0.6); } },
     ],
   },
   hustle: {
     name: 'A Side Hustle', scene: 'A bottle of hot sauce with its own parking space', text: (g, { e }) => `${e.name}'s hot sauce has gone viral. It has a parking space here. We did not give it one.`,
     choices: [
-      { label: 'Acquire the sauce', cost: 2, desc: 'All products earn 8% more, all run.', run: (g) => g.all(0.08) },
+      { label: 'Acquire the sauce', cost: 2, desc: '+0.8 Hype, all run.', run: (g) => g.hype(0.8) },
       { label: 'Release them into the wild', desc: '+10 rep. They leave.', cond: (g, { e }) => g.canLeave(e), run: (g, { e }) => { g.leave(e, `${e.name} left to run the hot sauce empire.`); g.rep(10); } },
       { label: 'Move your car and say nothing', desc: 'They are happy. They count for less on Tuesdays.', run: (g, { e }) => { e.mood = 1; e.happyUntil = g.s.quarter + 1; } },
     ],
@@ -85,7 +85,7 @@ export const STAFF_NEWS = {
     name: 'A Marathon', scene: 'An employee in a foil blanket and a medal, in a budget meeting', text: (g, { e }) => `${e.name} ran a marathon. They have found a way to bring it into the budget meeting.`,
     choices: [
       { label: 'Clear ten minutes on the agenda', desc: 'They are happy. −2 morale for everyone else.', run: (g, { e }) => { e.mood = 1; e.happyUntil = g.s.quarter + 2; g.morale(-2); } },
-      { label: 'Book the room on mile 18', desc: (g) => `The company runs one too. ${signed(g.slice(0.15))} this quarter. −8 morale.`, run: (g) => { g.earn(g.slice(0.15), 'A Marathon'); g.morale(-8); } },
+      { label: 'Book the room on mile 18', desc: (g) => `The company runs one too. ${revenue(g.slice(0.15))} this quarter. −8 morale.`, run: (g) => { g.earn(g.slice(0.15), 'A Marathon'); g.morale(-8); } },
     ],
   },
   mentor_rival: {
@@ -101,7 +101,7 @@ export const STAFF_NEWS = {
     choices: [
       { label: 'Attend with a gift above your grade', cost: 0.5, desc: 'They are happy. +8 morale.', run: (g, { e }) => { e.mood = 1; e.happyUntil = g.s.quarter + 2; g.morale(8); } },
       { label: 'Send a card signed by the building', desc: '−3 morale.', run: (g) => g.morale(-3) },
-      { label: 'Get the wedding sponsored', desc: (g) => `${signed(g.slice(0.15))} this quarter. They are unhappy.`, run: (g, { e }) => { g.earn(g.slice(0.15), 'A Wedding'); e.mood = -1; } },
+      { label: 'Get the wedding sponsored', desc: (g) => `${revenue(g.slice(0.15))} this quarter. They are unhappy.`, run: (g, { e }) => { g.earn(g.slice(0.15), 'A Wedding'); e.mood = -1; } },
     ],
   },
   fraud: {
@@ -117,7 +117,7 @@ export const STAFF_NEWS = {
     choices: [
       { label: 'Get in line for a sandwich', desc: '+7 morale.', run: (g) => g.morale(7) },
       { label: 'Give them a real budget', cost: 1, desc: 'They go up a level.', run: (g, { e }) => lvl(g, e) },
-      { label: 'Invest the company in scratch cards', desc: (g) => `40%: ${signed(g.slice(0.4))} this quarter. 60%: ${signed(-g.slice(0.15))} this quarter.`, run: (g) => { if (g.luck(0.4)) { g.earn(g.slice(0.4), 'A Scratch-Off'); g.log('Three cherries. Finance has asked what a cherry is.', 'good'); } else { g.earn(-g.slice(0.15), 'A Scratch-Off'); g.log('Two cherries and a horseshoe. The horseshoe is on the balance sheet.', 'bad'); } } },
+      { label: 'Invest the company in scratch cards', desc: (g) => `40%: ${revenue(g.slice(0.4))} this quarter. 60%: ${revenue(-g.slice(0.15))} this quarter.`, run: (g) => { if (g.luck(0.4)) { g.earn(g.slice(0.4), 'A Scratch-Off'); g.log('Three cherries. Finance has asked what a cherry is.', 'good'); } else { g.earn(-g.slice(0.15), 'A Scratch-Off'); g.log('Two cherries and a horseshoe. The horseshoe is on the balance sheet.', 'bad'); } } },
     ],
   },
 };

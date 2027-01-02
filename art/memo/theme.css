@@ -75,5 +75,8 @@
   /* the one button that moves the run forward */
   --primary: var(--gold);
   --on-primary: var(--on-gold);
-  --loom: none; /* block: the CEO rises over the office when you lead */
+
+  /* the two numbers of the count */
+  --rev: #1f4f9a; --on-rev: #ffffff;
+  --hype: #a3256b; --on-hype: #ffffff;
 }

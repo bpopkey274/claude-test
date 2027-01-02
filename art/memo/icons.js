@@ -6,5 +6,6 @@ export const icons = {
   'ui:love': '♥', 'ui:hate': '✗', 'ui:someone': '☺',
   'ui:music-on': '♪', 'ui:music-off': '♪̸', 'ui:share': '↗', 'ui:close': '✕', 'ui:stats': '≡', 'ui:feed': '✎',
   'ui:challenge': 'vs', 'ui:quit': '←', 'ui:hire': '+', 'ui:hit': '✓', 'ui:miss': '✗', 'ui:growth': '↑', 'ui:board': '‖', 'ui:missing': '[to be drawn]',
-  'ui:coin': '$', 'ui:bill': '§', 'ui:wallstreet': 'WS',
+  'ui:bill': '§', 'ui:menu': '≡', 'ui:set': '=', 'type:expense': '$', 'type:topic': '#',
+  'topic:gadgets': '⌘', 'topic:rest': '☼', 'topic:cuts': '✂', 'topic:money': '$', 'topic:stunts': '★', 'topic:rules': '§', 'topic:shady': '?',
 };

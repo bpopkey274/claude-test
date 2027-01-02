@@ -9,7 +9,10 @@ import { ACTIONS, KINDS, AFTER } from '../js/actions.js';
 import { PERKS, STYLES, TIER_NAMES } from '../js/perks.js';
 import { STAGES, LINES } from '../js/products.js';
 import { SKILLS, ORIGINS, PROMOTIONS, CHARACTERS, firstName } from '../js/people.js';
+import { PLAYS, CAMPAIGNS } from '../js/plays.js';
+import { EXPENSES } from '../js/expenses.js';
 import { WORK, IDLE, REVIEWS, review } from '../js/contribution.js';
+import { DIRECTORS } from '../js/board.js';
 import { POLICIES, playRun } from './policies.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -69,6 +72,8 @@ function fixedText() {
     const c = CEOS[cls];
     add(c.quote, c.summary, c.difficulty, ...c.pros, ...c.cons, c.meter.label, c.meter.label.split(' ').pop(), c.flatLabel);
   }
+  for (const p of Object.values(PLAYS)) add(p.name, p.desc);
+  add(...Object.values(CAMPAIGNS));
   for (const x of [STYLES, STAGES, AFTER, SKILLS, LINES]) for (const v of Object.values(x)) add(v.name, typeof v === 'string' ? v : '');
   add(...CHARACTERS.map((e) => firstName(e)), ...Object.values(KINDS), ...ORIGINS.map((x) => x.joke), ...Object.values(PROMOTIONS).map((x) => x.name));
   for (const w of [...WORK, IDLE]) add(w.did, w.says);
@@ -83,30 +88,39 @@ function liveText(g, add) {
   s.people.forEach((e) => { add(e.name); add(firstName(e)); add(e.title); add(e.joke); });
   s.perks.forEach((id) => { add(PERKS[id].status?.(g)); add(g.whyNotPerk(id)); });
   if (s.phase === 'plan') s.offers.forEach((o, i) => { const { desc } = ACTIONS[o.id]; add(typeof desc === 'function' ? desc(g) : desc); add(g.whyNotOffer(i)); });
+  if (s.phase === 'plan') { add(g.whyNotRaise()); add(g.play?.name); add(DIRECTORS[s.nextBoard?.ids[0]]?.desc); }
   g.powers('plan').concat(g.powers('stop')).forEach((a) => { add(typeof a.desc === 'function' ? a.desc(g) : a.desc); add(g.whyNotPower(a)); });
   s.products.forEach((p) => { add(g.whyNotRelaunch(p)); });
   s.launchable.forEach((id) => add(g.whyNotLaunch(id)));
   if (s.stop) { add(g.stopNow().text); g.choices().forEach((c) => { add(c.label); add(c.desc); }); }
-  if (g.now?.kind === 'recruit') s.recruits.forEach((e) => { add(e.name); add(e.title); add(e.joke); add(g.whyNotRecruit(e)); });
+  if (g.shop) {
+    s.shop.people.forEach(({ who: e }) => { add(e.name); add(e.title); add(e.joke); add(g.whyNotRecruit(e)); });
+    s.shop.expenses.forEach((x, i) => { const { desc } = EXPENSES[x.id]; add(typeof desc === 'function' ? desc(g, x) : desc); add(g.whyNotExpense(i)); });
+    s.shop.perks.forEach((x) => add(g.whyNotBuy(x.id)));
+  }
   s.curveballs.forEach((b) => { const x = g.look(b); add(x.text); g.choices(x).forEach((c) => { add(c.label); add(c.desc); }); });
   if (s.board?.last) add(s.board.last.name);
   add(s.board?.lost);
-  if (s.report) { [...s.report.products, ...s.report.flats, ...s.report.extras].forEach((x) => { add(x.label); add(x.name); }); add(review(s.report, s.quarter)); add(review({ ...s.report, hit: true, profit: s.report.target + 0.01, earned: 0.1 }, s.quarter)); }
+  if (s.report) { [...s.report.products, ...s.report.steps].forEach((x) => { add(x.label); add(x.name); }); add(review(s.report, s.quarter)); add(review({ ...s.report, hit: true, profit: s.report.target + 0.01, earned: 0.1 }, s.quarter)); }
   add(s.over?.reason);
 }
 
-export function languageChecks({ fail: report, ok }, runs = 8) {
+/** Everything one CEO gets to say in a few runs. Runs in a worker (tests/evals.js). */
+export function heard(ceo, runs = 8) {
+  const said = new Set(); const companies = new Set();
+  for (let i = 0; i < runs; i++) playRun(ceo, `language-${i}`, [POLICIES.greedy, POLICIES.random, POLICIES.casual, POLICIES.random][i % 4], { onStep: (g) => { companies.add(g.s.company); liveText(g, (x) => { if (typeof x === 'string' && x) said.add(x); }); } });
+  return { said: [...said], companies: [...companies] };
+}
+
+/** `live`: what heard() found, for every CEO. */
+export function languageChecks({ fail: report, ok }, live) {
   console.log('\nLANGUAGES');
   let bad = 0;
   const fail = (m) => { bad++; report(m); };
   const keys = screenKeys();
   const said = fixedText();
-  const companies = new Set();
-  for (const ceo of Object.keys(CEOS)) {
-    for (let i = 0; i < runs; i++) {
-      playRun(ceo, `language-${i}`, i % 2 ? POLICIES.random : POLICIES.greedy, { onStep: (g) => { companies.add(g.s.company); liveText(g, (x) => { if (typeof x === 'string' && x) said.add(x); }); } });
-    }
-  }
+  live.forEach((x) => x.said.forEach((m) => said.add(m)));
+  const companies = new Set(live.flatMap((x) => x.companies));
   for (const x of untranslated()) fail(`${x} is written in plain quotes. Write t\`...\``);
   const rules = readdirSync(`${ROOT}js`).filter((f) => f.endsWith('.js')).map((f) => read(`js/${f}`)).join('\n').replace(/\\(['"])/g, '$1').toLowerCase();
 
