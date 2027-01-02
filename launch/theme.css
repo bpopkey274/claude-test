@@ -1,0 +1,47 @@
+/* The launch game's own fonts, text sizes and colors, so that it doesn't depend on the other game's theme. Fonts are SIL OFL, see fonts/. */
+@font-face { font-family: 'Anton'; src: url('../fonts/anton-latin-400-normal.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Barlow'; src: url('../fonts/barlow-latin-500-normal.woff2') format('woff2'); font-weight: 400 500; font-display: swap; }
+@font-face { font-family: 'Barlow'; src: url('../fonts/barlow-latin-700-normal.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+
+:root {
+  --slant: polygon(0 3px, 100% 0, calc(100% - 3px) 100%, 2px calc(100% - 2px));
+  --label: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 2px 100%);
+  --logo: 'Anton', Impact, 'Arial Narrow', sans-serif;
+  --head: 'Anton', Impact, 'Arial Narrow', sans-serif;
+  --body: 'Barlow', 'Helvetica Neue', Arial, sans-serif;
+  --t1: 12px;
+  --t2: 13px;
+  --t3: 14px;
+  --t4: 15px;
+  --t5: 17px;
+  --t6: 19px;
+  --t7: 22px;
+  --t8: 27px;
+  --bg: #120b22;
+  --page: #07040e;
+  --well: #0c0818;
+  --panel: #1e1636;
+  --panel-2: #2f2752;
+  --backdrop: rgba(7, 4, 14, .72);
+  --edge: #4a3f7a;
+  --edge-empty: #6a5fa0;
+  --rule: #3a3064;
+  --ink: #fff8ec;
+  --ink-2: #ddd2f4;
+  --muted: #b3a5d8;
+  --on-gold: #1c1830;
+  --on-good: #1c1830;
+  --good: #6fe89a;
+  --bad: #ff7a68;
+  --gold: #ffc42b;
+  --primary: #ff4a35;
+  --on-primary: #1c1830;
+  --rev: #6fe0f0;
+  --on-rev: #1c1830;
+  --hype: #ff6ad5;
+  --on-hype: #1c1830;
+  --logo-shadow-2: 4px 4px 0 #b01e34;
+}
+
+/* cut paper: nothing is quite square */
+.sheet { clip-path: polygon(0 4px, 100% 0, 100% calc(100% - 3px), 3px 100%); }
