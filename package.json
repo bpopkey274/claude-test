@@ -3,7 +3,8 @@
   "type": "module",
   "scripts": {
     "start": "python3 -m http.server 8000",
-    "test": "node tests/evals.js",
-    "shots": "node tests/screenshots.js"
+    "test": "node tests/rules.js",
+    "sim": "node tests/sim.js --runs 24 --bot careful,casual",
+    "shots": "node tests/shots.js screenshots"
   }
 }

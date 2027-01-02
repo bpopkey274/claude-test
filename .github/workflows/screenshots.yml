@@ -1,6 +1,6 @@
 name: Phone screenshots
 
-# Takes phone-sized screenshots of the main screens and the gallery on every pull request and posts them as one
+# Checks the rules, takes phone-sized screenshots of every screen on each pull request and posts them as one
 # comment, so they can be checked from a phone. The images live on the pr-screenshots branch, never on master.
 on:
   pull_request:
@@ -20,14 +20,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Check the rules
+        run: node tests/rules.js
       - name: Install Chromium
         run: |
           npm install --no-save --no-package-lock playwright@1.63.0
           npx playwright install --with-deps chromium
       - name: Take screenshots (fails on console errors)
-        run: node tests/screenshots.js shots
-      - name: Play full runs on an emulated iPhone 13
-        run: node tests/playthrough.js
+        run: node tests/shots.js shots
+      - name: Play full runs by tapping
+        run: node tests/play.js
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -67,11 +69,11 @@ jobs:
           {
             echo "<!-- phone-screenshots -->"
             echo "### Phone screenshots"
-            echo "Emulated iPhone 13, latest push. Tap one to zoom."
+            echo "Emulated iPhone 13 held sideways, latest push. Tap one to zoom."
             echo
             for f in shots/*.png; do
               n=$(basename "$f" .png)
-              echo "<details><summary>$n</summary><img width=\"390\" src=\"https://raw.githubusercontent.com/$REPO/$SHA/pr-$PR/$n.png\"></details>"
+              echo "<details><summary>$n</summary><img width=\"750\" src=\"https://raw.githubusercontent.com/$REPO/$SHA/pr-$PR/$n.png\"></details>"
             done
           } > body.md
           id=$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" --jq '[.[] | select(.body | startswith("<!-- phone-screenshots -->"))][0].id // empty')

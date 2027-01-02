@@ -1,4 +1,4 @@
-// Serves the site locally and opens Chromium as an emulated iPhone 13. Shared by the browser tests.
+// Serves the site locally and opens Chromium as an iPhone 13 held sideways. Shared by the browser tests.
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
@@ -11,9 +11,9 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 
 export async function openBrowser() {
   const server = createServer(async (req, res) => {
-    const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^[/\\]+/, '');
+    const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^[/\\]+/, '') || 'index.html';
     try {
-      const body = await readFile(join(ROOT, path || 'index.html'));
+      const body = await readFile(join(ROOT, path));
       res.writeHead(200, { 'content-type': TYPES[extname(path)] || 'application/octet-stream' }).end(body);
     } catch { res.writeHead(404).end(); }
   }).listen(0);
@@ -22,7 +22,7 @@ export async function openBrowser() {
   return {
     base: `http://localhost:${server.address().port}/`,
     browser,
-    device: devices['iPhone 13'],
+    device: devices['iPhone 13 landscape'],
     close: async () => { await browser.close(); server.close(); },
   };
 }

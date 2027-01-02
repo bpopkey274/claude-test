@@ -1,6 +1,6 @@
 # Decisions
 
-Why the project is the way it is, newest first. One entry per update, ten lines at most. The rules for writing one are in `CLAUDE.md`. Older reasons about the main game are in the table at the end of `docs/design.md`.
+Why the project is the way it is, newest first. One entry per update, ten lines at most. The rules for writing one are in `CLAUDE.md`. Earlier versions are in `docs/history.md`.
 
 ```md
 ## YYYY-MM-DD: What changed, in a few words
@@ -14,6 +14,13 @@ Why the project is the way it is, newest first. One entry per update, ten lines 
 Leave out a line that has nothing to say.
 
 ---
+
+## 2027-01-02: The new game is the only game
+
+- **Asked for:** keep the new version, delete everything old, and keep what's useful as reference.
+- **Decided:** the game moved from `launch/` to the main address, with a redirect left behind. Saved runs carry over.
+- **Decided:** only the pictures the game shows were kept, renamed after what they now are. `docs/` was rewritten for this game, with `history.md` for the rest.
+- **Turned down:** keeping old code around just in case. It's all in git, and left in the tree it misleads the next change.
 
 ## 2027-01-02: Keep a log of decisions in the repo
 

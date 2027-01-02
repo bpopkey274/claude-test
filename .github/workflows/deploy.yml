@@ -22,12 +22,12 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Game evals (content + invariants must pass; balance is report-only)
-        run: node tests/evals.js --quick
+      - name: Check the rules
+        run: node tests/rules.js
       - name: Bundle site
         run: |
           mkdir -p _site
-          cp -r index.html gallery.html css js art fonts next launch _site/
+          cp -r index.html style.css js art fonts launch _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

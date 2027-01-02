@@ -1,158 +1,33 @@
-// Test links open any screen directly: index.html?test=perk&ceo=technoking&q=5
-//   test   one of SCREENS below
-//   ceo    pivot | emperor | technoking | patriarch   (default pivot)
-//   q      quarter to land on, 1-8                    (default 3; screens that come after a quarter stop at 7)
-//   id     which Curveball, Action, Perk, person or product to show, where that makes sense
-//   seed   defaults to "test"
-//   style  art style to use (works without test too)
-//   lang   language to use (works without test too)
-// A test link never reads or writes the saved run or the scores: main.js turns persistence off when one is open.
-// No DOM in here, so the evals can open every link.
-import { Game, MAX_QUARTERS } from './engine.js';
-import { CEOS } from './ceos.js';
-import { ACTIONS } from './actions.js';
-import { STAFF_NEWS } from './dramas.js';
-import { PERKS } from './perks.js';
-import { AGENDAS, rollAgendas } from './agendas.js';
-import { CATALOG } from './catalog.js';
-import { makeCharacter, raiseTo } from './people.js';
+// Links that open any screen: ?test=shop&q=5&seed=x&chairs=people,yes:cult. They never touch a saved run.
+import { Game } from './engine.js';
 
-/** Does `step` until `done`. A link that gets stuck says so instead of hanging the page. */
-function until(done, step) { for (let i = 0; !done(); i++) { if (i > 40) throw new Error('this test link got stuck'); step(); } }
-const answer = (g) => g.answer(Math.max(0, g.choices().findIndex((c) => !c.locked)));
-
-/** Dull but sensible play, propping the company up so it can't die on the way. */
-function advance(g, quarter) {
-  while (g.s.quarter < quarter) {
-    prop(g);
-    if (g.freeFloors > 0 && g.s.launchable.length) g.launch(g.s.launchable[0]);
-    const old = [...g.s.products].sort((a, b) => a.demand - b.demand)[0];
-    if (old.demand < 35 && old.age > 0) g.doRelaunch(old.uid);
-    finish(g, true);
-    until(() => g.s.phase !== 'after', () => click(g));
-  }
+/** A game somewhere in the middle, without playing to it. */
+function at(q, seed, chairs) {
+  const g = Game.start({ seed });
+  g.s.chairs = chairs.map((x) => { const [id, ed] = x.split(':'); return { id, ed: ed || null }; });
+  while (g.s.quarter < q) { g.s.version += 4; g.s.total = g.target * 1.2; if (g.directors.length) g.s.words.push(['ai', 'pets', 'organic'][g.s.words.length]); g.beat(); g.s.cash = 14; g.startQuarter(); }
+  return g;
 }
-function prop(g) {
-  g.s.cash = Math.max(g.s.cash, 20);
-  g.s.strikes = 0;
-  g.s.morale = Math.max(g.s.morale, 45);
-}
-/** Past whatever is on screen after a quarter. */
-function click(g) {
-  const { now } = g;
-  if (now.kind === 'promote') g.promote(0);
-  else if (now.kind === 'recruit') { const i = g.s.recruits.findIndex((e) => !g.whyNotRecruit(e)); if (i < 0) g.passRecruits(); else g.recruit(i); }
-  else if (now.kind === 'perk') g.choosePerk(g.s.perkChoices[0]);
-  else if (now.kind === 'agenda') g.chooseAgenda('usual');
-  else { g.s.board.directors.forEach((d) => { d.left = 0; }); g.judge(); g.leaveBoard(); }
-}
-/** Runs the quarter and lands it on the wanted side of the Target. */
-function finish(g, hit) {
-  prop(g);
-  g.run();
-  until(() => !g.s.stop, () => answer(g));
-  land(g, hit);
-  g.endQuarter(12);
-}
-function land(g, hit) { const want = g.target() * (hit ? 1.12 : 0.7); g.earn(want - g.s.banked, 'Test link'); if (!hit) g.s.cash = 40; }
-const ballOf = (g, id) => { if (!g.ballDef(id)) throw new Error(`no Curveball "${id}" for ${g.s.classId}`); };
-/** The week-5 stop, or the later one. */
-function stopAt(g, kind, id) {
-  g.run();
-  for (let i = 0; i < 4 && g.s.stop && g.s.stop.kind !== kind; i++) answer(g);
-  if (kind === 'curveball') {
-    if (id) ballOf(g, id);
-    if (id) g.s.stop = { kind, id, on: g.s.products[0].uid };
-    return;
-  }
-  const d = id || 'poach';
-  if (!STAFF_NEWS[d]) throw new Error(`no Staff Drama "${d}"`);
-  const who = g.s.people.find((e) => !e.founder && e.on);
-  g.s.week = Math.min(g.s.week, 9);
-  g.s.stop = { kind, id: d, emp: who.id, on: who.on };
-}
-const after = (kind, item) => (g) => { finish(g, true); g.s.queue = [item(g)]; g.s.queue[0].kind = kind; if (['perk', 'recruit'].includes(kind)) g.openNext(); return { read: true }; };
-const board = (g) => { finish(g, g.s.quarter !== 8); g.s.queue = [{ kind: 'board' }]; g.openNext(); return { read: true }; };
-
-/** Each screen: put the game in the right state and return { view, sheet, read, start } for the UI (all optional). */
-export const SCREENS = {
-  start: () => ({ start: true }),
-  collection: (g, id) => { // id: which shelf, or one thing on it like perk:fixer
-    const [type, key] = (id || 'person').split(':');
-    if (!['person', 'product', 'perk', 'action'].includes(type) || (key && !CATALOG[id])) throw new Error(`nothing in the Collection is called "${id}"`);
-    return { start: true, view: 'collection', shelf: type, sheet: key ? { kind: 'item', id } : null };
-  },
-  draft: () => ({}),
-  plan: () => ({}),
-  product: (g, id) => ({ sheet: { kind: 'product', id: (g.s.products.find((p) => p.id === id) || g.s.products[0]).uid } }),
-  person: (g, id) => {
-    if (id && !g.s.people.some((e) => e.key === id)) { g.s.people = g.s.people.slice(0, 7); g.join(makeCharacter(g, id, 3)); }
-    return { sheet: { kind: 'person', id: (g.s.people.find((e) => e.key === id) || g.s.people.find((e) => !e.founder)).id } };
-  },
-  place: (g) => ({ sheet: { kind: 'place', id: g.s.products[0].uid } }),
-  launch: (g) => { if (!g.freeFloors) g.bury(g.s.products[0].uid); return { sheet: { kind: 'launch' } }; },
-  action: (g, id) => {
-    const which = id || 'aitraining';
-    if (!ACTIONS[which]) throw new Error(`no Action "${which}"`);
-    prop(g);
-    g.s.offers[0] = { id: which };
-    return { sheet: { kind: 'action', i: 0 } };
-  },
-  ball: (g, id) => { if (id) { ballOf(g, id); g.s.curveballs[0] = { id, on: null }; } return { sheet: { kind: 'ball', i: 0 } }; },
-  run: (g) => { prop(g); return { press: 'run' }; }, // plays from week 1, like the button does
-  curveball: (g, id) => { stopAt(g, 'curveball', id); return {}; },
-  drama: (g, id) => { stopAt(g, 'drama', id); return {}; },
-  results: (g) => { finish(g, true); return {}; },
-  missed: (g) => { finish(g, false); return {}; },
-  promote: after('promote', (g) => { const e = g.s.people.find((x) => !x.founder); raiseTo(e, 3); e.promos = []; return { emp: e.id, picks: g.promotionsFor(e) }; }),
-  recruit: after('recruit', () => ({})),
-  hire: (g) => { after('recruit', () => ({}))(g); return { read: true, sheet: { kind: 'recruit', i: 0 } }; },
-  swap: (g) => { after('recruit', () => ({}))(g); g.s.recruits[0] = makeCharacter(g, g.s.cast[0], 5); const e = g.s.people.at(-1); raiseTo(e, 5); return { read: true, sheet: { kind: 'recruit', i: 0 } }; },
-  board: (g) => board(g),
-  boardwon: (g) => { board(g); g.s.board.directors.forEach((d) => { d.left = 0; }); g.judge(); return { read: true }; },
-  boardlost: (g) => { board(g); g.concede(); return { read: true }; },
-  perk: (g, id) => {
-    if (id && !PERKS[id]) throw new Error(`no Perk "${id}"`);
-    const view = after('perk', () => ({}))(g);
-    if (id) g.s.perkChoices[0] = id;
-    return view;
-  },
-  agenda: (g, id) => {
-    if (id && (!AGENDAS[id] || id === 'usual')) throw new Error(`no Agenda "${id}"`);
-    const view = after('agenda', () => ({}))(g);
-    rollAgendas(g);
-    if (id && !g.s.agendaChoices.includes(id)) g.s.agendaChoices[1] = id;
-    return view;
-  },
-  targets: () => ({ sheet: { kind: 'targets' } }),
-  owned: (g, id) => { // the sheet for a Perk you have
-    if (id && !PERKS[id]) throw new Error(`no Perk "${id}"`);
-    if (id && !g.has(id)) g.s.perks.push(id);
-    return { sheet: { kind: 'perk', id: id || g.s.perks[0] } };
-  },
-  stats: () => ({ sheet: { kind: 'stats' } }),
-  feed: () => ({ sheet: { kind: 'feed' } }),
-  won: (g) => { finish(g, true); g.gameOver(true, 'You rang the bell. It was louder than expected. You have asked for a smaller bell.'); return {}; },
-  lost: (g) => { finish(g, false); g.gameOver(false, 'Fired after 3 Strikes. Your badge stopped working before your phone did.'); return {}; },
+const win = (g) => { g.s.total = Math.round(g.target * 1.3); g.s.launches = 1; g.beat(); };
+const SCREENS = {
+  play: (g) => ({ game: g }),
+  picked: (g) => ({ game: g, picked: [...g.s.hand].sort((a, b) => g.person(b).level - g.person(a).level).slice(0, 5) }),
+  sets: (g) => ({ game: g, sheet: { kind: 'sets' } }), company: (g) => ({ game: g, sheet: { kind: 'company' } }), menu: (g) => ({ game: g, sheet: { kind: 'menu' } }), chair: (g) => ({ game: g, sheet: { kind: 'chair', i: 1 } }), director: (g) => ({ game: g, sheet: { kind: 'director', id: g.directors[0] || 'gerald' } }),
+  help: () => ({ game: null, sheet: { kind: 'help' } }), gallery: () => ({ game: null, sheet: { kind: 'gallery' } }), start: () => ({ game: null }),
+  seat: (g) => { const e = g.hand[0]; e.level = 10; g.s.chairs.length = 3; g.credit(e); return { game: g }; },
+  results: (g) => { win(g); return { game: g }; },
+  word: (g) => { g.s.board[g.s.quarter] = ['finch']; win(g); g.proceed(); return { game: g }; },
+  shop: (g) => { win(g); g.s.board[g.s.quarter] = []; g.proceed(); return { game: g }; },
+  ware: (g) => { SCREENS.shop(g); g.s.shop.executives[0].ed = 'cover'; return { game: g, sheet: { kind: 'ware', i: 0 } }; },
+  item: (g) => { SCREENS.shop(g); return { game: g, sheet: { kind: 'item', i: 0 } }; },
+  newcomer: (g) => { SCREENS.shop(g); return { game: g, sheet: { kind: 'newcomer', i: 0 } }; },
+  choose: (g) => { SCREENS.shop(g); g.s.shop.items[1] = { id: 'tolegal' }; g.buy(1); return { game: g, picked: g.s.shop.open.people.slice(0, 2) }; },
+  fired: (g) => { g.fire(g.s.hand.slice(0, 4)); g.fire(g.s.hand.slice(0, 4)); g.launch(g.s.hand.slice(0, 5)); g.s.seat = null; g.end(false); return { game: g }; },
+  won: (g) => { g.launch(g.s.hand.slice(0, 5)); g.s.seat = null; g.s.quarter = 8; g.end(true); return { game: g }; },
 };
-const AFTER_ONLY = ['results', 'missed', 'promote', 'recruit', 'hire', 'swap', 'perk', 'agenda'];
-const FRESH = ['draft', 'start', 'collection'];
-const AT_THE_BOARD = ['board', 'boardwon', 'boardlost'];
-
-/** Opens a test link. Returns { game, view, sheet, start, ... }, or null if `test` isn't in the URL. Throws on a bad link. */
-export function openTestLink(params) {
-  const name = params.get('test');
-  if (name === null) return null;
-  if (!SCREENS[name]) throw new Error(`unknown test screen "${name}". Try: ${Object.keys(SCREENS).join(', ')}`);
-  const ceo = params.get('ceo') || 'pivot';
-  if (!CEOS[ceo]) throw new Error(`unknown CEO "${ceo}". Try: ${Object.keys(CEOS).join(', ')}`);
-  const q = Number(params.get('q') || 3);
-  if (!Number.isInteger(q) || q < 1 || q > MAX_QUARTERS) throw new Error(`q must be 1 to ${MAX_QUARTERS}`);
-  const last = name === 'agenda' ? MAX_QUARTERS - 2 : AFTER_ONLY.includes(name) ? MAX_QUARTERS - 1 : MAX_QUARTERS;
-  const game = Game.newRun(ceo, params.get('seed') || 'test');
-  if (!FRESH.includes(name)) game.choosePerk(game.s.perkChoices[0]);
-  advance(game, name === 'won' ? MAX_QUARTERS : FRESH.includes(name) ? 1 : AT_THE_BOARD.includes(name) ? (q > 4 ? 8 : 4) : Math.min(q, last));
-  if (name !== 'draft') prop(game);
-  const view = SCREENS[name](game, params.get('id'));
-  return { view: 'plan', sheet: null, ...view, game: view.start ? null : game };
+export const TESTS = Object.keys(SCREENS);
+export function openTest(name, params) {
+  const chairs = (params.get('chairs') ?? 'people,sales:cover,deadline:cult').split(',').filter(Boolean);
+  const g = at(Number(params.get('q') || 3), params.get('seed') || 'test', chairs);
+  return (SCREENS[name] || SCREENS.play)(g);
 }
