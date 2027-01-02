@@ -1,0 +1,28 @@
+name: Balance report
+
+# Plays runs without a screen on every pull request, so you can see how a change moves win rates.
+# A report only: the rules are checked in screenshots.yml and deploy.yml.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  balance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Simulate runs
+        shell: bash # with pipefail, so a crash isn't hidden by tee
+        run: node tests/sim.js --runs 24 --bot careful,casual | tee balance.txt
+      - name: Job summary
+        if: always()
+        run: |
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          cat balance.txt >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
