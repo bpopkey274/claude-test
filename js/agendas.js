@@ -1,4 +1,4 @@
-// The Agenda: what the next quarter is about. After the shop you pick one of three: business as usual, or a risk with a
+// The Agenda: what the next quarter is about. After the Perk you pick one of three: business as usual, or a risk with a
 // reward. The catch counts for the whole quarter, the reward only if you beat the Target. Q8 has none: it has the Board.
 //   joke    the memo line, deadpan (docs/voice.md)
 //   catch   what makes the quarter harder, plain and exact. A function when the number depends on the run.
@@ -22,14 +22,14 @@ export const AGENDAS = {
   stretch: {
     name: 'Stretch Goal', scene: 'Two people in suits carrying a goal further away from a ball',
     joke: 'The goal has been stretched. It made a noise.',
-    catch: (g) => `The Target is 20% higher: ${fmt(g.target(g.s.quarter + 1) * 1.2)}.`, reward: 'A free Perk in the next shop.',
+    catch: (g) => `The Target is 20% higher: ${fmt(g.target(g.s.quarter + 1) * 1.2)}.`, reward: 'One more Perk.',
     start: (g) => { const { s } = g; s.targetOnce[s.quarter] = (s.targetOnce[s.quarter] || 1) * 1.2; },
-    won: (g) => { g.s.freePerks += 1; },
+    won: (g) => { g.s.morePerks += 1; },
   },
   marathon: {
     name: 'Meeting Marathon', scene: 'A runner in a tie asleep on a meeting table, with a number on the back',
     joke: 'Nine hours. The only decision was about lunch.',
-    catch: 'You play one Action fewer.', reward: 'Everyone gets half a level.',
+    catch: '1 Action fewer.', reward: 'Everyone gets half a level.',
     start: (g) => { g.s.ap -= 1; },
     won: (g) => g.s.people.forEach((e) => g.learn(e, 0.5)),
   },
@@ -42,8 +42,8 @@ export const AGENDAS = {
   bet: {
     name: 'Bet the Company', scene: 'An office building on a casino table, next to a stack of chips',
     joke: 'Legal asked which company. We said the whole thing.',
-    catch: 'Miss the Target and you get 2 Strikes.', reward: '×1.15 Hype, all run.',
-    strikes: 2, won: (g) => { g.s.times = r2(g.s.times * 1.15); },
+    catch: 'Miss the Target and you get 2 Strikes.', reward: 'All products earn ×1.12, all run.',
+    strikes: 2, won: (g) => { g.s.times = r2(g.s.times * 1.12); },
   },
   books: {
     name: 'Open the Books', scene: 'An enormous open ledger with a skull looking out from between the pages',
@@ -54,9 +54,9 @@ export const AGENDAS = {
   allhands: {
     name: 'All Hands', scene: 'One worn-out person under a crowd of raised hands',
     joke: 'We asked for all hands. Several of them were already full.',
-    catch: 'One of your people burns out and misses the quarter.', reward: 'The next shop has 5 Perks, not 3.',
+    catch: 'One of your people burns out and misses the quarter.', reward: 'You pick your next Perk from 6, not from 3.',
     can: (g) => g.s.people.length > 3,
-    pick: (g) => g.burn(g.anyone((e) => e.quirk !== 'loyal')), won: (g) => { g.s.perkPicks = 5; },
+    pick: (g) => g.burn(g.anyone((e) => e.quirk !== 'loyal')), won: (g) => { g.s.perkPicks = 6; },
   },
   customer: {
     name: 'The Customer Is Right', scene: 'A small customer in a crown, holding a very long wish list',

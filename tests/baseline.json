@@ -1,190 +1,190 @@
 {
  "runs": 50,
- "date": "2027-01-02",
+ "date": "2026-12-27",
  "results": {
   "pivot": {
    "greedy": {
-    "win": 72,
+    "win": 90,
     "avgQ": 8,
     "earlyDeath": 0,
-    "medScore": 2200.2,
+    "medScore": 1282.9,
     "hitRate": 100,
-    "medRatio": 9.11,
-    "people": 7.2,
-    "products": 3.6,
-    "level": 4,
-    "cash": 21,
-    "boardWin": 65,
-    "board": "65/100",
-    "peak": 11.75,
-    "topPeak": 47.3,
+    "medRatio": 16.97,
+    "people": 6.7,
+    "products": 3.3,
+    "level": 4.6,
+    "cash": 318,
+    "boardWin": 90,
+    "board": "90/100",
+    "peak": 18.89,
+    "topPeak": 52.02,
     "risks": 5.9,
     "paid": 100,
-    "combos": 2.9,
+    "combos": 2.7,
     "causes": {
-     "won": 36,
-     "The Board took the company public without you": 14
+     "won": 45,
+     "The Board took the company public without you": 5
     },
     "topCards": [
      [
       "relaunch",
-      0.25
+      0.33
      ],
      [
       "counter",
-      0.18
+      0.17
      ],
      [
       "launch",
-      0.1
+      0.08
      ],
      [
-      "pk_stage",
-      0.03
+      "corneroffice",
+      0.02
      ],
      [
-      "kickoff",
-      0.03
-     ]
-    ],
-    "abilities": {
-     "pivot": 3.1,
-     "charisma": 3.8,
-     "stretch": 1.5,
-     "bet": 1.5,
-     "raise": 15.7,
-     "marathon": 0.8,
-     "customer": 1.1,
-     "books": 0.4,
-     "storm": 0.4,
-     "hijack": 0.4,
-     "allhands": 0.3,
-     "newbox": 0.4,
-     "openfloor": 0.5,
-     "shredder": 0.1,
-     "usual": 0.1
-    },
-    "actions": 35.6,
-    "variety": 54
-   },
-   "casual": {
-    "win": 28,
-    "avgQ": 6.8,
-    "earlyDeath": 14,
-    "medScore": 149.5,
-    "hitRate": 66,
-    "medRatio": 0.72,
-    "people": 5.7,
-    "products": 3,
-    "level": 3.6,
-    "cash": 4,
-    "boardWin": 44,
-    "board": "29/66",
-    "peak": 2.59,
-    "topPeak": 3.68,
-    "risks": 3.5,
-    "paid": 65,
-    "combos": 1.7,
-    "causes": {
-     "won": 14,
-     "The Board took the company public without you": 8,
-     "Fired": 28
-    },
-    "topCards": [
-     [
-      "counter",
-      0.21
-     ],
-     [
-      "relaunch",
-      0.12
-     ],
-     [
-      "launch",
-      0.1
-     ],
-     [
-      "pk_stage",
-      0.04
-     ],
-     [
-      "pk_ted",
-      0.03
-     ]
-    ],
-    "abilities": {},
-    "actions": 22.8,
-    "variety": 54
-   },
-   "random": {
-    "win": 0,
-    "avgQ": 6,
-    "earlyDeath": 20,
-    "medScore": 71,
-    "hitRate": 52,
-    "medRatio": 0.66,
-    "people": 5.5,
-    "products": 2.6,
-    "level": 3.4,
-    "cash": 5,
-    "boardWin": 14,
-    "board": "7/49",
-    "peak": 2.16,
-    "topPeak": 3.56,
-    "risks": 3.5,
-    "paid": 50,
-    "combos": 1.1,
-    "causes": {
-     "Fired": 41,
-     "The Board took the company public without you": 9
-    },
-    "topCards": [
-     [
-      "counter",
-      0.2
-     ],
-     [
-      "relaunch",
-      0.19
-     ],
-     [
-      "launch",
-      0.16
-     ],
-     [
-      "pk_stage",
-      0.03
-     ],
-     [
-      "prices",
+      "offsite",
       0.02
      ]
     ],
     "abilities": {
-     "charisma": 2.6,
-     "pivot": 3,
-     "shredder": 0.2,
-     "openfloor": 0.5,
-     "newbox": 0.3
+     "pivot": 3.4,
+     "charisma": 2.1,
+     "stretch": 1.2,
+     "marathon": 0.9,
+     "customer": 1.3,
+     "newbox": 3.1,
+     "books": 0.3,
+     "bet": 1.6,
+     "openfloor": 1.9,
+     "storm": 0.3,
+     "hijack": 0.6,
+     "shredder": 0.4,
+     "allhands": 0.3,
+     "usual": 0.1
     },
-    "actions": 25,
+    "actions": 37,
     "variety": 53
+   },
+   "casual": {
+    "win": 28,
+    "avgQ": 7.2,
+    "earlyDeath": 6,
+    "medScore": 107.6,
+    "hitRate": 74,
+    "medRatio": 0.83,
+    "people": 5.8,
+    "products": 3.6,
+    "level": 3.7,
+    "cash": 14,
+    "boardWin": 44,
+    "board": "33/75",
+    "peak": 2.88,
+    "topPeak": 3.92,
+    "risks": 3.7,
+    "paid": 78,
+    "combos": 2,
+    "causes": {
+     "Fired": 22,
+     "won": 14,
+     "The Board took the company public without you": 14
+    },
+    "topCards": [
+     [
+      "counter",
+      0.16
+     ],
+     [
+      "relaunch",
+      0.16
+     ],
+     [
+      "launch",
+      0.12
+     ],
+     [
+      "sabbatical",
+      0.03
+     ],
+     [
+      "review",
+      0.03
+     ]
+    ],
+    "abilities": {},
+    "actions": 24.4,
+    "variety": 53
+   },
+   "random": {
+    "win": 10,
+    "avgQ": 6.4,
+    "earlyDeath": 16,
+    "medScore": 57.8,
+    "hitRate": 59,
+    "medRatio": 0.65,
+    "people": 5.7,
+    "products": 3,
+    "level": 3.6,
+    "cash": 25,
+    "boardWin": 23,
+    "board": "13/57",
+    "peak": 2.25,
+    "topPeak": 4.08,
+    "risks": 3.5,
+    "paid": 62,
+    "combos": 1.4,
+    "causes": {
+     "Fired": 35,
+     "The Board took the company public without you": 10,
+     "won": 5
+    },
+    "topCards": [
+     [
+      "relaunch",
+      0.22
+     ],
+     [
+      "counter",
+      0.19
+     ],
+     [
+      "launch",
+      0.18
+     ],
+     [
+      "review",
+      0.03
+     ],
+     [
+      "training",
+      0.02
+     ]
+    ],
+    "abilities": {
+     "charisma": 2.8,
+     "pivot": 3.3,
+     "shredder": 0.1,
+     "newbox": 0.6,
+     "openfloor": 0.6
+    },
+    "actions": 26.8,
+    "variety": 54
    },
    "idle": {
     "win": 0,
-    "avgQ": 3.5,
-    "earlyDeath": 96,
-    "medScore": 15.6,
-    "hitRate": 12,
-    "medRatio": 0.38,
+    "avgQ": 3.9,
+    "earlyDeath": 90,
+    "medScore": 8.8,
+    "hitRate": 21,
+    "medRatio": 0.15,
     "people": 4,
-    "products": 2,
-    "level": 2.7,
-    "cash": 26,
+    "products": 1.9,
+    "level": 3.1,
+    "cash": 9,
     "boardWin": 0,
-    "board": "0/2",
-    "peak": 0.97,
-    "topPeak": 1.25,
+    "board": "0/5",
+    "peak": 1.2,
+    "topPeak": 1.93,
     "risks": 0,
     "paid": 0,
     "combos": 0,
@@ -199,137 +199,135 @@
   },
   "emperor": {
    "greedy": {
-    "win": 78,
+    "win": 90,
     "avgQ": 8,
     "earlyDeath": 0,
-    "medScore": 1932.5,
+    "medScore": 818.8,
     "hitRate": 100,
-    "medRatio": 4.8,
-    "people": 7,
-    "products": 3.6,
-    "level": 4.3,
-    "cash": 21,
-    "boardWin": 87,
-    "board": "87/100",
-    "peak": 6.1,
-    "topPeak": 13.88,
-    "risks": 5.7,
+    "medRatio": 5.74,
+    "people": 7.3,
+    "products": 3.3,
+    "level": 4.4,
+    "cash": 191,
+    "boardWin": 92,
+    "board": "92/100",
+    "peak": 6.62,
+    "topPeak": 15.28,
+    "risks": 5.8,
     "paid": 100,
-    "combos": 2.8,
+    "combos": 2.4,
     "causes": {
-     "The Board took the company public without you": 11,
-     "won": 39
+     "won": 45,
+     "The Board took the company public without you": 5
     },
     "topCards": [
      [
-      "counter",
-      0.23
+      "relaunch",
+      0.22
      ],
      [
-      "relaunch",
-      0.14
+      "counter",
+      0.22
      ],
      [
       "launch",
-      0.08
+      0.06
      ],
      [
       "em_keynote",
-      0.04
+      0.02
      ],
      [
-      "kickoff",
-      0.04
+      "consultants",
+      0.02
      ]
     ],
     "abilities": {
-     "customer": 1.2,
-     "marathon": 0.7,
-     "raise": 11.1,
-     "bet": 1.3,
+     "bet": 1.5,
+     "customer": 0.9,
+     "newbox": 3.3,
+     "marathon": 0.8,
      "override": 0.2,
-     "stretch": 1.3,
-     "allhands": 0.4,
-     "books": 0.4,
-     "newbox": 0.9,
+     "stretch": 1.2,
+     "openfloor": 1.2,
      "storm": 0.4,
-     "usual": 0.3,
-     "openfloor": 0.2,
-     "shredder": 0.1
+     "books": 0.6,
+     "usual": 0.2,
+     "shredder": 0.3,
+     "allhands": 0.3
     },
-    "actions": 29.1,
+    "actions": 30.3,
     "variety": 54
    },
    "casual": {
-    "win": 28,
-    "avgQ": 6.6,
-    "earlyDeath": 22,
-    "medScore": 235.8,
-    "hitRate": 60,
-    "medRatio": 0.76,
+    "win": 34,
+    "avgQ": 7.4,
+    "earlyDeath": 8,
+    "medScore": 153.2,
+    "hitRate": 67,
+    "medRatio": 0.8,
     "people": 6.1,
     "products": 3.8,
-    "level": 3.6,
-    "cash": 4,
-    "boardWin": 77,
-    "board": "46/60",
-    "peak": 1.79,
-    "topPeak": 2.74,
-    "risks": 3.4,
-    "paid": 59,
-    "combos": 2.1,
+    "level": 3.9,
+    "cash": 22,
+    "boardWin": 87,
+    "board": "60/69",
+    "peak": 1.91,
+    "topPeak": 3.46,
+    "risks": 3.7,
+    "paid": 70,
+    "combos": 2.6,
     "causes": {
-     "The Board took the company public without you": 7,
-     "Fired": 29,
-     "won": 14
+     "Fired": 27,
+     "won": 17,
+     "The Board took the company public without you": 6
     },
     "topCards": [
      [
       "counter",
-      0.2
-     ],
-     [
-      "launch",
-      0.11
+      0.15
      ],
      [
       "relaunch",
-      0.08
+      0.11
      ],
      [
-      "em_keynote",
-      0.04
+      "launch",
+      0.1
      ],
      [
       "em_memo",
       0.03
+     ],
+     [
+      "em_keynote",
+      0.03
      ]
     ],
     "abilities": {},
-    "actions": 23.1,
-    "variety": 54
+    "actions": 25.5,
+    "variety": 53
    },
    "random": {
     "win": 0,
-    "avgQ": 3.7,
-    "earlyDeath": 82,
-    "medScore": 29,
-    "hitRate": 17,
-    "medRatio": 0.55,
-    "people": 5.4,
-    "products": 2.1,
-    "level": 3,
-    "cash": 4,
-    "boardWin": 20,
-    "board": "2/10",
-    "peak": 0.97,
-    "topPeak": 1.76,
-    "risks": 1.9,
-    "paid": 19,
-    "combos": 0.7,
+    "avgQ": 4.3,
+    "earlyDeath": 68,
+    "medScore": 24.4,
+    "hitRate": 30,
+    "medRatio": 0.45,
+    "people": 5.9,
+    "products": 2.2,
+    "level": 3.1,
+    "cash": 6,
+    "boardWin": 6,
+    "board": "1/17",
+    "peak": 1.23,
+    "topPeak": 1.9,
+    "risks": 2.3,
+    "paid": 30,
+    "combos": 1,
     "causes": {
-     "Fired": 49,
-     "The Board took the company public without you": 1
+     "Fired": 50
     },
     "topCards": [
      [
@@ -338,14 +336,14 @@
      ],
      [
       "launch",
-      0.14
+      0.15
      ],
      [
       "relaunch",
-      0.09
+      0.1
      ],
      [
-      "sale",
+      "em_memo",
       0.03
      ],
      [
@@ -354,29 +352,29 @@
      ]
     ],
     "abilities": {
-     "override": 1.3,
-     "newbox": 0.1,
-     "openfloor": 0.3,
-     "shredder": 0
+     "override": 1.7,
+     "openfloor": 0.4,
+     "newbox": 0.2,
+     "shredder": 0.1
     },
-    "actions": 14.2,
+    "actions": 16.3,
     "variety": 54
    },
    "idle": {
     "win": 0,
-    "avgQ": 3,
-    "earlyDeath": 100,
-    "medScore": 18.6,
-    "hitRate": 1,
-    "medRatio": 0.41,
-    "people": 4,
+    "avgQ": 3.1,
+    "earlyDeath": 98,
+    "medScore": 11.6,
+    "hitRate": 2,
+    "medRatio": 0.44,
+    "people": 3.9,
     "products": 2,
-    "level": 2.9,
-    "cash": 25,
+    "level": 3,
+    "cash": 12,
     "boardWin": 0,
-    "board": "0/0",
-    "peak": 0.56,
-    "topPeak": 0.78,
+    "board": "0/1",
+    "peak": 0.75,
+    "topPeak": 0.92,
     "risks": 0,
     "paid": 0,
     "combos": 0,
@@ -391,91 +389,28 @@
   },
   "technoking": {
    "greedy": {
-    "win": 64,
-    "avgQ": 8,
-    "earlyDeath": 0,
-    "medScore": 1667,
-    "hitRate": 99,
-    "medRatio": 4.3,
-    "people": 6.4,
-    "products": 3,
-    "level": 4.3,
-    "cash": 16,
-    "boardWin": 68,
-    "board": "68/100",
-    "peak": 7.62,
-    "topPeak": 17.65,
-    "risks": 5.7,
-    "paid": 100,
-    "combos": 2.4,
-    "causes": {
-     "The Board took the company public without you": 18,
-     "won": 32
-    },
-    "topCards": [
-     [
-      "counter",
-      0.22
-     ],
-     [
-      "launch",
-      0.14
-     ],
-     [
-      "relaunch",
-      0.08
-     ],
-     [
-      "tk_coin",
-      0.04
-     ],
-     [
-      "marketing",
-      0.04
-     ]
-    ],
-    "abilities": {
-     "firstprinciples": 2.6,
-     "post": 7.5,
-     "hardcore": 1.4,
-     "stretch": 1.4,
-     "raise": 13.1,
-     "bet": 1.3,
-     "customer": 1,
-     "newbox": 0.5,
-     "books": 0.4,
-     "marathon": 1,
-     "usual": 0.3,
-     "openfloor": 0.3,
-     "storm": 0.4,
-     "allhands": 0.3,
-     "shredder": 0
-    },
-    "actions": 28.7,
-    "variety": 53
-   },
-   "casual": {
-    "win": 24,
-    "avgQ": 7.1,
+    "win": 84,
+    "avgQ": 7.9,
     "earlyDeath": 2,
-    "medScore": 152.4,
-    "hitRate": 63,
-    "medRatio": 0.53,
-    "people": 4.8,
-    "products": 3.4,
-    "level": 4.2,
-    "cash": 4,
-    "boardWin": 70,
-    "board": "47/67",
-    "peak": 2.46,
-    "topPeak": 3.83,
-    "risks": 3.8,
-    "paid": 58,
-    "combos": 1.9,
+    "medScore": 647.4,
+    "hitRate": 95,
+    "medRatio": 4.74,
+    "people": 5.8,
+    "products": 2.9,
+    "level": 4.7,
+    "cash": 94,
+    "boardWin": 79,
+    "board": "77/97",
+    "peak": 7.38,
+    "topPeak": 12.47,
+    "risks": 5.3,
+    "paid": 98,
+    "combos": 2.8,
     "causes": {
+     "won": 42,
      "The Board took the company public without you": 6,
-     "Fired": 32,
-     "won": 12
+     "Fired": 1,
+     "Bankrupt": 1
     },
     "topCards": [
      [
@@ -483,53 +418,69 @@
       0.23
      ],
      [
-      "launch",
-      0.1
-     ],
-     [
       "relaunch",
-      0.06
+      0.13
      ],
      [
-      "tk_coin",
-      0.04
+      "launch",
+      0.11
      ],
      [
-      "tk_factory",
+      "tk_rocket",
+      0.03
+     ],
+     [
+      "offsite",
       0.03
      ]
     ],
-    "abilities": {},
-    "actions": 23.4,
-    "variety": 53
+    "abilities": {
+     "post": 7.5,
+     "stretch": 1.3,
+     "firstprinciples": 2.6,
+     "marathon": 0.8,
+     "books": 0.4,
+     "hardcore": 0.9,
+     "bet": 1.1,
+     "usual": 0.6,
+     "customer": 1.1,
+     "newbox": 1.8,
+     "openfloor": 0.8,
+     "allhands": 0.3,
+     "storm": 0.3,
+     "shredder": 0.2
+    },
+    "actions": 29.1,
+    "variety": 54
    },
-   "random": {
-    "win": 10,
-    "avgQ": 5.6,
-    "earlyDeath": 32,
-    "medScore": 83.3,
-    "hitRate": 48,
-    "medRatio": 0.53,
-    "people": 4.4,
-    "products": 1.8,
-    "level": 3.9,
-    "cash": 3,
-    "boardWin": 40,
-    "board": "18/45",
-    "peak": 2.03,
-    "topPeak": 3,
-    "risks": 3.2,
-    "paid": 50,
-    "combos": 1,
+   "casual": {
+    "win": 30,
+    "avgQ": 7.2,
+    "earlyDeath": 6,
+    "medScore": 93.8,
+    "hitRate": 67,
+    "medRatio": 0.63,
+    "people": 5,
+    "products": 3.7,
+    "level": 4,
+    "cash": 13,
+    "boardWin": 72,
+    "board": "49/68",
+    "peak": 2.91,
+    "topPeak": 4.24,
+    "risks": 3.8,
+    "paid": 66,
+    "combos": 2.1,
     "causes": {
-     "Fired": 41,
-     "The Board took the company public without you": 4,
-     "won": 5
+     "Fired": 28,
+     "won": 15,
+     "The Board took the company public without you": 6,
+     "Bankrupt": 1
     },
     "topCards": [
      [
       "counter",
-      0.28
+      0.18
      ],
      [
       "launch",
@@ -537,48 +488,99 @@
      ],
      [
       "relaunch",
-      0.1
+      0.08
      ],
      [
-      "sale",
-      0.02
+      "tk_factory",
+      0.04
      ],
      [
-      "tk_coin",
+      "partnership",
+      0.03
+     ]
+    ],
+    "abilities": {},
+    "actions": 23.3,
+    "variety": 54
+   },
+   "random": {
+    "win": 4,
+    "avgQ": 5.5,
+    "earlyDeath": 32,
+    "medScore": 33.9,
+    "hitRate": 51,
+    "medRatio": 0.3,
+    "people": 4.3,
+    "products": 1.7,
+    "level": 3.6,
+    "cash": 4,
+    "boardWin": 34,
+    "board": "15/44",
+    "peak": 2.23,
+    "topPeak": 3.67,
+    "risks": 3.1,
+    "paid": 47,
+    "combos": 1,
+    "causes": {
+     "Bankrupt": 9,
+     "Fired": 32,
+     "The Board took the company public without you": 7,
+     "won": 2
+    },
+    "topCards": [
+     [
+      "counter",
+      0.26
+     ],
+     [
+      "launch",
+      0.13
+     ],
+     [
+      "relaunch",
+      0.11
+     ],
+     [
+      "tk_factory",
+      0.03
+     ],
+     [
+      "subscription",
       0.02
      ]
     ],
     "abilities": {
-     "hardcore": 1.6,
-     "post": 4.7,
-     "firstprinciples": 1.8,
-     "shredder": 0,
-     "openfloor": 0.8,
-     "newbox": 0.3
+     "hardcore": 1.7,
+     "post": 4.9,
+     "firstprinciples": 2.1,
+     "openfloor": 0.4,
+     "newbox": 0.5,
+     "shredder": 0.1
     },
-    "actions": 19.7,
-    "variety": 53
+    "actions": 19.2,
+    "variety": 54
    },
    "idle": {
     "win": 0,
-    "avgQ": 4.2,
-    "earlyDeath": 70,
-    "medScore": 32.5,
-    "hitRate": 24,
-    "medRatio": 0.43,
-    "people": 4,
-    "products": 1.7,
-    "level": 3.8,
-    "cash": 34,
+    "avgQ": 4.9,
+    "earlyDeath": 44,
+    "medScore": 19.9,
+    "hitRate": 36,
+    "medRatio": 0.13,
+    "people": 3.8,
+    "products": 1.4,
+    "level": 4.1,
+    "cash": 14,
     "boardWin": 0,
-    "board": "0/15",
-    "peak": 1.13,
-    "topPeak": 1.68,
+    "board": "0/28",
+    "peak": 1.62,
+    "topPeak": 2.54,
     "risks": 0,
     "paid": 0,
     "combos": 0,
     "causes": {
-     "Fired": 50
+     "Fired": 48,
+     "Bankrupt": 2
     },
     "topCards": [],
     "abilities": {},
@@ -591,185 +593,187 @@
     "win": 88,
     "avgQ": 8,
     "earlyDeath": 0,
-    "medScore": 2073.7,
-    "hitRate": 100,
-    "medRatio": 8.72,
-    "people": 6.9,
-    "products": 2.9,
-    "level": 4,
-    "cash": 18,
-    "boardWin": 92,
-    "board": "92/100",
-    "peak": 9.95,
-    "topPeak": 33.48,
-    "risks": 6,
-    "paid": 100,
-    "combos": 2.8,
+    "medScore": 471,
+    "hitRate": 98,
+    "medRatio": 6.3,
+    "people": 6.7,
+    "products": 2.7,
+    "level": 4.3,
+    "cash": 81,
+    "boardWin": 91,
+    "board": "90/99",
+    "peak": 7.01,
+    "topPeak": 16.48,
+    "risks": 5.8,
+    "paid": 99,
+    "combos": 2.1,
     "causes": {
+     "Fired": 1,
      "won": 44,
-     "The Board took the company public without you": 6
+     "The Board took the company public without you": 5
     },
     "topCards": [
      [
       "counter",
-      0.21
+      0.29
      ],
      [
       "launch",
-      0.16
+      0.12
      ],
      [
       "relaunch",
-      0.07
-     ],
-     [
-      "marketing",
-      0.04
+      0.11
      ],
      [
       "prices",
+      0.03
+     ],
+     [
+      "marketing",
       0.03
      ]
     ],
     "abilities": {
-     "customer": 1.3,
-     "raise": 14.8,
-     "stretch": 1.3,
-     "whisper": 1.7,
-     "capture": 3,
+     "capture": 2.1,
+     "customer": 1.1,
+     "usual": 0.2,
+     "shadow": 0.4,
      "marathon": 0.9,
-     "books": 0.2,
-     "allhands": 0.5,
-     "newbox": 0.5,
-     "bet": 1.3,
-     "shadow": 0.3,
-     "storm": 0.4,
-     "shredder": 0.1,
-     "usual": 0,
-     "openfloor": 0.3
+     "storm": 0.3,
+     "whisper": 1.5,
+     "books": 0.4,
+     "stretch": 1.2,
+     "newbox": 1.3,
+     "shredder": 0.3,
+     "openfloor": 1.1,
+     "bet": 1.4,
+     "allhands": 0.4
     },
-    "actions": 29.2,
-    "variety": 54
+    "actions": 25.6,
+    "variety": 53
    },
    "casual": {
-    "win": 26,
-    "avgQ": 7.3,
-    "earlyDeath": 6,
-    "medScore": 155.9,
-    "hitRate": 63,
-    "medRatio": 0.85,
+    "win": 24,
+    "avgQ": 7.2,
+    "earlyDeath": 4,
+    "medScore": 55.3,
+    "hitRate": 59,
+    "medRatio": 0.49,
     "people": 6.2,
-    "products": 3.3,
-    "level": 3.6,
-    "cash": 4,
+    "products": 3.5,
+    "level": 3.8,
+    "cash": 7,
     "boardWin": 49,
-    "board": "36/74",
-    "peak": 2.17,
-    "topPeak": 3.57,
-    "risks": 3.7,
-    "paid": 64,
+    "board": "35/71",
+    "peak": 2.03,
+    "topPeak": 3.38,
+    "risks": 3.8,
+    "paid": 58,
     "combos": 1.8,
     "causes": {
-     "Fired": 23,
-     "The Board took the company public without you": 14,
-     "won": 13
+     "Fired": 25,
+     "won": 12,
+     "The Board took the company public without you": 11,
+     "Bankrupt": 2
     },
     "topCards": [
      [
       "counter",
-      0.21
+      0.19
      ],
      [
       "launch",
-      0.11
-     ],
-     [
-      "layoffs",
-      0.03
+      0.13
      ],
      [
       "relaunch",
+      0.06
+     ],
+     [
+      "review",
       0.03
      ],
      [
-      "prices",
-      0.03
+      "corneroffice",
+      0.02
      ]
     ],
     "abilities": {},
-    "actions": 22.9,
+    "actions": 20,
     "variety": 54
    },
    "random": {
-    "win": 12,
-    "avgQ": 5.8,
-    "earlyDeath": 32,
-    "medScore": 41.5,
-    "hitRate": 27,
-    "medRatio": 0.53,
-    "people": 5.4,
-    "products": 1.9,
-    "level": 3.3,
-    "cash": 4,
-    "boardWin": 76,
-    "board": "32/42",
-    "peak": 1.41,
-    "topPeak": 2.48,
-    "risks": 3.3,
-    "paid": 34,
-    "combos": 1.2,
+    "win": 8,
+    "avgQ": 5.9,
+    "earlyDeath": 16,
+    "medScore": 24.9,
+    "hitRate": 38,
+    "medRatio": 0.08,
+    "people": 6.4,
+    "products": 1.8,
+    "level": 3.1,
+    "cash": 2,
+    "boardWin": 43,
+    "board": "21/49",
+    "peak": 1.67,
+    "topPeak": 3.31,
+    "risks": 3.4,
+    "paid": 39,
+    "combos": 1.3,
     "causes": {
-     "Fired": 42,
-     "won": 6,
-     "The Board took the company public without you": 2
+     "Fired": 29,
+     "Bankrupt": 14,
+     "won": 4,
+     "The Board took the company public without you": 3
     },
     "topCards": [
      [
       "counter",
-      0.27
+      0.3
      ],
      [
       "launch",
-      0.11
+      0.12
      ],
      [
       "relaunch",
       0.09
      ],
      [
-      "sabbatical",
-      0.02
+      "review",
+      0.03
      ],
      [
-      "raise",
+      "sabbatical",
       0.02
      ]
     ],
     "abilities": {
-     "capture": 1.6,
-     "shredder": 0.1,
-     "whisper": 1.2,
-     "openfloor": 0.6,
-     "newbox": 0.2
+     "capture": 1.4,
+     "whisper": 0.9,
+     "openfloor": 0.9,
+     "newbox": 0.2,
+     "shredder": 0.3
     },
-    "actions": 20.2,
+    "actions": 18.8,
     "variety": 52
    },
    "idle": {
     "win": 0,
-    "avgQ": 4.1,
-    "earlyDeath": 88,
-    "medScore": 15.3,
+    "avgQ": 4.2,
+    "earlyDeath": 86,
+    "medScore": 5.6,
     "hitRate": 3,
-    "medRatio": 0.28,
+    "medRatio": 0.08,
     "people": 4,
     "products": 1.9,
-    "level": 3.1,
-    "cash": 34,
+    "level": 3.2,
+    "cash": 9,
     "boardWin": 0,
-    "board": "0/6",
-    "peak": 0.67,
-    "topPeak": 1.09,
+    "board": "0/7",
+    "peak": 0.71,
+    "topPeak": 1.05,
     "risks": 0,
     "paid": 0,
     "combos": 0,
@@ -784,110 +788,110 @@
   },
   "perks": {
    "scapegoat": {
-    "owned": 21,
-    "win": 52,
-    "first": 0,
-    "firstWin": null
+    "owned": 64,
+    "win": 88,
+    "first": 16,
+    "firstWin": 88
    },
    "severance": {
-    "owned": 8,
-    "win": 75,
-    "first": 3,
+    "owned": 60,
+    "win": 88,
+    "first": 2,
     "firstWin": 100
    },
    "openfloor": {
-    "owned": 7,
-    "win": 43,
-    "first": 5,
-    "firstWin": 20
+    "owned": 57,
+    "win": 86,
+    "first": 12,
+    "firstWin": 92
    },
    "skeletoncrew": {
-    "owned": 69,
-    "win": 81,
-    "first": 0,
-    "firstWin": null
+    "owned": 92,
+    "win": 87,
+    "first": 9,
+    "firstWin": 100
    },
    "badpress": {
-    "owned": 10,
-    "win": 80,
+    "owned": 81,
+    "win": 89,
     "first": 5,
     "firstWin": 80
    },
    "shredder": {
-    "owned": 9,
-    "win": 100,
-    "first": 2,
-    "firstWin": 100
+    "owned": 69,
+    "win": 90,
+    "first": 7,
+    "firstWin": 86
    },
    "hats": {
-    "owned": 33,
-    "win": 70,
-    "first": 0,
-    "firstWin": null
+    "owned": 29,
+    "win": 83,
+    "first": 3,
+    "firstWin": 67
    },
    "lonewolf": {
-    "owned": 16,
-    "win": 56,
-    "first": 6,
-    "firstWin": 83
-   },
-   "tenx": {
-    "owned": 45,
-    "win": 84,
-    "first": 29,
-    "firstWin": 90
-   },
-   "burning": {
-    "owned": 22,
-    "win": 82,
-    "first": 15,
-    "firstWin": 87
-   },
-   "hamster": {
-    "owned": 108,
-    "win": 74,
+    "owned": 23,
+    "win": 91,
     "first": 0,
     "firstWin": null
    },
+   "tenx": {
+    "owned": 44,
+    "win": 82,
+    "first": 22,
+    "firstWin": 86
+   },
+   "burning": {
+    "owned": 57,
+    "win": 84,
+    "first": 7,
+    "firstWin": 86
+   },
+   "hamster": {
+    "owned": 67,
+    "win": 85,
+    "first": 39,
+    "firstWin": 82
+   },
    "nappods": {
-    "owned": 5,
-    "win": 40,
+    "owned": 48,
+    "win": 81,
     "first": 2,
     "firstWin": 50
    },
    "newbox": {
-    "owned": 37,
-    "win": 70,
-    "first": 24,
-    "firstWin": 63
+    "owned": 148,
+    "win": 90,
+    "first": 27,
+    "firstWin": 100
    },
    "ribbon": {
-    "owned": 15,
-    "win": 67,
-    "first": 9,
-    "firstWin": 67
+    "owned": 130,
+    "win": 88,
+    "first": 24,
+    "firstWin": 83
    },
    "sequel": {
-    "owned": 50,
-    "win": 84,
-    "first": 0,
-    "firstWin": null
+    "owned": 126,
+    "win": 90,
+    "first": 25,
+    "firstWin": 92
    },
    "wake": {
-    "owned": 0,
-    "win": null,
+    "owned": 9,
+    "win": 89,
     "first": 0,
     "firstWin": null
    },
    "uncancelled": {
-    "owned": 29,
-    "win": 83,
+    "owned": 7,
+    "win": 100,
     "first": 0,
     "firstWin": null
    },
    "compost": {
-    "owned": 0,
-    "win": null,
+    "owned": 10,
+    "win": 100,
     "first": 0,
     "firstWin": null
    },
@@ -898,14 +902,14 @@
     "firstWin": null
    },
    "fallguys": {
-    "owned": 0,
-    "win": null,
+    "owned": 1,
+    "win": 100,
     "first": 0,
     "firstWin": null
    },
    "awake": {
-    "owned": 1,
-    "win": 100,
+    "owned": 0,
+    "win": null,
     "first": 0,
     "firstWin": null
    },
@@ -916,26 +920,26 @@
     "firstWin": null
    },
    "defense": {
-    "owned": 0,
-    "win": null,
+    "owned": 5,
+    "win": 100,
     "first": 0,
     "firstWin": null
    },
    "undead": {
-    "owned": 0,
-    "win": null,
+    "owned": 5,
+    "win": 80,
     "first": 0,
     "firstWin": null
    },
    "extra_ap": {
-    "owned": 5,
-    "win": 100,
-    "first": 1,
-    "firstWin": 100
+    "owned": 93,
+    "win": 87,
+    "first": 0,
+    "firstWin": null
    },
    "bigger_hand": {
-    "owned": 0,
-    "win": null,
+    "owned": 2,
+    "win": 100,
     "first": 0,
     "firstWin": null
    },
@@ -946,8 +950,8 @@
     "firstWin": null
    },
    "fixer": {
-    "owned": 0,
-    "win": null,
+    "owned": 6,
+    "win": 83,
     "first": 0,
     "firstWin": null
    },
@@ -958,107 +962,71 @@
     "firstWin": null
    },
    "kombucha": {
-    "owned": 0,
-    "win": null,
+    "owned": 4,
+    "win": 100,
     "first": 0,
     "firstWin": null
    },
    "synergy": {
-    "owned": 43,
-    "win": 79,
-    "first": 21,
-    "firstWin": 76
-   },
-   "consultant": {
-    "owned": 65,
-    "win": 77,
-    "first": 0,
-    "firstWin": null
-   },
-   "warchest": {
-    "owned": 54,
-    "win": 74,
-    "first": 20,
-    "firstWin": 70
-   },
-   "encore": {
-    "owned": 114,
-    "win": 75,
-    "first": 32,
-    "firstWin": 84
-   },
-   "cleandesk": {
-    "owned": 45,
-    "win": 73,
-    "first": 0,
-    "firstWin": null
-   },
-   "trophycase": {
-    "owned": 102,
-    "win": 76,
-    "first": 25,
-    "firstWin": 68
-   },
-   "poster": {
-    "owned": 43,
-    "win": 79,
+    "owned": 28,
+    "win": 89,
     "first": 0,
     "firstWin": null
    },
    "hypeman": {
-    "owned": 1,
-    "win": 0,
-    "first": 1,
-    "firstWin": 0
+    "owned": 3,
+    "win": 100,
+    "first": 0,
+    "firstWin": null
    },
    "loyal_cfo": {
-    "owned": 1,
+    "owned": 2,
     "win": 100,
     "first": 0,
     "firstWin": null
    },
    "burner": {
-    "owned": 0,
-    "win": null,
+    "owned": 1,
+    "win": 100,
     "first": 0,
     "firstWin": null
    },
    "think_tank": {
-    "owned": 0,
-    "win": null,
+    "owned": 2,
+    "win": 50,
     "first": 0,
     "firstWin": null
    },
    "styles": {
     "axe": {
-     "runs": 8,
-     "win": 38,
-     "forced": 80
+     "runs": 63,
+     "win": 87,
+     "forced": 78
     },
     "closet": {
-     "runs": 14,
-     "win": 93,
-     "forced": 87
+     "runs": 88,
+     "win": 89,
+     "forced": 86
     },
     "tiny": {
-     "runs": 28,
-     "win": 68,
-     "forced": 75
+     "runs": 29,
+     "win": 83,
+     "forced": 68
     },
     "candle": {
-     "runs": 21,
-     "win": 81,
-     "forced": 82
+     "runs": 58,
+     "win": 83,
+     "forced": 79
     },
     "relaunch": {
-     "runs": 26,
-     "win": 73,
-     "forced": 88
+     "runs": 140,
+     "win": 90,
+     "forced": 79
     },
     "graveyard": {
-     "runs": 0,
-     "win": null,
-     "forced": 89
+     "runs": 9,
+     "win": 100,
+     "forced": 84
     }
    }
   }

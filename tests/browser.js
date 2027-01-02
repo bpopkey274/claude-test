@@ -22,7 +22,7 @@ export async function openBrowser() {
   return {
     base: `http://localhost:${server.address().port}/`,
     browser,
-    device: devices['iPhone 13 landscape'],
+    device: devices['iPhone 13'],
     close: async () => { await browser.close(); server.close(); },
   };
 }

@@ -3,8 +3,8 @@ import { Game, SAVE_VERSION, fmt, randomSeed } from './engine.js';
 import { CEOS } from './ceos.js';
 import { STYLES, setStyle } from '../art/index.js';
 import { esc } from './ui.js';
-import { page } from './screens.js';
-import { countHtml, playCount } from './results.js';
+import { page, topbar, phaseBar } from './screens.js';
+import { stageHtml, playStretch } from './results.js';
 import { openTestLink } from './testlinks.js';
 import { LANGUAGES, language, setLanguage, bestLanguage, t } from './i18n.js';
 import { startMusic, stopMusic, isPlaying, setRush, sfx } from './audio.js';
@@ -18,14 +18,13 @@ const params = new URLSearchParams(location.search);
 const app = document.getElementById('app');
 
 let game = null;
-let view = 'plan';     // without a run: 'collection' or 'help', anything else is the start screen
-let cls = 'pivot';     // the CEO you're looking at on the start screen
+let view = 'plan';     // without a run: 'collection', anything else is the start screen
 let shelf = 'person';  // what the Collection shows
-let sheet = null;      // the panel that's open: { kind, id, ... }
-let read = false;      // the results have been read, so show what's next
+let sheet = null;      // what's open at the bottom: { kind, id, ... }
+let read = false;      // the results have been read, so show the news
 let pick = 0;          // the director you're talking to
-let swapping = null;   // the Actions you're about to turn in, or null
-let armed = null;      // needs a second tap: a product to kill, a person to let go, a Perk to sell
+let banishing = false; // the next Perk you tap is gone for good
+let armed = null;      // needs a second tap: a product to kill, a person to let go
 let anim = null;       // the quarter while it plays: { stop }
 let taps = 0;          // this quarter's leadership
 let deafUntil = 0;     // ignore taps until then: whoever was tapping to lead shouldn't answer by accident
@@ -67,7 +66,7 @@ function shareUrl(seed, cls) {
 }
 function toast(msg) {
   const el = Object.assign(document.createElement('div'), { className: 'toast', textContent: msg });
-  app.appendChild(el);
+  document.body.appendChild(el);
   setTimeout(() => el.remove(), 2000);
 }
 async function share(seed, cls) {
@@ -101,15 +100,15 @@ function chooseLanguage(id) {
 }
 
 // ---------------------------------------------------------------- drawing
-const ui = () => ({ game, view, cls, shelf, sheet, read, pick, armed, swapping, music, unread: game ? Math.max(0, game.s.log.length - seenLog) : 0, seed: params.get('seed') || '', forced: params.get('ceo'), scores: game ? [] : scores() });
+const ui = () => ({ game, view, shelf, sheet, read, pick, armed, banishing, music, unread: game ? Math.max(0, game.s.log.length - seenLog) : 0, seed: params.get('seed') || '', forced: params.get('ceo'), scores: game ? [] : scores() });
 function render() {
   if (game?.s.phase === 'over') record(game);
   if (sheet?.kind === 'feed' && game) seenLog = game.s.log.length;
-  const keep = ['.sheet-main', '.scroll', '.prods', '.hand'].map((x) => { const el = app.querySelector(x); return [x, el?.scrollTop || 0, el?.scrollLeft || 0]; });
-  const was = app.dataset.at;
-  app.dataset.at = `${place()}|${sheet?.kind}|${sheet?.id}|${sheet?.i}`;
+  const { scrollTop = 0 } = app.querySelector('.sheet') || {};
   app.innerHTML = page(ui());
-  for (const [x, y, left] of keep) { const el = app.querySelector(x); if (el && (was === app.dataset.at || ['.prods', '.hand'].includes(x))) { el.scrollTop = y; el.scrollLeft = left; } }
+  const box = app.querySelector('.sheet');
+  if (box) box.scrollTop = scrollTop;
+  document.body.classList.toggle('has-sheet', !!box);
   reactToForecast();
   save();
 }
@@ -125,38 +124,43 @@ function reactToForecast() {
   el.parentElement.insertAdjacentHTML('beforeend', `<i class="delta ${diff > 0 ? 'good' : 'bad'}">${diff > 0 ? '▲ +' : '▼ −'}${fmt(Math.abs(diff))}</i>`);
   sfx('step', diff > 0 ? 8 : 0);
 }
+const top = () => window.scrollTo(0, 0);
 
-/** The quarter is over: count it, with your taps in it, and show the results. */
-function count() {
+/** Plays the stretch in s.seg, then shows whatever stopped it. The last stretch ends the quarter, with your taps in it. */
+function playOn() {
   sheet = null;
   view = 'plan';
-  save(); // reloading half way through starts the count again
-  app.innerHTML = countHtml(ui(), taps);
+  save(); // reloading half way through starts this stretch again
+  const last = !game.s.stop;
+  app.classList.add('playing');
+  app.innerHTML = `${topbar(ui())}${phaseBar(1)}<main class="screen">${stageHtml(game, taps)}</main>`;
+  top();
   anim = {};
-  anim.stop = playCount(app, game, {
+  anim.stop = playStretch(app, game, {
     taps, sfx, rush: setRush, onTap: (n) => { taps = n; },
-    commit: (n) => { game.endQuarter(n); taps = 0; read = false; save(); return game.s.report; },
+    commit: last ? (n) => { game.endQuarter(n); taps = 0; read = false; save(); return game.s.report; } : null,
     verdict: (r) => { const { over } = game.s; sfx(over ? (over.win ? 'perk' : 'bad') : r.hit ? 'good' : 'bad'); },
     done: (skipped) => {
       anim = null;
       if (!skipped) deafUntil = performance.now() + 450;
+      app.classList.remove('playing');
       render();
+      top();
     },
   });
 }
 
 // ---------------------------------------------------------------- taps
-/** One entry per data-act. Returning 'quiet' skips the redraw. When nothing stops the quarter anymore, it's counted. */
+/** One entry per data-act. Returning 'quiet' skips the redraw. Anything that moves the quarter along plays the next stretch. */
 const DO = {
   music: () => toggleMusic(),
   language: (d) => chooseLanguage(d.id),
-  ceo(d) { cls = d.id; },
   start(d) {
     const seed = document.getElementById('seed')?.value.trim();
     // Vice Presidents only turn up in your own runs: a shared seed has to be the same game for everyone
     game = Game.newRun(d.cls, seed || randomSeed(), { vps: seed || testing ? [] : stored(VPS_KEY, []) });
     seenLog = game.s.log.length;
-    [view, sheet, read, taps, armed, swapping] = ['plan', null, false, 0, null, null];
+    [view, sheet, read, taps, armed] = ['plan', null, false, 0, null];
     if (!testing) history.replaceState(null, '', location.pathname);
   },
   quit() {
@@ -172,20 +176,11 @@ const DO = {
   close() { sheet = null; },
   target(d) { sheet = { ...sheet, target: d.id }; },
   perk(d) { if (game.choosePerk(d.id)) sfx('perk'); },
-  // the shop, and your Perks
-  buyperk(d) { if (game.buyPerk(d.id)) { sheet = null; sfx('perk'); } },
-  banish(d) { if (game.banish(d.id)) { sheet = null; sfx('bad'); } },
-  buyexpense(d) { if (game.buyExpense(Number(d.i), d.to || null)) { sheet = null; sfx('perk'); } },
-  reroll() { if (game.reroll()) sfx('lit', 4); },
-  leaveshop() { game.leaveShop(); },
-  sellperk(d) { if (armed !== d.id) armed = d.id; else { armed = null; if (game.sellPerk(d.id)) { sheet = null; sfx('step', 3); } } return 'armed'; },
-  moveperk(d) { if (game.movePerk(d.id, Number(d.by))) sfx('step', 6); },
+  vetoperks() { banishing = false; game.vetoPerks(); },
+  banishing() { banishing = !banishing; },
+  banish(d) { banishing = false; if (game.banish(d.id)) sfx('bad'); },
   agenda(d) { if (game.chooseAgenda(d.id)) sfx('perk'); },
   // Plan
-  raise() { if (game.raiseTarget()) sfx('bad'); },
-  swapping() { swapping = swapping ? null : []; },
-  mark(d) { const i = Number(d.i); swapping = swapping.includes(i) ? swapping.filter((x) => x !== i) : [...swapping, i]; },
-  swap() { if (game.swap(swapping)) sfx('lit', 6); swapping = null; },
   move(d) { if (game.move(d.id, d.to)) sheet = null; },
   launch(d) { if (game.launch(d.id)) { sheet = null; sfx('perk'); } },
   relaunch(d) { if (game.doRelaunch(d.id)) sfx('perk'); },
@@ -193,70 +188,71 @@ const DO = {
   letgo(d) { if (armed !== d.id) armed = d.id; else { armed = null; if (game.letGo(d.id)) { sheet = null; sfx('bad'); } } return 'armed'; },
   take(d) {
     const { combos = 0 } = game.s.did;
-    const was = game.play?.name;
     if (!game.take(Number(d.i), d.to || null)) return;
     sheet = null;
     sfx('perk');
-    const now = game.play;
-    if (now && now.name !== was) { sfx('good'); toast(t`${t(now.name)}: +${now.hype} Hype`); } else if (game.s.did.combos > combos) { sfx('good'); toast(t`COMBO`); }
+    if (game.s.did.combos > combos) { sfx('good'); toast(t`COMBO`); }
   },
   counter(d) { if (game.counter(Number(d.i))) { sheet = null; sfx('good'); toast(t`HANDLED`); } },
   hold(d) { if (game.hold(Number(d.i))) sheet = null; },
+  vetoaction(d) { game.vetoAction(Number(d.i)); },
   power(d) { if (game.usePower(d.id, d.to || null)) { sheet = null; sfx('perk'); } },
   useperk(d) { if (game.usePerk(d.id, d.to || null)) { sheet = null; sfx('perk'); } },
-  run() { taps = 0; swapping = null; game.run(); },
+  run() { taps = 0; game.run(); },
   // Run
   answer(d) { game.answer(Number(d.i)); },
   // After
   read() { read = true; },
   promote(d) { game.promote(Number(d.i)); sfx('perk'); },
   recruit(d) { if (game.recruit(Number(d.i), d.to || null)) { sheet = null; sfx('perk'); } },
+  vetorecruits() { game.vetoRecruits(); },
+  pass() { game.passRecruits(); },
   director(d) { pick = Number(d.i); },
   argue(d) { game.argue(d.id, Number(d.i)); },
   pitch(d) { game.pitch(d.id, Number(d.i)); },
   concede() { game.concede(); },
   leaveboard() { game.leaveBoard(); },
 };
-/** Changes when the player should be looking at something new, so nothing stays scrolled. */
-const place = () => (game ? [game.s.phase, game.s.quarter, game.s.queue.length, view, read, game.s.stop?.id].join() : `${view},${shelf},${cls}`);
+/** Changes when the player should be looking at something new, so the page goes back to the top. */
+const place = () => (game ? [game.s.phase, game.s.quarter, game.s.queue.length, view, read, game.s.stop?.id].join() : view);
 
 app.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
   if (performance.now() < deafUntil) return;
-  if (anim) { // the count is running: tapping is leading (results.js), so only Skip works here
+  if (anim) { // the quarter is playing: tapping is leading (results.js), so only Skip and the music work here
     ensureMusic();
     if (el?.dataset.act === 'skip') anim.stop();
+    if (el?.dataset.act === 'music') { toggleMusic(); app.querySelector('.topbar').outerHTML = topbar(ui()); }
     return;
   }
   if (!el || el.disabled) return;
   ensureMusic();
   sfx('click');
   const before = place();
+  const seg = game?.s.seg;
   const result = DO[el.dataset.act](el.dataset);
   if (result !== 'armed') armed = null;
   if (result === 'quiet') return;
-  if (game && game.s.phase === 'run' && !game.s.stop) return count();
+  if (game && game.s.phase === 'run' && game.s.seg !== seg) return playOn();
   if (game?.s.phase === 'plan' && !before.startsWith('plan')) { view = 'plan'; read = false; }
   render();
+  if (before !== place()) top();
 });
 
 // ---------------------------------------------------------------- start
 function boot() {
   testing = params.has('test'); // before anything can throw or render
   startLanguage();
+  let press = null;
   if (testing) {
     const link = openTestLink(params);
-    ({ game, view, sheet } = link);
-    swapping = link.swapping || null;
+    ({ game, view, sheet, press } = link);
     shelf = link.shelf || shelf;
-    cls = params.get('ceo') || cls;
     read = !!link.read;
-  } else {
-    game = params.get('seed') ? null : load();
-    if (CEOS[params.get('ceo')]) cls = params.get('ceo');
-  }
+  } else game = params.get('seed') ? null : load();
   if (game) seenLog = game.s.log.length;
-  if (game?.s.phase === 'run' && !game.s.stop) return count();
+  if (press === 'run') game.run();
+  if (game?.s.phase === 'run' && (press || !game.s.stop)) return playOn();
   render();
 }
 async function start() {
@@ -269,7 +265,7 @@ async function start() {
   setStyle(style);
   try { boot(); } catch (e) {
     if (!testing) throw e;
-    app.innerHTML = `<main class="scroll"><div class="box"><h2>BAD TEST LINK</h2><p>${esc(e.message)}</p></div></main>`;
+    app.innerHTML = `<main class="screen"><div class="box"><h2>BAD TEST LINK</h2><p>${esc(e.message)}</p></div></main>`;
   }
 }
 start();

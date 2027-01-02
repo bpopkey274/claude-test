@@ -49,7 +49,7 @@ function compiled(id) {
   };
 }
 
-const NOTHING_TO_SAY = /^(?:[^a-z]*|[+−-]?\$[\d.,]+[KMB]?)$/i; // numbers and money read the same everywhere
+const NOTHING_TO_SAY = /^(?:[^a-z]*|[+−-]?\$[\d.,]+[MB]?)$/i; // numbers and money read the same everywhere
 
 /**
  * The translation, or null. `gaps` collects the parts that stayed English, for the evals. It tries, in this order: the

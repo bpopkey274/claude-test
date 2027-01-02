@@ -1,4 +1,4 @@
-/* The launch game: one table on a phone held sideways. Colors, fonts and text sizes come from art/paper/theme.css, plus the few below. */
+/* The launch game: one table on a phone held sideways. Colors, fonts and text sizes come from theme.css, plus the few below. */
 :root { --tech: #1b5c9c; --sales: #a06c12; --ops: #1c7652; --legal: #84408a; --tech-2: #6fe0f0; --sales-2: #ffc42b; --ops-2: #6fe89a; --legal-2: #f09aff; --gap: 6px; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html { background: var(--bg); }

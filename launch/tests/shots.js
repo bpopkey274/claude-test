@@ -1,6 +1,6 @@
 // A picture of every screen on an iPhone 13 held sideways, and a check for errors.   node launch/tests/shots.js <dir> [name,name]
 import { mkdirSync } from 'node:fs';
-import { openBrowser } from '../../tests/browser.js';
+import { openBrowser } from './browser.js';
 const [dir = 'screenshots', only] = process.argv.slice(2); mkdirSync(dir, { recursive: true });
 const five = 'chairs=people,sales:cover,deadline:cult,memory:watch,yes,copy:remote';
 const LIST = { start: 'test=start', help: 'test=help', gallery: 'test=gallery', first: 'test=play&q=1&chairs=', play: `test=play&q=4&${five}`, picked: `test=picked&q=3&${five}`, last: 'test=picked&q=8', sets: 'test=sets', company: 'test=company', menu: 'test=menu', chair: 'test=chair', director: 'test=director&q=4', seat: 'test=seat', results: 'test=results', word: 'test=word&q=4', shop: 'test=shop', ware: 'test=ware', item: 'test=item', newcomer: 'test=newcomer', choose: 'test=choose', fired: 'test=fired', won: 'test=won', count: `test=picked&q=3&${five}`, upright: 'test=picked&q=3', wide: `test=picked&q=8&${five}`, wideshop: 'test=shop' };

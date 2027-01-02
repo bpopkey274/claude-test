@@ -53,7 +53,7 @@ export function artChecks({ fail: report, ok, listPictures }) {
       const emoji = line.match(/\p{Extended_Pictographic}/u);
       if (emoji) fail(`${at} has an emoji outside art/: ${emoji[0]}`);
       if (/\d+px (?:solid|dashed|dotted)/.test(line)) fail(`${at} has a border size outside art/: ${line.trim()}`);
-      if (/@font-face|font-family: ?['"]|font(?:-size)?:[^;/]*\d+px/.test(line)) fail(`${at} sets a font outside art/: ${line.trim()}`);
+      if (/@font-face|font-family: ?['"]|font(?:-size)?:[^;]*\d+px/.test(line)) fail(`${at} sets a font outside art/: ${line.trim()}`);
       if (/^js\/(?!main|ui|gallery|results|screens)/.test(f) && /from '\.\.\/art/.test(line)) fail(`${at} imports art; only the UI may`);
     });
   }
@@ -69,12 +69,12 @@ export function artChecks({ fail: report, ok, listPictures }) {
   }
 
   // 5. every test link opens on the right screen
-  const PHASE = { draft: 'draft', plan: 'plan', product: 'plan', person: 'plan', place: 'plan', launch: 'plan', action: 'plan', ball: 'plan', swapping: 'plan', plays: 'plan', count: 'plan', directors: 'plan', menu: 'plan', recruit: 'after', shop: 'after', expense: 'after', swap: 'after', owned: 'plan', stats: 'plan', feed: 'plan', run: 'run', curveball: 'run', drama: 'run', results: 'after', missed: 'after', promote: 'after', board: 'after', boardwon: 'after', boardlost: 'after', perk: 'after', agenda: 'after', targets: 'plan', won: 'over', lost: 'over' };
-  const NEWS = { promote: 'promote', shop: 'shop', recruit: 'shop', swap: 'shop', expense: 'shop', perk: 'shop', board: 'board', boardwon: 'board', boardlost: 'board', agenda: 'agenda' };
+  const PHASE = { draft: 'draft', plan: 'plan', product: 'plan', person: 'plan', place: 'plan', launch: 'plan', action: 'plan', ball: 'plan', recruit: 'after', hire: 'after', swap: 'after', owned: 'plan', stats: 'plan', feed: 'plan', run: 'plan', curveball: 'run', drama: 'run', results: 'after', missed: 'after', promote: 'after', board: 'after', boardwon: 'after', boardlost: 'after', perk: 'after', agenda: 'after', targets: 'plan', won: 'over', lost: 'over' };
+  const NEWS = { promote: 'promote', recruit: 'recruit', hire: 'recruit', swap: 'recruit', board: 'board', boardwon: 'board', boardlost: 'board', perk: 'perk', agenda: 'agenda' };
   const FIXED = { start: 1, draft: 1, won: 8 };
   let links = 0;
   const open = (query) => { links++; try { return openTestLink(new URLSearchParams(query)); } catch (e) { fail(`test link ?${query} broke: ${e.message}`); return null; } };
-  for (const test of Object.keys(SCREENS)) if (!['start', 'collection', 'help'].includes(test) && !PHASE[test]) fail(`test link ?test=${test} isn't in the PHASE list of art-checks.js`);
+  for (const test of Object.keys(SCREENS)) if (!['start', 'collection'].includes(test) && !PHASE[test]) fail(`test link ?test=${test} isn't in the PHASE list of art-checks.js`);
   for (const ceo of Object.keys(CEOS)) {
     for (const test of Object.keys(SCREENS)) for (const q of [1, 4, 8]) {
       const at = `test link ?test=${test}&ceo=${ceo}&q=${q}`;
@@ -83,7 +83,7 @@ export function artChecks({ fail: report, ok, listPictures }) {
       const { s } = v.game;
       if (s.phase !== PHASE[test]) fail(`${at} lands on "${s.phase}"`);
       const board = ['board', 'boardwon', 'boardlost'].includes(test);
-      const want = test === 'agenda' ? Math.min(q, 6) : FIXED[test] || (board ? (q > 4 ? 8 : 4) : ['promote', 'shop', 'recruit', 'swap', 'expense', 'perk', 'results', 'missed'].includes(test) ? Math.min(q, 7) : q);
+      const want = test === 'agenda' ? Math.min(q, 6) : FIXED[test] || (board ? (q > 4 ? 8 : 4) : ['promote', 'recruit', 'hire', 'swap', 'perk', 'results', 'missed'].includes(test) ? Math.min(q, 7) : q);
       if (s.quarter !== want) fail(`${at} lands on Q${s.quarter}, not Q${want}`);
       if (NEWS[test] && v.game.now?.kind !== NEWS[test]) fail(`${at} shows "${v.game.now?.kind}"`);
       if (['curveball', 'drama'].includes(test) && s.stop?.kind !== test) fail(`${at} stops for "${s.stop?.kind}"`);

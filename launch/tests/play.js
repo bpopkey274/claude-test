@@ -1,5 +1,5 @@
 // Whole runs by tapping, on an iPhone 13 held sideways.   node launch/tests/play.js
-import { openBrowser } from '../../tests/browser.js';
+import { openBrowser } from './browser.js';
 const { base, browser, device, close } = await openBrowser(); let bad = 0; const seen = new Set();
 await Promise.all(['a', 'b', 'c'].map(async (seed, k) => {
   const ctx = await browser.newContext({ ...device, reducedMotion: 'reduce' }); const page = await ctx.newPage();

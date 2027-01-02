@@ -2,6 +2,7 @@
 import { C, F, R, line, at, cut, disc, beams, scene, person, suit, headOnly, word, LIGHT } from '../../art/paper/paper.js';
 import { portrait, employee } from '../../art/paper/people.js';
 import paper from '../../art/paper/index.js';
+import { pictures } from './pictures.js';
 
 const drawn = paper.pictures;
 const NEW = {
@@ -22,7 +23,7 @@ const PICS = {
   // items
   training: 'expense:playbook', inflation: 'action:promote', feedback: 'action:review', totech: 'action:aitraining', tosales: 'action:influencer', toops: 'action:tk_factory', tolegal: 'action:pa_fellowship', twin: 'action:personality', rehire: 'action:poach', graduates: 'action:hiringspree', tour: 'action:pk_ted', accounting: 'action:accounting',
 };
-const art = { ...drawn, ...NEW };
+const art = { ...drawn, ...pictures, ...NEW };
 export const missing = (ids) => ids.filter((id) => !art[PICS[id] || id]);
 const fill = (svg) => svg.replace('<svg ', '<svg preserveAspectRatio="xMidYMid slice" ');
 const cache = {};

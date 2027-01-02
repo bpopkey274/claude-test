@@ -1,6 +1,6 @@
 # The launch game
 
-A first version of a simpler CEO Simulator, on its own page: `launch/`. It shares the pictures, fonts and sounds with the main game and nothing else. The main game and `next/` don't know about it.
+A first version of a simpler CEO Simulator, on its own page: `launch/`. It shares the paper pictures (`art/paper/`), the fonts and `js/audio.js` with the main game and nothing else. The main game and `next/` don't know about it.
 
 ## The rules
 
@@ -25,7 +25,8 @@ Only the Interim CEO can be played, and has no special rule. The other four are 
 | `js/content.js` | CEOs, directors, products, words, shop items |
 | `js/engine.js` | The rules, Targets and cash. No DOM |
 | `js/screens.js`, `js/main.js`, `style.css` | Screens, taps, the count, looks |
-| `js/art.js` | Which picture belongs to which id |
+| `js/art.js`, `js/pictures.js` | Which picture belongs to which id, and the drawings only this game has |
+| `theme.css` | Fonts, text sizes, colors |
 | `js/i18n.js` | Languages. English only for now: add a file and list it there |
 
 ## Checks

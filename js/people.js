@@ -26,13 +26,13 @@ const COMMON_HATES = ['gadgets', 'cuts', 'stunts', 'rules', 'shady'];
 
 export const QUIRKS = {
   // ---------- one per character
-  closer: { name: 'Closer', desc: '+2 Hype while they work on a product in Boom.', hype: 2, stage: 'boom' },
+  closer: { name: 'Closer', desc: 'A product in Boom earns 25% more with them on it.' },
   visionary: { name: 'Skips Ahead', desc: 'A product in Launch gains 25 more Demand with them on it.' },
   workaholic: { name: 'Keeps It Running', desc: "The needs of a product they work on don't grow." },
   auditor: { name: 'Former Regulator', desc: '−6% Skeleton risk every quarter.' },
   vibes: { name: 'Good Vibes', desc: '+4 morale every quarter.' },
   snake: { name: 'Snake', desc: '+1 in every skill. +4% Skeleton risk every quarter.' },
-  lucky: { name: 'Lucky', desc: "Every quarter: a 25% chance of finding 15% of a quarter's Revenue by accident." },
+  lucky: { name: 'Lucky', desc: "Every quarter: a 25% chance of finding 15% of a quarter's product money by accident." },
   mentor: { name: 'Mentor', desc: 'Everyone else on the same product: +1 in their best skill.' },
   flight_risk: { name: 'Overqualified', desc: '+2 in their best skill. Rivals call twice as often.' },
   loyal: { name: 'Lifer', desc: 'Never leaves and never burns out.' },
@@ -40,21 +40,21 @@ export const QUIRKS = {
   bargain: { name: 'Cost Assassin', desc: 'Headcount costs 20% less.' },
   shield: { name: 'Crisis Interpreter', desc: 'You lose half as much rep.' },
   warranty: { name: 'Still Under Warranty', desc: 'Relaunching a product they work on costs nothing.' },
-  prototype: { name: 'Prototype Person', desc: '+3 Hype while they work on a product in Launch.', hype: 3, stage: 'launch' },
+  prototype: { name: 'Prototype Person', desc: 'A product in Launch earns 50% more with them on it.' },
   crowdpleaser: { name: 'Works the Room', desc: '+1 in their best skill for each other person on the same product.' },
   liaison: { name: 'Tells Them Personally', desc: 'Layoffs cost half as much morale.' },
   scholar: { name: 'Visiting Scholar', desc: 'Everyone on the same product learns twice as fast.' },
   auctioneer: { name: 'Auctioneer', desc: 'Killing a product they work on pays one more quarter of what it earned.' },
-  organizer: { name: 'Runs the Calendar', desc: 'You draw one more Action every quarter.' },
+  organizer: { name: 'Runs the Calendar', desc: 'One more Action to choose from every quarter.' },
   // ---------- the CEO who works here too
   founder: { name: 'The Founder', desc: 'You. Paid $1. Never leaves, whoever asks.' },
   // ---------- from the headcount: see ORIGINS
   survivor: { name: 'Survivor', desc: 'Lived through AI Training. Can never be laid off or poached.' },
   stapler: { name: 'Kept the Stapler', desc: '+1 in every skill while headcount is under 200.' },
   nightshift: { name: 'Night Shift', desc: 'Counts double while someone else is burned out.' },
-  receipts: { name: 'Has Receipts', desc: '+0.5 Hype for every 10% of Skeleton risk.' },
+  receipts: { name: 'Has Receipts', desc: 'All products earn 2% more for every 10% of Skeleton risk.' },
   fan: { name: 'True Believer', desc: 'Never unhappy, whatever you do.' },
-  mourner: { name: 'Worked on a Dead Product', desc: '+0.5 Hype for every product in your graveyard.' },
+  mourner: { name: 'Worked on a Dead Product', desc: 'All products earn 3% more for every product in your graveyard.' },
   elevator: { name: 'Shared an Elevator With You', desc: 'Every director listens to their best skill.' },
   rising: { name: 'Fast Learner', desc: 'Learns twice as fast.' },
 };
@@ -74,17 +74,17 @@ export const ORIGINS = [
 export const PROMOTIONS = {
   // Tech
   boxes: { skill: 'tech', name: 'Box Designer', desc: 'Relaunching a product they work on costs nothing.' },
-  headstart: { skill: 'tech', name: 'Head of Beginnings', desc: '+4 Hype while they work on a product in Launch.', hype: 4, stage: 'launch' },
-  patent: { skill: 'tech', name: 'Patent Holder', desc: '+1.5 Hype. Nobody has read the patent.' },
+  headstart: { skill: 'tech', name: 'Head of Beginnings', desc: 'A product in Launch earns 60% more with them on it.' },
+  patent: { skill: 'tech', name: 'Patent Holder', desc: 'All products earn 8% more. Nobody has read the patent.' },
   tinkerer: { skill: 'tech', name: 'Can Fix Anything', desc: 'Every product is their specialty.' },
   // Sales
-  upsell: { skill: 'sales', name: 'Upseller', desc: '+3 Hype while they work on a product in Boom.', hype: 3, stage: 'boom' },
+  upsell: { skill: 'sales', name: 'Upseller', desc: 'A product in Boom earns 30% more with them on it.' },
   lap: { skill: 'sales', name: 'Victory Lap', desc: '+6 Demand every quarter for a product they work on.' },
-  whales: { skill: 'sales', name: 'Whale Handler', desc: '+1 Hype for every product in Boom.' },
+  whales: { skill: 'sales', name: 'Whale Handler', desc: 'All products earn 5% more for every product in Boom.' },
   showman: { skill: 'sales', name: 'Good on Stage', desc: 'Every director listens to their best skill.' },
   // Ops
-  bodies: { skill: 'ops', name: 'Knows Where the Bodies Are', desc: '+1 Hype for every product in your graveyard.' },
-  curator: { skill: 'ops', name: 'Museum Curator', desc: '+4 Hype while they work on a product that is Fading.', hype: 4, stage: 'fading' },
+  bodies: { skill: 'ops', name: 'Knows Where the Bodies Are', desc: 'All products earn 5% more for every product in your graveyard.' },
+  curator: { skill: 'ops', name: 'Museum Curator', desc: 'A product that is Fading earns 60% more with them on it.' },
   formalin: { skill: 'ops', name: 'Head of Preservation', desc: 'A product they work on loses Demand half as fast.' },
   alone: { skill: 'ops', name: 'Does More With Less', desc: 'Counts double when nobody else you know is on the product.' },
   counsel: { skill: 'ops', name: 'Speaks Lawyer', desc: '−8% Skeleton risk every quarter.' },
@@ -157,10 +157,10 @@ export function stepUp(g) {
 export const jokeOf = (e) => (e.key ? character(e.key).joke : e.joke);
 export const firstName = (e) => e.name.replace(/^(Dr\.|Professor|Big|The) /, '').split(' ')[0];
 
-/** What they're paid a quarter, in thousands. It comes off Revenue. */
+/** What they're paid a quarter, in $M. */
 export function payOf(g, e) {
   if (e.quirk === 'founder') return 0;
-  const base = 8 + 7 * e.level;
+  const base = 0.1 + 0.1 * e.level;
   return (base * (e.own ? 0.5 : 1) * (e.raise || 1) * (g.isStar(e) ? 2 : 1));
 }
 
@@ -191,14 +191,13 @@ export function skillsOn(g, e, p, mates = g.team(p).filter((x) => x.id !== e.id)
   if (g.isStar(e)) times += 1;
   return Object.fromEntries(SKILL_IDS.map((id) => [id, Math.max(0, e.skills[id] + all + (id === best ? top : 0)) * times]));
 }
-/** `team`: only some of them, to see what each one adds.
- *  What a product needs, what it gets, how much of the need that covers (0 to 1), and the points to spare.
+/** What a product needs, what it gets, how much of the need that covers (0 to 1), and the points to spare.
  *  Spare points do nothing for Demand, but each one earns a little more. */
-export function coverage(g, p, team = g.team(p)) {
+export function coverage(g, p) {
+  const team = g.team(p);
   const need = needsOf(p);
   const have = Object.fromEntries(SKILL_IDS.map((id) => [id, g.cls.lean[id] || 0]));
   const add = (skills, share = 1) => SKILL_IDS.forEach((id) => { have[id] += Math.floor(skills[id] * share); });
-  if (g.rule === 'nosales') have.sales = -99; // the Board's Rule
   team.forEach((e) => add(skillsOn(g, e, p, team.filter((x) => x.id !== e.id))));
   g.s.people.filter((e) => g.can(e, 'twothings') && e.on && e.on !== p.uid && !g.isOut(e) && g.bestOther(e) === p.uid).forEach((e) => add(skillsOn(g, e, p, team), 0.5));
   SKILL_IDS.forEach((id) => { have[id] = Math.max(0, have[id]); });

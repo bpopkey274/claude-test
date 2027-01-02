@@ -4,7 +4,6 @@
 import { Game, MAX_QUARTERS } from '../js/engine.js';
 import { ACTIONS, setsUp } from '../js/actions.js';
 import { SAFE } from '../js/agendas.js';
-import { EXPENSES } from '../js/expenses.js';
 import { PERKS } from '../js/perks.js';
 import { PITCHES, argument } from '../js/board.js';
 
@@ -13,7 +12,6 @@ const PERK_BASE = {
   extra_ap: 8, synergy: 5.5, bigger_hand: 4, think_tank: 4, hypeman: 5, loyal_cfo: 4, burner: 3.5, kombucha: 3, prfirm: 2.5, mulligan: 3, fixer: 3,
   scapegoat: 5, severance: 4.5, openfloor: 4.5, skeletoncrew: 4.5, badpress: 4, shredder: 4.5, hats: 4.5, lonewolf: 4, tenx: 5, burning: 3.5, hamster: 5.5, nappods: 3,
   newbox: 6, ribbon: 5, sequel: 5, wake: 3.5, uncancelled: 3.5, compost: 4,
-  consultant: 5, warchest: 5.5, encore: 6, cleandesk: 5, trophycase: 5.5, poster: 5,
   pallbearers: 5, fallguys: 5, awake: 4, offbooks: 3.5, defense: 5, undead: 6,
 };
 function perkValue(g, id) {
@@ -29,52 +27,25 @@ function perkValue(g, id) {
   if (id === 'lonewolf' || id === 'hats') v -= Math.max(0, s.people.length - 5) * 0.6; // too late to be a tiny team
   return v;
 }
-const pickPerk = (g) => [...g.s.perkChoices].sort((a, b) => perkValue(g, b) - perkValue(g, a))[0];
-/** Adds first, then the ×s: the order a person settles on once they've seen it go off. The Consultant stands next to the best ×. */
-function arrange(g) {
-  const gives = (id) => PERKS[id].score?.(g) || {};
-  const rank = (id) => (id === 'consultant' ? 1.5 : gives(id).x ? 2 + gives(id).x / 100 : 1);
-  const want = [...g.s.perks].sort((a, b) => rank(a) - rank(b));
-  const c = want.indexOf('consultant');
-  if (c >= 0 && want.length > 1) { want.splice(c, 1); want.splice(want.length - 1, 0, 'consultant'); }
-  want.forEach((id, i) => { while (g.s.perks.indexOf(id) > i) g.movePerk(id, -1); });
-}
-/** What the company is worth next quarter: what it would make, and how its products are doing. */
-const later = (g) => { const h = clone(g); h.s.products.forEach((p) => { p.age += 1; }); arrange(h); return h.forecast(); };
-/** One thing at a time, as long as it's worth the cash: what it adds to next quarter, or what we know about the Perk. */
-function shopWell(g) {
+const pickPerk = (g) => {
+  const best = () => [...g.s.perkChoices].sort((a, b) => perkValue(g, b) - perkValue(g, a))[0];
+  if (g.s.phase !== 'draft' && perkValue(g, best()) < 6) g.vetoPerks();
+  return best();
+};
+/** Who to hire: the most skill points for what the products still need, and whoever has to leave for it. A Tiny Team stays tiny. */
+function hire(g) {
   const { s } = g;
-  const reserve = s.quarter >= MAX_QUARTERS - 1 ? 0 : 1.5;
-  for (let step = 0; step < 14; step++) {
-    const target = g.target(s.quarter + 1);
-    const now = later(g);
-    const gain = (act) => { const h = clone(g); if (act(h) === false) return -Infinity; return ((later(h) - now) / Math.max(target, now)) * 12 - Math.max(0, s.cash - h.s.cash) * 0.22; };
-    const options = [];
-    const add = (act, bonus = 0) => options.push({ act, v: gain(act) + bonus });
-    for (const { id, sold } of s.shop.perks) {
-      if (sold || g.perkPrice(id) > s.cash - (g.perkPrice(id) ? reserve : 0)) continue;
-      const worth = (perkValue(g, id) - 3.5) * 0.45; // what doesn't show in the next quarter yet
-      if (!g.whyNotBuy(id)) add((h) => h.buyPerk(id), worth);
-      else if (!g.has(id)) for (const old of s.perks) add((h) => h.sellPerk(old) && h.buyPerk(id), worth - (perkValue(g, old) - 3.5) * 0.45 - 0.3);
-    }
-    const tiny = (g.has('hats') || g.has('lonewolf')) && s.people.length >= 3;
-    if (!tiny) s.shop.people.forEach(({ who, sold }, i) => {
-      if (sold) return;
-      if (!g.whyNotRecruit(who)) add((h) => h.recruit(i), 0.4);
-      else if (s.cash - reserve >= g.hireCost(who)) s.people.filter((e) => !e.founder && !g.whyNotRecruit(who, e.id)).forEach((e) => add((h) => h.recruit(i, e.id)));
-    });
-    s.shop.expenses.forEach((x, i) => {
-      if (g.whyNotExpense(i) || g.price(EXPENSES[x.id].cost) > s.cash - reserve) return;
-      const d = EXPENSES[x.id];
-      if (d.target) g.targetsOf(d).forEach((t) => add((h) => h.buyExpense(i, t.uid || t.id), 0.2)); else add((h) => h.buyExpense(i), { playbook: x.play === 'campaign' || x.play === 'onetrack' ? 1.4 : 0.6, pizza: s.morale < 45 ? 0.5 : 0 }[x.id] || 0);
-    });
-    const best = options.sort((a, b) => b.v - a.v)[0];
-    if (best && best.v > 0.15) { best.act(g); continue; }
-    if (s.cash > 9 && s.shop.rerolls < 3) { g.reroll(); continue; }
-    break;
-  }
-  arrange(g);
-  g.leaveShop();
+  if ((g.has('hats') || g.has('lonewolf')) && s.people.length >= 3) return g.passRecruits();
+  const after = (h) => { h.s.products.forEach((p) => { p.age += 1; }); return h.forecast(); };
+  const now = after(clone(g));
+  const options = s.recruits.flatMap((who, i) => [null, ...(g.whyNotRecruit(who) ? s.people.filter((e) => !e.founder).map((e) => e.id) : [])].filter((out) => !g.whyNotRecruit(who, out)).map((out) => {
+    const h = clone(g);
+    h.s.queue = [h.s.queue[0], { kind: 'agenda' }]; // look at the company right after, before anything else happens
+    h.recruit(i, out);
+    return { i, out, v: after(h) - now + (out ? 0 : 0.5) };
+  }));
+  const best = options.sort((a, b) => b.v - a.v)[0];
+  return best && best.v > 0 ? g.recruit(best.i, best.out) : g.passRecruits();
 }
 
 // How far under the next Target the company may be before an Agenda is too much of a risk, and how much the bot likes it.
@@ -99,15 +70,7 @@ function hash(str) {
 function policyRng(g, tag) { let n = 0; return () => hash(`${g.s.seed}|${g.s.quarter}|${g.s.phase}|${tag}|${n++}`); }
 
 // ---------------------------------------------------------------- lookahead
-/** A deep copy of plain data. Several times faster than going through JSON, and the smart bot makes thousands. */
-function copy(v) {
-  if (v === null || typeof v !== 'object') return v;
-  if (Array.isArray(v)) return v.map(copy);
-  const out = {};
-  for (const k in v) out[k] = copy(v[k]);
-  return out;
-}
-const clone = (g) => new Game(copy({ ...g.s, log: [], vps: [] }));
+const clone = (g) => new Game(JSON.parse(JSON.stringify({ ...g.s, log: [], vps: [], history: [], seg: g.s.seg && { ...g.s.seg, products: {}, moments: [] } })));
 /** Cheap copies for the two things looked at most: products getting older, and people changing seats. */
 const older = (g) => new Game({ ...g.s, products: g.s.products.map((p) => ({ ...p })) });
 const seated = (g) => new Game({ ...g.s, people: g.s.people.map((e) => ({ ...e })) });
@@ -123,8 +86,8 @@ function value(h) {
     const f = older(h);
     for (let k = 1; k <= left; k++) {
       f.s.products.forEach((p) => { f.grow(p); p.q = 1; });
-      Object.assign(f.s, { nowHype: 0, quarter: f.s.quarter + 1, extras: [], played: f.s.played.slice(0, 2) });
-      v += margin(f.forecast(), h.target(s.quarter + k)) * (k === 1 ? 0.9 : 0.6);
+      f.s.qmult = 1; f.s.quarter += 1;
+      v += margin(f.rate().total, h.target() * 1.3 ** k) * (k === 1 ? 0.9 : 0.6);
     }
   }
   if (s.nextBoard && s.nextBoard.quarter === s.quarter) v += s.people.length * 0.3 - (s.boardBonus || 0) * 0.8;
@@ -147,15 +110,6 @@ function bestOf(g, options) {
   return { best, value: bv };
 }
 
-/** How much better the best Play still possible gets with this Action in it: the lookahead only sees one Action at a time. */
-function towards(g, i) {
-  const { s } = g;
-  if (s.ap <= 1 || g.rule === 'noplay') return 0;
-  const rest = s.offers.map((o, k) => ({ o, k })).filter((x) => !x.o.done && x.k !== i && !g.whyNotOffer(x.k)).map((x) => x.o.id);
-  let best = 0;
-  for (let a = 0; a < rest.length; a++) for (let b = a; b < (s.ap > 2 ? rest.length : a + 1); b++) best = Math.max(best, g.playWith([s.offers[i].id, ...new Set([rest[a], rest[b]])])?.hype || 0);
-  return best * 0.12;
-}
 /** Everything a player could press in the Plan. `id` is what the evals count. */
 export function planOptions(g) {
   const { s } = g;
@@ -165,11 +119,11 @@ export function planOptions(g) {
     if (g.whyNotOffer(i)) return;
     const a = ACTIONS[o.id];
     const next = s.offers.some((x, k) => k !== i && setsUp(a, ACTIONS[x.id]) && !g.isCombo(ACTIONS[x.id]) && !g.whyNotOffer(k)); // it only looks one step ahead, so a Combo needs a nudge
-    const extra = { samples: a.gamble ? 3 : 1, bonus: (o.id === 'moonshot' ? 1 : 0) + (next && s.ap > 1 ? 0.25 : 0) + towards(g, i) };
+    const extra = { samples: a.gamble ? 3 : 1, bonus: (o.id === 'moonshot' ? 1 : 0) + (next && s.ap > 1 ? 0.25 : 0) };
     if (a.target) g.targetsOf(a).forEach((t) => add(`action:${o.id}`, (h) => h.take(i, t.uid || t.id), extra));
     else add(`action:${o.id}`, (h) => h.take(i), extra);
   });
-  if (g.ball) s.offers.forEach((o, i) => { if (!o.done && s.ap > 0) add('counter', (h) => h.counter(i), { bonus: 0.25 + towards(g, i) }); }); // what a Curveball costs isn't in the forecast
+  if (g.ball) s.offers.forEach((o, i) => { if (!o.done && s.ap > 0) add('counter', (h) => h.counter(i), { bonus: 0.25 }); }); // what a Curveball costs isn't in the forecast
 
   s.launchable.forEach((id) => { if (!g.whyNotLaunch(id)) add('launch', (h) => h.launch(id)); });
   s.products.forEach((p) => {
@@ -217,10 +171,6 @@ export function greedyPolicy(g, stats = {}) {
   const bump = (k, n = 1) => { stats[k] = (stats[k] || 0) + n; };
   if (s.phase === 'draft') { g.choosePerk(pickPerk(g)); return; }
   if (s.phase === 'plan') {
-    arrange(g);
-    const quiet = clone(g).forecast() / g.target();
-    for (let n = 0; n < 3 && quiet > 1.5 * 1.2 ** n; n++) { g.raiseTarget(); bump('perk:raise'); }
-    swapForAPlay(g);
     for (let step = 0; step < 12 && !s.over; step++) {
       seating(g);
       const now = value(g);
@@ -238,23 +188,9 @@ export function greedyPolicy(g, stats = {}) {
     const { best } = bestOf(g, opts);
     if (best.power) bump(`power:${best.power}`);
     best.act(g);
-  } else if (s.phase === 'after') after(g, (x) => { const id = pickAgenda(x); bump(`agenda:${id}`); return id; }, shopWell);
+  } else if (s.phase === 'after') after(g, pickPerk, (x) => { const id = pickAgenda(x); bump(`agenda:${id}`); return id; });
 }
 
-/** Keeps what goes together and turns in the rest, if there's no good Play in the hand yet. */
-function swapForAPlay(g) {
-  const { s } = g;
-  while (s.swaps > 0 && g.rule !== 'noplay') {
-    const ids = s.offers.map((o) => o.id);
-    let best = { v: 0, of: [] };
-    for (let a = 0; a < ids.length; a++) for (let b = a + 1; b < ids.length; b++) for (let c = b + 1; c < ids.length; c++) { const v = g.playWith([ids[a], ids[b], ids[c]])?.hype || 0; if (v > best.v) best = { v, of: [a, b, c] }; }
-    if (best.v >= 6) return;
-    const tags = {};
-    ids.forEach((id, i) => (ACTIONS[id].tags || []).forEach((x) => { (tags[x] ||= []).push(i); }));
-    const keep = Object.values(tags).sort((a, b) => b.length - a.length)[0] || [];
-    if (!g.swap(ids.map((_, i) => i).filter((i) => !keep.includes(i)))) return;
-  }
-}
 /** The person who moves a director most goes first; the pitch goes where it finishes someone off. */
 function argueWell(g) {
   const { board, people } = g.s;
@@ -269,17 +205,17 @@ function argueWell(g) {
   const best = people.filter((e) => !board.spoke.includes(e.id) && !g.isOut(e)).flatMap((e) => open.slice(0, 2).map((x) => ({ e, i: x.i, n: Math.min(argument(g, e, x.d), x.d.left) }))).sort((a, b) => b.n - a.n)[0];
   if (!best || !g.argue(best.e.id, best.i)) g.concede();
 }
-function after(g, agenda, shopping) {
+function after(g, pick, agenda, hiring = hire) {
   const { now } = g;
   if (now.kind === 'promote') g.promote(0);
-  else if (now.kind === 'shop') shopping(g);
-  else if (now.kind === 'board') { if (g.s.board.result) g.leaveBoard(); else argueWell(g); } else if (now.kind === 'agenda') g.chooseAgenda(agenda(g));
+  else if (now.kind === 'recruit') hiring(g);
+  else if (now.kind === 'board') { if (g.s.board.result) g.leaveBoard(); else argueWell(g); } else if (now.kind === 'perk') g.choosePerk(pick(g)); else if (now.kind === 'agenda') g.chooseAgenda(agenda(g));
 }
 
 // ---------------------------------------------------------------- the casual player
 // Somebody playing for the first time, paying attention but not working anything out: launches into a free floor, relaunches
 // what is Fading, moves someone when the screen shows it clearly helps, plays whatever Actions catch their eye, on
-// the Curveball when the screen says it handles it, buys what it likes and can pay, and answers whatever. No lookahead. Don't make it cleverer to make a number pass: it stands for a person.
+// the Curveball when the screen says it handles it, hires somebody who fits, and answers whatever. No lookahead. Don't make it cleverer to make a number pass: it stands for a person.
 export function casualPolicy(g, stats = {}) {
   const { s } = g;
   const rnd = policyRng(g, `c${s.history.length}${s.week}${s.queue.length}${s.board?.round || 0}`);
@@ -294,8 +230,7 @@ export function casualPolicy(g, stats = {}) {
     for (let i = 0; i < 6 && s.ap > 0; i++) {
       const open = s.offers.map((_, n) => n).filter((n) => !g.whyNotOffer(n));
       if (!open.length) break;
-      const fits = open.filter((k) => (g.playWith([s.offers[k].id])?.hype || 0) > (g.play?.hype || 0)); // the screen says what a Play would become
-      const n = pick(fits.length ? fits : open);
+      const n = pick(open);
       const a = ACTIONS[s.offers[n].id];
       const to = a.target ? pick(g.targetsOf(a)) : null;
       did(`action:${s.offers[n].id}`, g.take(n, to && (to.uid || to.id)));
@@ -306,30 +241,21 @@ export function casualPolicy(g, stats = {}) {
   } else if (s.phase === 'run') {
     if (!s.stop) { g.endQuarter(100); return; }
     g.answer(pick(g.choices().map((c, i) => ({ c, i })).filter((x) => !x.c.locked)).i);
-  } else if (s.phase === 'after') after(g, (x) => pick(x.s.agendaChoices), (x) => shopAround(x, pick));
+  } else if (s.phase === 'after') after(g, (x) => pick(x.s.perkChoices), (x) => pick(x.s.agendaChoices), (x) => hireSomebody(x, pick));
 }
-/** Buys what catches their eye and fits, until the cash runs low. Doesn't sell, doesn't save, doesn't think about the order. */
-function shopAround(g, pick) {
-  const { s } = g;
-  for (let i = 0; i < 4 && s.cash > 2; i++) {
-    const list = [
-      ...s.shop.perks.filter((x) => !x.sold && !g.whyNotBuy(x.id)).flatMap((x) => { const buy = () => g.buyPerk(x.id); return [buy, buy]; }),
-      ...s.shop.people.map((x, n) => [x, n]).filter(([x]) => !x.sold && !g.whyNotRecruit(x.who)).map(([, n]) => () => g.recruit(n)),
-      ...s.shop.expenses.map((x, n) => [x, n]).filter(([, n]) => !g.whyNotExpense(n)).map(([x, n]) => () => { const d = EXPENSES[x.id]; const to = d.target ? pick(g.targetsOf(d)) : null; return g.buyExpense(n, to && (to.uid || to.id)); }),
-    ];
-    if (!list.length) break;
-    pick(list)();
-  }
-  g.leaveShop();
+/** Somebody who fits. If nobody does, they don't work out a swap. */
+function hireSomebody(g, pick) {
+  const fits = g.s.recruits.map((_, i) => i).filter((i) => !g.whyNotRecruit(g.s.recruits[i]));
+  if (fits.length) g.recruit(pick(fits)); else g.passRecruits();
 }
 /** One look round the office: each person moves once, if the screen says it's clearly better. */
 function seatByEye(g) {
   for (const e of g.s.people) {
-    const now = g.paper().profit;
-    let best = null; let bv = Math.max(0.1, Math.abs(now) * 0.03);
+    const now = g.forecast();
+    let best = null; let bv = Math.max(0.2, Math.abs(now) * 0.03);
     for (const p of g.s.products) {
       if (p.uid === e.on || g.team(p).length >= 3) continue;
-      const gain = g.ifMoved(e.id, p.uid).paper - now;
+      const gain = g.ifMoved(e.id, p.uid).forecast - now;
       if (gain > bv) { bv = gain; best = p.uid; }
     }
     if (best) g.move(e.id, best);
@@ -363,7 +289,7 @@ export function randomPolicy(g, stats = {}) {
       const dirs = s.board.directors.map((d, i) => ({ d, i })).filter((x) => x.d.left > 0);
       if (!s.board.pitched && rnd() < 0.4 && g.pitch(pick(s.board.pitches), pick(dirs).i)) return;
       if (!open.length || !g.argue(pick(open).id, pick(dirs).i)) g.concede();
-    } else after(g, (x) => pick(x.s.agendaChoices), (x) => shopAround(x, pick));
+    } else after(g, (x) => pick(x.s.perkChoices), (x) => pick(x.s.agendaChoices), (x) => hireSomebody(x, pick));
   }
 }
 
@@ -374,7 +300,7 @@ export function idlePolicy(g) {
   if (s.phase === 'draft') g.choosePerk(s.perkChoices[0]);
   else if (s.phase === 'plan') g.run();
   else if (s.phase === 'run') { if (!s.stop) g.endQuarter(0); else g.answer(Math.max(0, g.choices().findIndex((c) => !c.locked))); } else if (s.phase === 'after') {
-    if (g.now.kind === 'board' && !s.board.result) g.concede(); else after(g, () => SAFE, (x) => x.leaveShop());
+    if (g.now.kind === 'board' && !s.board.result) g.concede(); else after(g, (x) => x.s.perkChoices[0], () => SAFE, (x) => x.passRecruits());
   }
 }
 

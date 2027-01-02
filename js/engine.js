@@ -1,16 +1,12 @@
-// The rules. A run is 8 quarters. A quarter is Plan (see the Curveball coming, place people, launch or relaunch one, play up to three
-// of your five Actions), Run (it stops for the Curveball and sometimes a Staff Drama, and then everything is counted) and After
-// (results, the shop, the Agenda). No DOM. Everything in `g.s` survives JSON, and every bit of luck goes through g.rand(), so the
-// same seed plays the same game.
+// The rules. A run is 8 quarters; a quarter is Plan (see the Curveball coming, place people, launch or relaunch one, play your
+// hand of Actions), Run (13 weeks that stop for the Curveball and a Staff Drama) and After (results, somebody to hire, a Perk). No DOM. Everything in `g.s` survives JSON, and every bit of
+// luck goes through g.rand(), so the same seed plays the same game.
 //
-// The count (g.tally): profit = Revenue x Hype. Revenue is in thousands, and comes from products: size x Demand x how well its people
-// cover what it needs x headcount x its odd rule x what Actions did for it, minus pay, plus one-offs. Hype starts at 10. The Play,
-// people, morale, the CEO add to it, and then the Perks go off from left to right: a + adds, an x multiplies what is there by then.
-// Cash is something else: a budget that hardly depends on profit, so that a huge quarter doesn't buy the whole shop.
+// How a product earns (g.earns): its size x its Demand x how well its people cover what it needs x headcount x morale x rep x its odd rule
+// x its matching set x bonuses. A bonus in % adds up with the other ones in %. A bonus with an × multiplies everything, the other ×s too.
+// Profit is what the products earn, minus pay, plus one-offs. Actions are paid for in cash, never out of profit.
 import { CEOS } from './ceos.js';
 import { ACTIONS, dealActions, redraw, rollRecruits, hireCost } from './actions.js';
-import { PLAYS, playOf, playName, playHype } from './plays.js';
-import { EXPENSES, rollExpenses } from './expenses.js';
 import { EVENTS, SCANDAL_EVENT, companyName } from './content.js';
 import { STAFF_NEWS, pickDrama } from './dramas.js';
 import { PERKS } from './perks.js';
@@ -24,35 +20,29 @@ import { countTaps, tapMoney } from './contribution.js';
 import { r1, r2, clamp, sum, fmt } from './util.js';
 
 export { fmt };
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 9;
 export const MAX_QUARTERS = 8;
 export const WEEKS = 13;
 export const HEADS = 240;       // headcount on day one
-const SCALE = 75;               // Revenue, in thousands: one unit of product size
-const HEAD_PAY = 0.4;           // what one person of headcount takes off Revenue, in thousands
-export const HYPE = 10;         // where Hype starts, every quarter
-const BASE_TARGET = 10;         // Q1, in $M
-const CLIMB = 1.28;             // each quarter's Target is this much higher. They're known from day one: a good quarter never raises the next one
-const COST = 0.6;               // what Actions, launches and answers cost, as a share of the number in the content files
+const SCALE = 0.62;             // $M: how big one unit of product size is
+const HEAD_PAY = 0.005;         // $M a quarter for one person of headcount
+const BASE_TARGET = 5.4;          // Q1
+const CLIMB = 1.3;             // each quarter's Target is this much higher. They're known from day one: a good quarter never raises the next one
+const PRICE_RISE = 0.38;         // everything costs this much more every quarter
+const PAY_RISE = 0.2;           // and so does everybody
+const KEEP = 0.5;               // how much of a profit you may spend; shareholders get the rest. Losses are all yours.
 const LEARN = 0.3;              // levels a quarter on a product; more on their specialty, less without a product
 const HOLD = 0.8;               // a team that covers this much of the needs keeps Demand where it is
 const PULL = 80;                // how hard it moves away from that: covering everything is +16 a quarter, covering half is −24
 const FIT = [0.65, 0.65];       // earnings with nobody useful on a product, and what covering all its needs adds
 const SPARE = 0.03;             // every skill point over a need is worth this much more money
 const SQUEEZED = 30;            // what a subscription costs in Demand
-const MATCH = 1;                // Hype for every two products from the same line
+const MATCH = 0.1;              // what a product earns more for every other product from its line
 const PIPELINE = 5;             // Demand a quarter that a product with `feeds` gives to all the others
 const PAYROLL = [10, 2];        // levels you may have on the payroll: this many, and this many more every quarter
+const VETOES = 2;               // on day one. Every Target you beat gives one more
 const HANDLED = 0.2;            // share of a quarter that the right Action pays when you play it on a Curveball
-const TIERS = 3;                // a Perk can be bought again until it's Epic
-export const SLOTS = 5;         // Perks you can have
-const HAND = 5;                 // Actions you draw...
-const PLAYED = 3;               // ...and how many of them you may play
-const SWAPS = 2;                // times a quarter that you may turn in Actions for others
-const DRAMA = 0.35;             // how often a quarter has a Staff Drama
-export const BUDGET = { hit: 5, miss: 3, unused: 0.5, per: 5, most: 4 }; // $M after a quarter: for the Target, for each Action you didn't play, and interest: 1 for every `per` you have, up to `most`
-export const RAISE = { by: 1.2, pays: [2, 3, 4] }; // raising your own Target: how much higher each time, and the $M it adds to your budget if you beat it
-const PRICES = { perk: 5, duo: 7, reroll: 2, banish: 1 }; // $M. A reroll costs 1 more every time, until the next shop
+const TIERS = 3;                // a Perk can be picked again until it's Epic
 
 // ---------------------------------------------------------------- seeded randomness (mulberry32)
 function hashSeed(str) {
@@ -69,12 +59,12 @@ export class Game {
   static newRun(classId, seed, { vps = [] } = {}) {
     const g = new Game({
       v: SAVE_VERSION, seed, rngState: hashSeed(`${seed}|${classId}`), classId, company: '', quarter: 1, phase: 'draft',
-      cash: 6, morale: 60, rep: 50, skeletons: 5, headcount: HEADS, headPay: 1,
+      cash: 9, morale: 60, rep: 50, skeletons: 5, headcount: HEADS, headPay: 1,
       products: [], graveyard: [], floors: MAX_PRODUCTS, people: [], nextId: 1, vps, vpMade: [],
-      offers: [], launchable: [], ap: PLAYED, played: [], plays: {}, swaps: SWAPS, raised: 0, releases: 1, moreReleases: 0, payrollExtra: 0, curveballs: [], ahead: null, shop: null,
-      runHype: 0, times: 1, nowHype: 0, targetMult: 1, targetOnce: {}, tagged: [], flatPay: 0, moraleDrift: 0, did: {}, fired: 0, handcuffs: 0, pending: [],
-      week: 0, extras: [], stops: [], stop: null, seenEvents: [], seenDramas: [],
-      perks: [], tiers: {}, banished: [], perkChoices: null, perkUsed: {}, perkData: {}, perkPicks: 3, freePerks: 0, agenda: null, nextAgenda: null, agendaChoices: null, report: null, queue: [],
+      offers: [], launchable: [], ap: 3, apMax: 3, extraOffers: 0, releases: 1, moreReleases: 0, vetoes: VETOES, curveballs: [], ahead: null, recruits: null,
+      mult: 1, times: 1, qmult: 1, targetMult: 1, targetOnce: {}, tagged: [], flatPay: 0, moraleDrift: 0, did: {}, fired: 0, handcuffs: 0, pending: [],
+      week: 0, banked: 0, made: {}, extras: [], bills: 0, stops: [], stop: null, seg: null, seenEvents: [], seenDramas: [],
+      perks: [], tiers: {}, banished: [], perkChoices: null, perkUsed: {}, perkData: {}, perkPicks: 3, morePerks: 0, agenda: null, nextAgenda: null, agendaChoices: null, report: null, queue: [],
       strikes: 0, maxStrikes: 3, board: null, nextBoard: null, boardBonus: 0, history: [], log: [], totalProfit: 0, comp: 0, c: { meter: 0, cd: {} }, over: null,
     });
     const { s, cls } = g;
@@ -93,7 +83,7 @@ export class Game {
     rollDirectors(g, BOARD_QUARTERS[0]);
     g.startQuarter();
     s.phase = 'draft';
-    s.perkChoices = g.rollPerks(true);
+    g.rollPerks(true);
     return g;
   }
 
@@ -145,25 +135,27 @@ export class Game {
   }
   skeletons(n) { this.s.skeletons = clamp(r1(this.s.skeletons + (n > 0 && this.has('fixer') ? n / 2 : n)), 0, 100); }
   meter(n) { this.s.c.meter = clamp(r1(this.s.c.meter + n), 0, 100); }
-  /** Revenue, once, in thousands. Negative is a loss. Hype still goes over it at the end of the quarter. */
-  earn(amount, label, id = this.source) { const v = Math.round(amount); if (v) this.s.extras.push({ label, id, amount: v }); }
+  /** Profit, right now, once. Negative is a loss. It goes into the quarter that's running. */
+  earn(amount, label, id = this.source) {
+    const v = r2(amount);
+    if (!v) return;
+    this.s.banked = r2(this.s.banked + v);
+    this.s.extras.push({ label, id, amount: v, week: this.s.week });
+  }
   cash(n) { this.s.cash = r2(this.s.cash + n); }
-  /** What something costs: some CEOs are feared. */
-  cost(base) { return base ? Math.max(0.1, r1(base * COST * this.discount)) : 0; }
-  /** What something in the shop costs. */
-  price(base) { return Math.max(0.5, r1(base * this.discount)); }
-  get discount() { return (this.cls.spendMult || 1) * (this.has('loyal_cfo') ? 0.9 : 1); }
-  /** An amount of cash from a text. */
-  worth(base) { return r1(base); }
+  /** What something costs this quarter. Prices rise, and some CEOs are feared. */
+  cost(base) { return r1(this.worth(base) * (this.cls.spendMult || 1) * (this.has('loyal_cfo') ? 0.9 : 1)); }
+  /** An amount that keeps up with prices. */
+  worth(base) { return r1(base * (1 + PRICE_RISE) ** (this.s.quarter - 1)); }
   canPay(base) { return this.s.cash >= this.cost(base); }
   pay(base) { this.cash(-this.cost(base)); }
-  /** Hype, for the rest of the run or only this quarter. */
-  hype(n, { quarter = false } = {}) { if (quarter) this.s.nowHype = r1(this.s.nowHype + n); else this.s.runHype = r1(this.s.runHype + n); }
+  /** Every product, for the rest of the run or only this quarter. */
+  all(by, { quarter = false } = {}) { if (quarter) this.s.qmult = r2(this.s.qmult + by); else this.s.mult = r2(this.s.mult + by); }
   /** One product, for the rest of the run or only this quarter. */
   boost(p, by, { quarter = false } = {}) { if (quarter) p.q = r2(p.q + by); else p.mult = r2(p.mult + by); }
   bigger(p, by) { p.big = r2(p.big + by); }
-  /** A share of the Revenue that the products make in a quarter: how one-offs keep up with the company. */
-  slice(share) { return Math.max(5, Math.round(sum(this.s.products, (p) => this.earns(p)) * share)); }
+  /** A share of what the products earn in a full quarter: how one-offs keep up with the company. */
+  slice(share) { return Math.max(0.3, r1(sum(this.s.products, (p) => this.earns(p)) * share)); }
   heads(n) { this.s.headcount = Math.max(20, this.s.headcount + Math.round(n)); }
   /** Lay off headcount. The Axe has opinions about this. */
   layoff(n, { morale = 10 } = {}) {
@@ -204,7 +196,7 @@ export class Game {
   seat(e) {
     const spots = this.s.products.filter((p) => p.uid !== e.on && this.team(p).length < TEAM);
     if (!spots.length) return;
-    const total = () => sum(this.s.products, (x) => this.earns(x) * (1 + this.step(x) / 60)) + sum(this.triggers(), (x) => x.hype) * 20; // a product on its way up is worth more than it earns
+    const total = () => sum(this.s.products, (x) => this.earns(x) * (1 + this.step(x) / 60)); // a product on its way up is worth more than it earns
     const was = e.on;
     const best = spots.map((p) => { e.on = p.uid; const v = total(); e.on = was; return [p, v]; }).sort((a, b) => b[1] - a[1])[0][0];
     e.on = best.uid;
@@ -266,7 +258,7 @@ export class Game {
     if (e.on && this.product(e.on)?.id === 'hammock') return false;
     e.out = this.s.quarter + 1;
     this.count('burnouts');
-    if (this.has('offbooks')) this.from('perk:offbooks', () => this.cash(1));
+    if (this.has('offbooks')) this.from('perk:offbooks', () => this.cash(this.slice(0.15)));
     this.log(msg || `${e.name} is burned out. They miss next quarter.`, 'bad', 'drama:burnout');
     return true;
   }
@@ -340,116 +332,92 @@ export class Game {
   skillsOn(e, p) { return skillsOn(this, e, p); }
   isSpecialist(e, p) { return isSpecialist(this, e, p); }
   sizeOf(p) { return r2(def(p).size * (1 + p.big)); }
-  /** The Revenue one product makes in a quarter, in thousands. `why` collects the reasons, for the product's sheet.
-   *  `team`: with only some of its people, to see what each one adds. */
-  earns(p, why = null, team = undefined) {
+  /** What one product earns in a full quarter, before pay. `why` collects the reasons, for the product's sheet. */
+  earns(p, why = null) {
     const { s } = this;
     const d = def(p);
-    const { fit, spare } = coverage(this, p, team);
-    const launch = stageOf(p) === 'launch';
+    const st = stageOf(p);
     const parts = [
       ['demand', demandMult(p)],
-      ['people', FIT[0] + FIT[1] * fit],
-      ['spare', 1 + SPARE * spare],
+      ['people', FIT[0] + FIT[1] * this.cover(p).fit],
+      ['spare', 1 + SPARE * this.cover(p).spare],
       ['crew', 0.5 + 0.5 * Math.sqrt(s.headcount / HEADS)],
+      ['mood', (1 + (s.morale - 50) / 220) * (1 + (s.rep - 50) / 280)],
       ['rule', (d.mult?.(this, p) ?? 1) * (d.alone && !this.team(p).length ? d.alone : 1)],
-      ['run', Math.max(0.1, p.mult)],
-      ['quarter', Math.max(0.1, p.q)],
-      ['board', this.rule === 'nonew' && launch ? 0 : this.rule === 'old' && !launch ? 0.8 : 1],
+      ['set', this.matching(p)],
+      ['ceo', this.cls.earnMult?.(this, p, st) ?? 1],
+      ['bonus', Math.max(0.1, 1 + sum(this.bonuses(p, st), (x) => x.by))],
+      ['times', this.multipliers().reduce((a, x) => a * x.x, 1)],
+      ['quarter', Math.max(0.1, s.qmult + p.q - 1)],
     ];
     if (why) parts.forEach(([k, v]) => { why[k] = v; });
-    return Math.max(0, Math.round(this.sizeOf(p) * SCALE * parts.reduce((a, [, v]) => a * v, 1)));
+    return Math.max(0, r2(this.sizeOf(p) * SCALE * parts.reduce((a, [, v]) => a * v, 1) + (d.flat?.(this, p) || 0)));
   }
-  /** People who add Hype: what they do on their own product, or just by being around. */
-  triggers() {
+  /** A matching set: products from the same line help each other. */
+  matching(p) { return 1 + MATCH * this.s.products.filter((x) => x.uid !== p.uid && def(x).line === def(p).line).length; }
+  /** The bonuses with an ×, for every product. They multiply each other, which is how a build takes off. */
+  multipliers() {
     const { s } = this;
     const out = [];
-    for (const e of s.people) {
-      const p = this.product(e.on);
-      const out1 = this.isOut(e);
-      for (const id of [e.quirk, ...e.promos]) {
-        const q = QUIRKS[id] || PROMOTIONS[id];
-        const add = (n) => { if (n > 0.04) out.push({ id: `quirk:${id}`, e: e.id, uid: p?.uid || null, hype: r1(n) }); };
-        if (q.stage) { if (p && stageOf(p) === q.stage && (!out1 || this.has('burning'))) add(q.hype); } else if (out1) continue;
-        else if (id === 'receipts') add(0.5 * Math.floor(s.skeletons / 10));
-        else if (id === 'mourner') add(0.5 * s.graveyard.length);
-        else if (id === 'bodies') add(s.graveyard.length);
-        else if (id === 'patent') add(1.5);
-        else if (id === 'whales') add(s.products.filter((x) => stageOf(x) === 'boom').length);
-      }
-    }
+    const add = (id, x) => { if (this.has(id) && x !== 1) out.push({ id: `perk:${id}`, x }); };
+    add('scapegoat', this.goats);
+    add('skeletoncrew', this.power('skeletoncrew') ** (s.skeletons / 10));
+    add('hats', this.power('hats') ** Math.max(0, MAX_PEOPLE - s.people.length));
+    add('hamster', this.power('hamster'));
+    add('sequel', this.power('sequel') ** (s.perkData.sequels || 0));
+    add('uncancelled', this.power('uncancelled') ** s.graveyard.length);
+    if (s.people.length <= 4) add('awake', 1.25 ** s.people.filter((e) => this.isOut(e)).length);
+    if (s.times !== 1) out.push({ id: 'agenda:bet', x: s.times });
     return out;
   }
-  /** Pairs of products from the same line, as [product, the other one]. */
-  pairs() { const { products } = this.s; return products.flatMap((p, i) => products.slice(i + 1).filter((x) => def(x).line === def(p).line).map((x) => [p, x])); }
-  /** Bills and income that aren't a product, in thousands: lawyers, ping-pong tables. */
+  /** Every bonus in % on this product: Perks, people, and what Actions did for good. These add up. */
+  bonuses(p, st = stageOf(p)) {
+    const { s } = this;
+    const out = [];
+    const add = (id, by) => { if (by) out.push({ id, by: r2(by) }); };
+    const any = (what) => this.team(p).find((e) => this.can(e, what) && (!this.isOut(e) || this.has('burning')));
+    const all = (what) => s.people.some((e) => this.can(e, what) && !this.isOut(e));
+    add('run:all', s.mult - 1);
+    add('run:product', p.mult - 1);
+    if (this.has('ribbon') && st === 'launch') add('perk:ribbon', this.power('ribbon'));
+    if (st === 'boom' && any('closer')) add('quirk:closer', 0.25);
+    if (st === 'boom' && any('upsell')) add('quirk:upsell', 0.3);
+    if (st === 'launch' && any('prototype')) add('quirk:prototype', 0.5);
+    if (st === 'launch' && any('headstart')) add('quirk:headstart', 0.6);
+    if (st === 'fading' && any('curator')) add('quirk:curator', 0.6);
+    if (all('receipts')) add('quirk:receipts', 0.02 * Math.floor(s.skeletons / 10));
+    if (all('mourner')) add('quirk:mourner', 0.03 * s.graveyard.length);
+    if (all('bodies')) add('quirk:bodies', 0.05 * s.graveyard.length);
+    if (all('patent')) add('quirk:patent', 0.08);
+    if (all('whales')) add('quirk:whales', 0.05 * s.products.filter((x) => stageOf(x) === 'boom').length);
+    return out;
+  }
+  /** Bills and income that aren't a product: lawyers, ping-pong tables. */
   flats() {
     const out = [];
     const ceo = this.cls.flat?.(this);
-    if (ceo) out.push({ id: this.ceoId, label: this.cls.flatLabel, amount: ceo });
-    if (this.s.flatPay) out.push({ id: 'action:pingpong', label: 'Culture Initiative', amount: -this.s.flatPay });
+    if (ceo) out.push({ id: this.ceoId, label: this.cls.flatLabel, amount: r2(ceo) });
+    if (this.s.flatPay) out.push({ id: 'action:pingpong', label: 'Culture Initiative', amount: -r2(this.s.flatPay) });
     return out;
   }
-  get payTimes() { return this.rule === 'pay' ? 2 : 1; }
-  headPayroll() { return Math.round(this.s.headcount * HEAD_PAY * this.s.headPay * this.payTimes * (this.s.people.some((e) => this.can(e, 'bargain')) ? 0.8 : 1)); }
-  payOf(e) { return Math.round(payOf(this, e) * this.payTimes); }
-  peoplePay() { return sum(this.s.people, (e) => this.payOf(e)); }
-  payroll() { return this.headPayroll() + this.peoplePay(); }
-  /** What your Actions add up to this quarter: { id, topic, hype, name }, or null. */
-  get play() { return this.playWith([]); }
-  /** The same, if you played these as well. */
-  playWith(ids) { const p = playOf([...this.s.played, ...ids]); return p && { ...p, name: playName(p), hype: playHype(p.id, this.s.plays[p.id] || 1) }; }
-
-  /**
-   * The count: everything that makes this quarter's profit, in the order it goes off. Each step: { id, rev | hype | x, at: { rev, hype } },
-   * with `uid` or `e` when it belongs to a product or a person. `at` is where the two numbers are after it.
-   *   perks: false stops before the Perks: that is what the Plan shows. people: true splits a product into what each person adds.
-   */
-  tally({ perks = true, people = false } = {}) {
-    const { s } = this;
-    const steps = [];
-    let rev = 0; let hype = this.rule === 'cold' ? HYPE / 2 : HYPE;
-    const step = (id, what, more = {}) => {
-      if (what.rev) rev = Math.round(rev + what.rev);
-      else if (what.hype) hype = r1(hype + r1(what.hype));
-      else if (what.x && Math.abs(what.x - 1) > 0.001) hype = r1(hype * what.x); else return;
-      steps.push({ id, ...what, ...more, at: { rev, hype } });
-    };
-    const { play } = this;
-    if (play && this.rule !== 'noplay') step(`play:${play.id}`, { hype: play.hype }, { label: play.name });
-    const triggers = this.triggers();
-    for (const p of s.products) {
-      const all = this.earns(p);
-      if (people) {
-        const team = this.team(p);
-        let was = this.earns(p, null, []);
-        if (all) step(`product:${p.id}`, { rev: was }, { uid: p.uid });
-        team.forEach((e, i) => { const now = i === team.length - 1 ? all : this.earns(p, null, team.slice(0, i + 1)); step(`person:${e.id}`, { rev: now - was }, { uid: p.uid, e: e.id }); was = now; });
-      } else step(`product:${p.id}`, { rev: all }, { uid: p.uid });
-      triggers.filter((x) => x.uid === p.uid).forEach((x) => step(x.id, { hype: x.hype }, { uid: p.uid, e: x.e }));
-    }
-    triggers.filter((x) => !x.uid).forEach((x) => step(x.id, { hype: x.hype }, { e: x.e }));
-    this.pairs().forEach(([p, x]) => step('set', { hype: MATCH }, { uid: p.uid, also: x.uid }));
-    step('pay', { rev: -this.payroll() });
-    [...this.flats(), ...s.extras].forEach((x) => step(x.id || 'extra', { rev: x.amount }, { label: x.label }));
-    step('morale', { hype: (s.morale - 50) / 20 });
-    step('rep', { hype: (s.rep - 50) / 25 });
-    step('run', { hype: s.runHype + s.nowHype });
-    step(this.ceoId, { hype: this.cls.hype?.(this) || 0 });
-    if (perks) {
-      s.perks.forEach((id, i) => { if (!(i === 0 && this.rule === 'first')) step(`perk:${id}`, PERKS[id].score?.(this) || {}); });
-      step('agenda:bet', { x: s.times });
-    }
-    return { steps, rev, hype, profit: r2((rev * Math.max(0, hype)) / 1000) };
+  headPayroll() { return r2(this.s.headcount * HEAD_PAY * this.s.headPay * (1 + PAY_RISE) ** (this.s.quarter - 1) * (this.s.people.some((e) => this.can(e, 'bargain')) ? 0.8 : 1)); }
+  payOf(e) { return r2(payOf(this, e) * (1 + PAY_RISE) ** (this.s.quarter - 1)); }
+  peoplePay() { return r2(sum(this.s.people, (e) => this.payOf(e))); }
+  payroll() { return r2(this.headPayroll() + this.peoplePay()); }
+  /** What a full quarter looks like right now. Always adds up: products + flats - pay = total. */
+  rate() {
+    const products = this.s.products.map((p) => ({ uid: p.uid, amount: this.earns(p) }));
+    const flats = this.flats();
+    const pay = this.payroll();
+    return { products, flats, pay, total: r2(sum(products, (x) => x.amount) + sum(flats, (x) => x.amount) - pay) };
   }
-  /** What this quarter ends on if nothing else happens. The Plan doesn't show this one: it shows `paper`. */
-  forecast() { return this.tally().profit; }
-  /** Revenue and Hype before the Perks go off. */
-  paper() { return this.tally({ perks: false }); }
-  /** What something would do to that, on a copy. The run doesn't notice. */
-  whatIf(fn) { const copy = new Game(JSON.parse(JSON.stringify(this.s))); fn(copy); return copy; }
-  /** The same for moving somebody: before the Perks, and where that product's Demand would go. */
-  ifMoved(id, uid) { const copy = this.whatIf((g) => g.move(id, uid)); return { paper: copy.paper().profit, step: copy.step(copy.product(uid)) }; }
+  /** The profit this quarter ends on if nothing else happens. */
+  forecast() { return r2(this.s.banked + (this.rate().total * (WEEKS - this.s.week)) / WEEKS); }
+  /** The forecast after `fn`, on a copy. The run doesn't notice. */
+  whatIf(fn) { const copy = new Game(JSON.parse(JSON.stringify(this.s))); fn(copy); return copy.forecast(); }
+
+  /** The same for moving somebody: the forecast, and where that product's Demand would go. */
+  ifMoved(id, uid) { const copy = new Game(JSON.parse(JSON.stringify(this.s))); copy.move(id, uid); return { forecast: copy.forecast(), step: copy.step(copy.product(uid)) }; }
 
   // ---------------------------------------------------------------- Target
   target(q = this.s.quarter) {
@@ -458,27 +426,10 @@ export class Game {
     return r1(climb * s.targetMult * (this.cls.targetMult || 1) * (s.targetOnce[q] || 1));
   }
 
-  /** Your own idea: a higher Target for a bigger budget. Only before you play anything, and there's no way back. */
-  whyNotRaise() { const { s } = this; return s.phase !== 'plan' ? 'Not now' : s.raised >= RAISE.pays.length ? 'That is as high as it goes' : s.played.length ? 'Only before your first Action' : null; }
-  raiseTarget() {
-    const { s } = this;
-    if (this.whyNotRaise()) return false;
-    s.raised += 1;
-    s.targetOnce[s.quarter] = (s.targetOnce[s.quarter] || 1) * RAISE.by;
-    this.log(`You raised your own Target to ${fmt(this.target())}. Nobody had asked.`, 'event', 'ui:stats');
-    return true;
-  }
-  get raisePays() { return sum(RAISE.pays.slice(0, this.s.raised)); }
-  /** What the Board changes about this quarter, or null. The director at the head of the table decides. */
-  get rule() { const nb = this.s.nextBoard; return nb && nb.quarter === this.s.quarter ? DIRECTORS[nb.ids[0]].rule : null; }
-
   // ---------------------------------------------------------------- Plan
-  get apMax() { return PLAYED + (this.has('extra_ap') ? 1 : 0) - (this.rule === 'two' ? 1 : 0); }
-  get handSize() { return HAND + (this.has('extra_ap') ? 1 : 0) + (this.has('bigger_hand') ? 2 : 0) + (this.s.people.some((e) => this.can(e, 'organizer')) ? 1 : 0); }
-  get swapsMax() { return SWAPS + (this.has('bigger_hand') ? 1 : 0); }
   startQuarter() {
     const { s } = this;
-    Object.assign(s, { phase: 'plan', ap: this.apMax, played: [], swaps: this.swapsMax, raised: 0, week: 0, extras: [], stops: [], stop: null, nowHype: 0, tagged: [], report: null, board: null, agenda: s.nextAgenda, nextAgenda: null, agendaChoices: null });
+    Object.assign(s, { phase: 'plan', ap: s.apMax, week: 0, banked: 0, made: {}, extras: [], bills: 0, stops: [], stop: null, seg: null, qmult: 1, tagged: [], report: null, board: null, agenda: s.nextAgenda, nextAgenda: null, agendaChoices: null });
     s.products.forEach((p) => { p.q = 1; p.squeezed = false; def(p).start?.(this, p); });
     s.people.forEach((e) => { if (e.mood > 0 && e.happyUntil < s.quarter) e.mood = 0; });
     s.launchable = this.unseen().slice(0, 3);
@@ -522,7 +473,7 @@ export class Game {
     if (a.target && (!target || !this.targetsOf(a).includes(target))) return false;
     if (this.whyNot(a, target)) return false;
     const base = typeof a.cost === 'function' ? a.cost(this, target) : a.cost || 0;
-    if (a.release) this.s.releases -= 1; else if (!a.free) { this.s.ap -= 1; this.s.played.push(id.split(':')[1]); }
+    if (a.release) this.s.releases -= 1; else if (!a.free) this.s.ap -= 1;
     if (base) this.pay(base);
     const combo = this.isCombo(a);
     this.from(id, () => {
@@ -531,6 +482,7 @@ export class Game {
       if (combo) this.count('combos');
       if ((a.tags || []).includes('stunts')) this.count('stunts');
       this.feelings(a.tags, target).forEach(({ e, by }) => this.feel(this.person(e), by));
+      if (!a.free && !a.release) this.synergy();
       this.cls.onAction?.(this, id, a);
     });
     this.cls.check?.(this);
@@ -541,6 +493,7 @@ export class Game {
     return this.s.people.map((e) => ({ e: e.id, by: feelsAbout(this, e, tags) })).filter((x) => x.by)
       .map((x) => { const e = this.person(x.e); return { ...x, then: x.by > 0 ? (e.mood > 0 ? (e.level < MAX_LEVEL ? 'learn' : 'happy') : e.mood < 0 ? 'fine' : 'happy') : e.mood < 0 ? (this.canLeave(e) ? 'left' : 'unhappy') : e.mood > 0 ? 'fine' : 'unhappy' }; });
   }
+  synergy() { if (this.has('synergy')) this.from('perk:synergy', () => this.earn(this.slice(this.power('synergy')), 'Synergy')); }
   /** One of the Actions in your hand. */
   take(i, targetId = null) {
     const offer = this.s.offers[i];
@@ -566,12 +519,12 @@ export class Game {
     const d = this.ballDef(ball.id);
     const right = this.counters(a, ball);
     s.ap -= 1;
-    s.played.push(offer.id);
     offer.done = true;
     ball.handled = true;
     this.count('handled');
     this.from(`curveball:${ball.id}`, () => { if (right) this.earn(this.slice(HANDLED), `Handled: ${d.title}`); });
     this.mark(a.tags || []);
+    this.synergy();
     this.log(`${a.name} was played on ${d.title}. It has gone to bother somebody else.`, 'good', `curveball:${ball.id}`);
     return true;
   }
@@ -585,15 +538,18 @@ export class Game {
     return true;
   }
 
-  /** Turn in any number of Actions for others. Counts as one Swap. */
-  swap(which) {
+  // ---------------------------------------------------------------- Vetoes: another draw of whatever you were offered
+  veto(fn) { if (this.s.vetoes <= 0) return false; this.s.vetoes -= 1; this.count('vetoes'); fn(); return true; }
+  get choosingPerk() { return this.s.phase === 'draft' || this.now?.kind === 'perk'; }
+  vetoAction(i) { const o = this.s.offers[i]; return !!o && !o.done && this.s.phase === 'plan' && this.veto(() => redraw(this, i)); }
+  vetoRecruits() { return this.now?.kind === 'recruit' && this.veto(() => rollRecruits(this)); }
+  vetoPerks() { return this.choosingPerk && this.veto(() => this.rollPerks(this.s.phase === 'draft', this.s.perkChoices)); }
+  /** Never offered again this run, and something else takes its place. */
+  banish(id) {
     const { s } = this;
-    const list = [...new Set(which)].filter((i) => s.offers[i] && !s.offers[i].done);
-    if (!list.length || s.swaps <= 0 || s.phase !== 'plan') return false;
-    s.swaps -= 1;
-    this.count('swaps');
-    redraw(this, list);
-    return true;
+    const at = s.perkChoices?.indexOf(id) ?? -1;
+    if (at < 0 || !this.choosingPerk) return false;
+    return this.veto(() => { s.banished.push(id); const others = s.perkChoices; s.perkPicks = 1; this.rollPerks(s.phase === 'draft', others); s.perkChoices = others.flatMap((x, i) => (i === at ? s.perkChoices : [x])); });
   }
   whyNotOffer(i) { const o = this.s.offers[i]; return o.done ? 'Done' : this.whyNot(ACTIONS[o.id]); }
 
@@ -606,7 +562,7 @@ export class Game {
   whyNotRelaunch(p) { return this.whyNot(RELAUNCH_ACTION(this, p)); }
   doRelaunch(uid) { const p = this.product(uid); if (!p) return false; const ok = this.act(RELAUNCH_ACTION(this, p), `product:${p.id}`); if (ok) this.log(`Say hello to ${productName(p)}. You have met.`, 'event', `product:${p.id}`); return ok; }
   /** What the parts are worth. */
-  scrap(p) { return r1(this.sizeOf(p) * 0.7); }
+  scrap(p) { return r1(this.earns(p) * 0.5); }
   bury(uid) { const p = this.product(uid); if (!p || this.s.phase !== 'plan' || this.s.products.length <= 1) return false; this.cash(this.scrap(p)); this.kill(p); return true; }
 
   // ---------------------------------------------------------------- CEO Powers
@@ -636,30 +592,45 @@ export class Game {
   }
 
   // ---------------------------------------------------------------- Run
-  /** Starts the quarter, and goes to the first thing that stops it. */
+  /** Starts the quarter and plays it to the first stop. */
   run() {
     const { s } = this;
     if (s.phase !== 'plan') return false;
     s.phase = 'run';
     if (this.has('fallguys')) this.from('perk:fallguys', () => s.curveballs.forEach(() => { this.layoff(20); this.skeletons(8); }));
     s.stops = s.curveballs.filter((b) => !b.handled).map((b, i) => ({ week: i ? 7 : 4 + Math.floor(this.rand() * 3), kind: 'curveball', id: b.id, on: b.on })); // week 7 is between the latest first one and the earliest Staff Drama
-    if (s.people.length && this.chance(DRAMA)) s.stops.push({ week: 8 + Math.floor(this.rand() * 4), kind: 'drama' });
+    if (s.people.length && this.chance(0.85)) s.stops.push({ week: 8 + Math.floor(this.rand() * 4), kind: 'drama' });
     if (this.has('hamster')) { const e = this.anyone(); if (e) this.from('perk:hamster', () => this.burn(e, `${e.name} has come off the wheel. They miss next quarter.`)); }
     s.people.filter((e) => this.can(e, 'lucky') && !this.isOut(e)).forEach((e) => { if (this.chance(0.25)) { this.from('quirk:lucky', () => this.earn(this.slice(0.15), `${e.name}, Lucky`)); this.log(`${e.name} closed a deal while looking for the bathroom.`, 'good', 'quirk:lucky'); } });
     this.from(this.ceoId, () => this.cls.onRun?.(this));
     this.goOn();
     return true;
   }
-  /** On to the next stop. When there are none left it's week 13, and time to count. */
+  /** Plays on to the next stop, or to the end of week 13. s.seg says what that stretch looked like. */
   goOn() {
     const { s } = this;
     s.stop = null;
-    while (!s.stop && s.stops.length) {
-      const next = s.stops.shift();
-      s.week = next.week;
-      s.stop = next.kind === 'curveball' ? this.arrives(next) : pickDrama(this);
-    }
-    if (!s.stop) s.week = WEEKS;
+    const next = s.stops[0];
+    const to = next ? next.week : WEEKS;
+    const share = (to - s.week) / WEEKS;
+    const rate = this.rate();
+    const already = s.seg ? s.seg.extras : 0;
+    const start = s.seg ? s.seg.end : 0;
+    const before = { ...s.made };
+    rate.products.forEach((x) => { s.made[x.uid] = r2((s.made[x.uid] || 0) + x.amount * share); });
+    rate.flats.forEach((x) => { const k = `${x.id}|${x.label}`; s.made[k] = r2((s.made[k] || 0) + x.amount * share); });
+    s.bills = r2(s.bills + rate.pay * share);
+    s.banked = r2(s.banked + rate.total * share);
+    s.seg = { from: s.week, to, start, end: s.banked, pay: r2(rate.pay * share), moments: s.extras.slice(already), extras: s.extras.length, products: Object.fromEntries(rate.products.map((x) => [x.uid, [before[x.uid] || 0, s.made[x.uid]]])) };
+    s.week = to;
+    if (!next) return;
+    s.stops.shift();
+    s.stop = next.kind === 'curveball' ? this.arrives(next) : pickDrama(this);
+    if (s.stop) return;
+    const a = s.seg; // nobody had a story: play on, and show both stretches as one
+    this.goOn();
+    const b = s.seg;
+    s.seg = { ...b, from: a.from, start: a.start, pay: r2(a.pay + b.pay), moments: [...a.moments, ...b.moments], products: Object.fromEntries(Object.entries(b.products).map(([uid, [from, to]]) => [uid, [a.products[uid]?.[0] ?? from, to]])) };
   }
   /** What fits the company and hasn't been seen. */
   nextCurveball() {
@@ -729,27 +700,23 @@ export class Game {
     if (s.phase !== 'run' || s.stop || s.week < WEEKS) return false;
     const n = countTaps(taps);
     const earned = tapMoney(n);
-    const { steps, rev, hype, profit: made } = this.tally({ people: true });
-    const profit = Math.round((made + earned) * 1000) / 1000;
+    s.banked = Math.round((s.banked + earned) * 1000) / 1000;
+    const profit = s.banked;
     const target = this.target();
     const hit = profit >= target;
     s.report = {
-      profit, target, hit, taps: n, earned, rev, hype, steps, play: this.play?.name || null,
-      products: s.products.map((p) => ({ uid: p.uid, id: p.id, name: productName(p), amount: this.earns(p) })),
+      profit, target, hit, taps: n, earned,
+      products: s.products.map((p) => ({ uid: p.uid, id: p.id, name: productName(p), amount: s.made[p.uid] || 0 })),
+      flats: Object.entries(s.made).filter(([k]) => k.includes('|')).map(([k, amount]) => ({ id: k.split('|')[0], label: k.split('|')[1], amount })),
+      extras: s.extras.map(({ label, id, amount }) => ({ label, id, amount })), pay: s.bills,
     };
     s.history.push({ q: s.quarter, profit: r2(profit), target, hit });
     s.totalProfit = r2(s.totalProfit + profit);
-    const interest = Math.min(BUDGET.most, Math.floor(Math.max(0, s.cash) / BUDGET.per));
-    s.report.budget = [
-      { id: hit ? 'hit' : 'miss', amount: hit ? BUDGET.hit : BUDGET.miss },
-      { id: 'unused', n: s.ap, amount: r1(s.ap * BUDGET.unused) },
-      { id: 'interest', amount: interest },
-      { id: 'raised', amount: hit ? this.raisePays : 0 },
-    ].filter((x) => x.amount);
-    s.report.kept = r1(sum(s.report.budget, (x) => x.amount));
+    s.report.kept = r2(profit > 0 ? profit * KEEP : profit);
     this.cash(s.report.kept);
     s.comp = r1(s.comp + Math.max(1, Math.abs(profit) * 0.12) * (hit ? 1 : 1.5));
     const agenda = AGENDAS[s.agenda];
+    if (hit) s.vetoes += 1;
     if (!hit) { s.strikes += agenda?.strikes || 1; if (!this.cls.calm) this.morale(-6); }
     this.log(hit ? `Q${s.quarter}: ${fmt(profit)} against a Target of ${fmt(target)}. Beat.` : `Q${s.quarter}: ${fmt(profit)} against a Target of ${fmt(target)}. Strike ${s.strikes}.`, hit ? 'good' : 'bad', hit ? 'ui:hit' : 'ui:miss');
     this.settle();
@@ -788,14 +755,16 @@ export class Game {
     if (s.morale < 25) { const e = this.anyone((x) => x.mood >= 0 && x.quirk !== 'fan'); if (e) { e.mood = -1; this.log(`Morale is under 25. ${e.name} is unhappy.`, 'bad', 'ui:quit'); } }
     if (this.has('think_tank')) this.meter(6);
   }
-  /** Good news comes one screen at a time: a promotion, the Board, the shop, the next Agenda. */
+  /** Good news comes one screen at a time: a promotion, the Board, somebody new, a Perk, the next Agenda. */
   afterwards() {
     const { s } = this;
     const queue = [];
     const due = s.people.filter((e) => !e.founder && (e.level >= 3) + (e.level >= 5) > e.promos.length).sort((a, b) => b.level - a.level)[0];
     if (due && s.quarter < MAX_QUARTERS) queue.push({ kind: 'promote', emp: due.id, picks: this.promotionsFor(due) });
     if (BOARD_QUARTERS.includes(s.quarter)) queue.push({ kind: 'board' });
-    if (s.quarter < MAX_QUARTERS) queue.push({ kind: 'shop' });
+    if (s.quarter < MAX_QUARTERS) queue.push({ kind: 'recruit' });
+    if (s.quarter < MAX_QUARTERS) for (let i = 0; i <= s.morePerks; i++) queue.push({ kind: 'perk' });
+    s.morePerks = 0;
     if (s.quarter < MAX_QUARTERS - 1) queue.push({ kind: 'agenda' });
     return queue;
   }
@@ -808,7 +777,8 @@ export class Game {
   openNext() {
     const { s } = this;
     if (this.now?.kind === 'board') openBoard(this);
-    if (this.now?.kind === 'shop') this.openShop();
+    if (this.now?.kind === 'recruit') rollRecruits(this);
+    if (this.now?.kind === 'perk') this.rollPerks();
     if (this.now?.kind === 'agenda') rollAgendas(this);
     if (!this.now) this.nextQuarter();
     return s.phase;
@@ -836,113 +806,32 @@ export class Game {
   }
   /** Levels on the payroll, and how many there may be next quarter. */
   get levels() { return sum(this.s.people.filter((e) => !e.founder), (e) => e.level); }
-  get payrollMax() { return PAYROLL[0] + PAYROLL[1] * (this.s.quarter + (this.s.phase === 'after' ? 1 : 0)) + this.s.payrollExtra; }
-  hireCost(e) { return hireCost(e) ? this.price(hireCost(e)) : 0; }
+  get payrollMax() { return PAYROLL[0] + PAYROLL[1] * (this.s.quarter + (this.s.phase === 'after' ? 1 : 0)); }
+  hireCost(e) { return hireCost(e); }
   /** Why a candidate can't join, or null. `out`: who would leave to make room. */
   whyNotRecruit(who, out = null) {
     const e = out && this.person(out);
     if (out && (!e || e.founder)) return 'Not them';
     if (this.s.people.length - (e ? 1 : 0) >= MAX_PEOPLE) return `You already know ${MAX_PEOPLE} people`;
     if (this.levels - (e ? e.level : 0) + who.level > Math.max(this.payrollMax, e ? this.levels : 0)) return 'Over the payroll limit'; // people learn past it, and a straight swap is always fine
-    return this.hireCost(who) > this.s.cash ? `Needs ${fmt(this.hireCost(who))}` : null;
+    const base = hireCost(who);
+    return base && !this.canPay(base) ? `Needs ${fmt(this.cost(base))}` : null;
   }
   /** One of the candidates joins, and `out` leaves if you had to choose. */
   recruit(i, out = null) {
-    const { s } = this;
-    const at = this.shop?.people[i];
-    if (!at || at.sold || this.whyNotRecruit(at.who, out)) return false;
-    const { who } = at;
+    const { s, now } = this;
+    const who = now?.kind === 'recruit' && s.recruits?.[i];
+    if (!who || this.whyNotRecruit(who, out)) return false;
     if (out) { const e = this.person(out); this.leave(e, `${e.name} has been let go. Their mug has not.`, { force: true }); this.morale(-4); }
-    this.cash(-this.hireCost(who));
+    if (hireCost(who)) this.pay(hireCost(who));
     s.cast = s.cast.filter((k) => k !== who.key);
     this.join({ ...who, joined: s.quarter });
     if (who.own && !who.back) this.heads(-1);
     this.count('recruits');
     this.log(`${who.name} has joined.`, 'good', 'ui:hire');
-    at.sold = true;
-    return true;
+    return this.passRecruits();
   }
-
-  // ---------------------------------------------------------------- the shop: Perks, people and expenses, for cash
-  get shop() { return this.now?.kind === 'shop' ? this.s.shop : null; }
-  openShop() { this.s.shop = { rerolls: 0 }; this.stock(); }
-  /** Fills the shelves. */
-  stock() {
-    const { s } = this;
-    const perks = this.rollPerks(false, (s.shop.perks || []).map((x) => x.id));
-    Object.assign(s.shop, { perks: perks.map((id) => ({ id })), people: rollRecruits(this).map((who) => ({ who })), expenses: rollExpenses(this) });
-  }
-  get rerollCost() { return this.price(PRICES.reroll + this.s.shop.rerolls); }
-  reroll() {
-    if (!this.shop || this.s.cash < this.rerollCost) return false;
-    this.cash(-this.rerollCost);
-    this.s.shop.rerolls += 1;
-    this.count('rerolls');
-    this.stock();
-    return true;
-  }
-  basePrice(id) { return PERKS[id].cost || (PERKS[id].duo ? PRICES.duo : PRICES.perk); }
-  perkPrice(id) { return this.s.freePerks ? 0 : this.price(this.basePrice(id)); }
-  /** What you get back: half, for every time you bought it. */
-  sellPrice(id) { return r1((this.basePrice(id) * this.tier(id)) / 2); }
-  get freeSlots() { return Math.max(0, SLOTS - this.s.perks.length); }
-  whyNotBuy(id) { return !this.has(id) && !this.freeSlots ? 'No free Perk slot' : this.perkPrice(id) > this.s.cash ? `Needs ${fmt(this.perkPrice(id))}` : null; }
-  buyPerk(id) {
-    const at = this.shop?.perks.find((x) => x.id === id && !x.sold);
-    if (!at || this.whyNotBuy(id)) return false;
-    this.cash(-this.perkPrice(id));
-    if (this.s.freePerks) this.s.freePerks -= 1;
-    at.sold = true;
-    this.gain(id);
-    return true;
-  }
-  get canRearrange() { return this.s.phase === 'plan' || !!this.shop; }
-  sellPerk(id) {
-    if (!this.has(id) || !this.canRearrange) return false;
-    this.cash(this.sellPrice(id));
-    this.s.perks = this.s.perks.filter((x) => x !== id);
-    delete this.s.tiers[id];
-    if (this.s.phase === 'plan') { this.s.ap = Math.max(0, Math.min(this.s.ap, this.apMax - this.s.played.length)); this.s.swaps = Math.min(this.s.swaps, this.swapsMax); }
-    this.log(`${PERKS[id].name} has been sold for parts.`, 'info', `perk:${id}`);
-    return true;
-  }
-  /** One place to the left (−1) or to the right (1): they go off in that order. */
-  movePerk(id, by) {
-    const { perks } = this.s;
-    const i = perks.indexOf(id); const j = i + by;
-    if (i < 0 || j < 0 || j >= perks.length || !this.canRearrange) return false;
-    [perks[i], perks[j]] = [perks[j], perks[i]];
-    return true;
-  }
-  get banishCost() { return this.price(PRICES.banish); }
-  /** Never for sale again this run, and something else takes its place. */
-  banish(id) {
-    const at = this.shop?.perks.findIndex((x) => x.id === id && !x.sold) ?? -1;
-    if (at < 0 || this.s.cash < this.banishCost) return false;
-    this.cash(-this.banishCost);
-    this.s.banished.push(id);
-    this.s.perkPicks = 1;
-    const [other] = this.rollPerks(false, this.s.shop.perks.map((x) => x.id));
-    if (other) this.s.shop.perks[at] = { id: other }; else this.s.shop.perks.splice(at, 1);
-    return true;
-  }
-  whyNotExpense(i) {
-    const x = this.shop?.expenses[i]; const d = x && EXPENSES[x.id];
-    return !x || x.sold ? 'Sold' : this.price(d.cost) > this.s.cash ? `Needs ${fmt(this.price(d.cost))}` : d.target && !this.targetsOf(d).length ? 'Nothing to use it on' : null;
-  }
-  buyExpense(i, targetId = null) {
-    if (this.whyNotExpense(i)) return false;
-    const x = this.s.shop.expenses[i]; const d = EXPENSES[x.id];
-    const target = this.targetFor(d, targetId);
-    if (d.target && (!target || !this.targetsOf(d).includes(target))) return false;
-    this.cash(-this.price(d.cost));
-    x.sold = true;
-    this.count('expenses');
-    this.from(`expense:${x.id}`, () => d.run(this, target, x));
-    this.log(`Bought: ${d.name}.`, 'event', `expense:${x.id}`);
-    return true;
-  }
-  leaveShop() { if (!this.shop) return false; this.s.shop = null; this.proceed(); return true; }
+  passRecruits() { if (this.now?.kind !== 'recruit') return false; this.s.recruits = null; this.proceed(); return true; }
 
   // ---------------------------------------------------------------- the Board
   sway(d, n) { d.left = clamp(d.left - n, 0, 9); d.of = Math.max(d.of, d.left); }
@@ -1018,8 +907,8 @@ export class Game {
   }
 
   // ---------------------------------------------------------------- Perks
-  /** Three ids to choose from, or more after some Agendas. Before Q1: three playstyles. Later: more of what you already have, a
-   *  higher tier of something you own, or a Duo Perk once you have both its playstyles. `not`: what was just there. */
+  /** Three to choose from, or more after some Agendas. Before Q1: three playstyles. Later: more of what you already have, a
+   *  higher tier of something you own, or a Duo Perk once you have both its playstyles. `not`: what was just turned down. */
   rollPerks(first = false, not = []) {
     const { s } = this;
     const styles = s.perks.map((id) => PERKS[id].style).filter(Boolean);
@@ -1034,24 +923,16 @@ export class Game {
     while (out.length < s.perkPicks && pool.length) {
       const id = this.weightedPick(pool, (x) => (PERKS[x].weight || 1) * (PERKS[x].duo ? 5 : styles.includes(PERKS[x].style) ? 2.2 : 1));
       pool.splice(pool.indexOf(id), 1);
-      if (first && out.some((o) => PERKS[o].style === PERKS[id].style)) continue;
+      if (first && [...out, ...(s.perkPicks === 1 ? not : [])].some((o) => PERKS[o].style === PERKS[id].style)) continue;
       out.push(id);
     }
+    s.perkChoices = out;
     s.perkPicks = 3;
-    return out;
   }
-  /** The one you start with. */
   choosePerk(id) {
     const { s } = this;
-    if (s.phase !== 'draft' || !s.perkChoices?.includes(id)) return false;
+    if (!s.perkChoices?.includes(id)) return false;
     s.perkChoices = null;
-    this.gain(id);
-    s.phase = 'plan';
-    return true;
-  }
-  /** A new Perk goes on the right. One you have goes up a tier and stays where it is. */
-  gain(id) {
-    const { s } = this;
     if (this.has(id)) {
       s.tiers[id] = this.tier(id) + 1;
       this.log(this.tier(id) === TIERS ? `${PERKS[id].name} is Epic now.` : `${PERKS[id].name} is Rare now.`, 'good', `perk:${id}`);
@@ -1060,6 +941,9 @@ export class Game {
       this.from(`perk:${id}`, () => PERKS[id].apply?.(this));
       this.log(`Perk: ${PERKS[id].name}.`, 'good', `perk:${id}`);
     }
+    if (s.phase === 'draft') { s.phase = 'plan'; if (['bigger_hand', 'extra_ap'].includes(id)) dealActions(this); return true; }
+    this.proceed();
+    return true;
   }
   whyNotPerk(id) {
     const { use } = PERKS[id];
@@ -1124,11 +1008,10 @@ export class Game {
     this.log(reason, win ? 'good' : 'bad', win ? 'ui:hit' : 'ui:miss');
     return true;
   }
-  /** The run's score, not a quarter's. */
   score() { return r1(Math.max(0, this.s.totalProfit) * (this.s.over?.win ? 1.5 : 1)); }
 }
 
 // ---------------------------------------------------------------- releases: one launch or relaunch a quarter
 const LAUNCH = (g, id) => ({ release: true, cost: PRODUCTS[id].cost, can: (x) => x.freeFloors > 0 || 'Every floor is taken', run: (x) => x.addProduct(id) });
 const RELAUNCH_ACTION = (g, p) => ({ release: true, cost: g.relaunchCost(p), can: () => p.age > 0 || 'It only just came out', run: (x) => x.relaunch(p) });
-export { QUIRKS, DIRECTORS, NEEDED, argument, PLAYS };
+export { QUIRKS, DIRECTORS, NEEDED, argument };

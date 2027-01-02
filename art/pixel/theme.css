@@ -90,8 +90,5 @@
   /* the one button that moves the run forward */
   --primary: var(--gold);
   --on-primary: var(--on-gold);
-
-  /* the two numbers of the count */
-  --rev: #5fd3ff; --on-rev: #111122;
-  --hype: #ff7ad0; --on-hype: #111122;
+  --loom: none; /* block: the CEO rises over the office when you lead */
 }

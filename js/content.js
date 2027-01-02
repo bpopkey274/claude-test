@@ -6,13 +6,13 @@
 //   run     (g, { p }) => what happens. Money for the quarter through g.earn(), cash through `cost` or g.cash().
 import { def, stageOf, productName } from './products.js';
 import { MAX_PEOPLE, makeOwn } from './people.js';
-import { r2, revenue } from './util.js';
+import { r2, signed } from './util.js';
 
 const PREFIX = ['Hyper', 'Quantum', 'Synergi', 'Block', 'Neuro', 'Cloud', 'Omni', 'Meta', 'Flux', 'Zen', 'Vex', 'Lumi'];
 const SUFFIX = ['ly', 'Labs', 'io', 'Corp', 'Works', 'Stack', 'Verse', 'Systems', 'ify', 'Dynamics'];
 export const companyName = (g) => `${g.pick(PREFIX)}${g.pick(SUFFIX)}`;
 
-const money = (share) => (g) => `${revenue(g.slice(share))} this quarter.`;
+const money = (share) => (g) => `${signed(g.slice(share))} this quarter.`;
 const gain = (g, share, label) => g.earn(g.slice(share), label);
 const lose = (g, share, label) => g.earn(-g.slice(share), label);
 const NOW = { quarter: true };
@@ -24,9 +24,9 @@ export const EVENTS = [
     id: 'downturn', weak: 'money', scene: 'A bear in a three-piece suit sitting behind the CEO\'s desk', title: 'Market Downturn',
     text: 'A bear in a three-piece suit is sitting at your desk. He has moved your family photos.',
     choices: [
-      { label: 'Offer him your chair', desc: (g) => `${revenue(-g.slice(0.15))} this quarter.`, run: (g) => lose(g, 0.15, 'Market Downturn') },
+      { label: 'Offer him your chair', desc: (g) => `${signed(-g.slice(0.15))} this quarter.`, run: (g) => lose(g, 0.15, 'Market Downturn') },
       { label: 'Hibernate', desc: '−40 headcount. −8 morale.', run: (g) => g.layoff(40, { morale: 8 }) },
-      { label: 'Buy whatever the bear is selling', cost: 2, desc: '65%: +1.2 Hype, all run. 35%: nothing.', run: (g) => { if (g.luck(0.65)) { g.hype(1.2); g.log('The bear was selling at the bottom. He has asked for his chair back.', 'good'); } else g.log('The bear was selling honey. It is still down 40%.', 'bad'); } },
+      { label: 'Buy whatever the bear is selling', cost: 2, desc: '65%: all products earn 12% more, all run. 35%: nothing.', run: (g) => { if (g.luck(0.65)) { g.all(0.12); g.log('The bear was selling at the bottom. He has asked for his chair back.', 'good'); } else g.log('The bear was selling honey. It is still down 40%.', 'bad'); } },
     ],
   },
   {
@@ -34,7 +34,7 @@ export const EVENTS = [
     text: 'The rival CEO is a copycat. He is an actual cat. He is wearing your exact outfit and is on slide nine of your deck.',
     choices: [
       { label: 'Knock his prices off the table', desc: '−15 Demand. +8 rep.', run: (g, { p }) => { g.demand(p, -15); g.rep(8); } },
-      { label: 'Serve him papers', cost: 1.5, desc: (g) => `50%: ${revenue(g.slice(0.35))} this quarter. 50%: nothing.`, run: (g) => { if (g.luck(0.5)) { gain(g, 0.35, 'A Competitor Clones You'); g.log('The judge had a dog. We won.', 'good'); } else g.log('He sat on the papers. He is still sitting on them.', 'bad'); } },
+      { label: 'Serve him papers', cost: 1.5, desc: (g) => `50%: ${signed(g.slice(0.35))} this quarter. 50%: nothing.`, run: (g) => { if (g.luck(0.5)) { gain(g, 0.35, 'A Competitor Clones You'); g.log('The judge had a dog. We won.', 'good'); } else g.log('He sat on the papers. He is still sitting on them.', 'bad'); } },
       { label: 'Pretend you own a dog', desc: '−8% Skeleton risk. −6 rep.', run: (g) => { g.skeletons(-8); g.rep(-6); } },
     ],
   },
@@ -69,7 +69,7 @@ export const EVENTS = [
     text: 'A very large magnifying glass has appeared at the window. There is an eye in it. The eye has a few questions.',
     choices: [
       { label: 'Draw the blinds and pay', cost: 2, desc: 'Nothing else happens.' },
-      { label: 'Stare back', desc: (g) => `55%: nothing. 45%: ${revenue(-g.slice(0.45))} this quarter, −8 rep.`, run: (g) => { if (g.luck(0.55)) g.log('The eye blinked first.', 'good'); else { lose(g, 0.45, 'Regulators Come Knocking'); g.rep(-8); g.log('It does not blink. That was one of the questions.', 'bad'); } } },
+      { label: 'Stare back', desc: (g) => `55%: nothing. 45%: ${signed(-g.slice(0.45))} this quarter, −8 rep.`, run: (g) => { if (g.luck(0.55)) g.log('The eye blinked first.', 'good'); else { lose(g, 0.45, 'Regulators Come Knocking'); g.rep(-8); g.log('It does not blink. That was one of the questions.', 'bad'); } } },
       { label: 'Show it the filing cabinet', desc: '−15% Skeleton risk. −10 rep.', run: (g) => { g.skeletons(-15); g.rep(-10); } },
     ],
   },
@@ -79,14 +79,14 @@ export const EVENTS = [
     choices: [
       { label: "Shake the forklift's fork", desc: 'Headcount costs 10% more, all run. +16 morale. +4 rep.', run: (g) => { g.s.headPay = r2(g.s.headPay * 1.1); g.morale(16); g.rep(4); } },
       { label: 'Hire someone who used to be a wall', cost: 1, desc: '−14 morale. −6 rep.', run: (g) => { g.morale(-14); g.rep(-6); } },
-      { label: 'Wait for them to run out of propane', desc: '−2.5 Hype this quarter.', run: (g) => g.hype(-2.5, NOW) },
+      { label: 'Wait for them to run out of propane', desc: 'All products earn 25% less for the rest of this quarter.', run: (g) => g.all(-0.25, NOW) },
     ],
   },
   {
     id: 'whale', weak: 'money', on: true, scene: 'A whale in a tie wedged into a small meeting room', title: 'Enterprise Whale',
     text: (g, { p }) => `A whale is wedged into the small meeting room. He would like 4,000 of ${productName(p)}, and a bigger door.`,
     choices: [
-      { label: 'Remove the wall and sign', desc: (g) => `${revenue(g.slice(0.35))} this quarter. Someone burns out.`, run: (g, { p }) => { gain(g, 0.35, 'Enterprise Whale'); const team = g.team(p).filter((e) => !g.isOut(e)); g.burn(team.length ? g.pick(team) : g.anyone()); } },
+      { label: 'Remove the wall and sign', desc: (g) => `${signed(g.slice(0.35))} this quarter. Someone burns out.`, run: (g, { p }) => { gain(g, 0.35, 'Enterprise Whale'); const team = g.team(p).filter((e) => !g.isOut(e)); g.burn(team.length ? g.pick(team) : g.anyone()); } },
       { label: 'Return him to the sea', desc: '+8 morale. +3 rep.', run: (g) => { g.morale(8); g.rep(3); } },
     ],
   },
@@ -96,7 +96,7 @@ export const EVENTS = [
     choices: [
       { label: 'Tell the customers what was in the bucket', cost: 1, desc: '−8 rep.', run: (g) => g.rep(-8) },
       { label: 'Get a bigger bucket', desc: '+18% Skeleton risk.', run: (g) => g.skeletons(18) },
-      { label: 'Sell what is in the bucket', desc: (g) => `${revenue(g.slice(0.2))} this quarter. +25% Skeleton risk.`, run: (g) => { gain(g, 0.2, 'Data Breach'); g.skeletons(25); } },
+      { label: 'Sell what is in the bucket', desc: (g) => `${signed(g.slice(0.2))} this quarter. +25% Skeleton risk.`, run: (g) => { gain(g, 0.2, 'Data Breach'); g.skeletons(25); } },
     ],
   },
   {
@@ -120,7 +120,7 @@ export const EVENTS = [
     id: 'nft', weak: 'shady', scene: 'An intern holding up a picture of a monkey, and a falling price', title: 'Your Intern Suggests NFTs',
     text: 'The intern has a picture of a monkey. It was worth $4M on Tuesday. It is now Wednesday.',
     choices: [
-      { label: 'Buy the monkey', cost: 1.5, desc: (g) => `30%: ${revenue(g.slice(1.1))} this quarter. 70%: −8 rep.`, run: (g) => { if (g.luck(0.3)) { gain(g, 1.1, 'Your Intern Suggests NFTs'); g.log('It is Thursday. The monkey is back.', 'good'); } else { g.rep(-8); g.log('It is Thursday. The monkey has a second monkey. Neither is worth anything.', 'bad'); } } },
+      { label: 'Buy the monkey', cost: 1.5, desc: (g) => `30%: ${signed(g.slice(1.1))} this quarter. 70%: −8 rep.`, run: (g) => { if (g.luck(0.3)) { gain(g, 1.1, 'Your Intern Suggests NFTs'); g.log('It is Thursday. The monkey is back.', 'good'); } else { g.rep(-8); g.log('It is Thursday. The monkey has a second monkey. Neither is worth anything.', 'bad'); } } },
       { label: 'Let the intern keep the monkey', desc: '−3 morale.', run: (g) => g.morale(-3) },
     ],
   },
@@ -128,7 +128,7 @@ export const EVENTS = [
     id: 'metaverse', weak: 'gadgets', scene: 'A consultant in a headset shaking hands with a potted plant', title: 'Pivot to the Metaverse?',
     text: 'A consultant in a headset is shaking hands with a potted plant. He says the meeting is going very well.',
     choices: [
-      { label: 'Join the meeting', cost: 1.5, desc: '15%: +4 Hype, all run. 85%: nothing.', run: (g) => { if (g.luck(0.15)) { g.hype(4); g.log('The plant signed. It has a very large network.', 'good'); } else g.log('The plant will circle back.', 'bad'); } },
+      { label: 'Join the meeting', cost: 1.5, desc: '15%: all products earn 40% more, all run. 85%: nothing.', run: (g) => { if (g.luck(0.15)) { g.all(0.4); g.log('The plant signed. It has a very large network.', 'good'); } else g.log('The plant will circle back.', 'bad'); } },
       { label: 'Water the plant', desc: '+4 morale.', run: (g) => g.morale(4) },
     ],
   },
@@ -146,7 +146,7 @@ export const EVENTS = [
     text: 'The government is spraying money at anyone with "innovation" in their mission statement. We have added it. Twice.',
     choices: [
       { label: 'Stand in the spray', desc: money(0.25), run: (g) => gain(g, 0.25, 'Government Subsidy') },
-      { label: 'Stand in the spray and wave', desc: (g) => `${revenue(g.slice(0.35))} this quarter. +12% Skeleton risk.`, run: (g) => { gain(g, 0.35, 'Government Subsidy'); g.skeletons(12); } },
+      { label: 'Stand in the spray and wave', desc: (g) => `${signed(g.slice(0.35))} this quarter. +12% Skeleton risk.`, run: (g) => { gain(g, 0.35, 'Government Subsidy'); g.skeletons(12); } },
       { label: 'Point the hose at the staff', desc: '+12 morale.', run: (g) => g.morale(12) },
     ],
   },
@@ -154,8 +154,8 @@ export const EVENTS = [
     id: 'rto', weak: 'rest', scene: 'An office building with arms pulling in people on their sofas', title: 'Return-to-Office Debate',
     text: 'The office has grown arms. It is dragging people back in, some of them still on their sofas.',
     choices: [
-      { label: 'Let the building have them', desc: '+0.8 Hype, all run. −14 morale.', run: (g) => { g.hype(0.8); g.morale(-14); } },
-      { label: 'Rent the building to someone it likes', desc: (g) => `${revenue(g.slice(0.15))} this quarter. +6 morale.`, run: (g) => { gain(g, 0.15, 'Return-to-Office Debate'); g.morale(6); } },
+      { label: 'Let the building have them', desc: 'All products earn 8% more, all run. −14 morale.', run: (g) => { g.all(0.08); g.morale(-14); } },
+      { label: 'Rent the building to someone it likes', desc: (g) => `${signed(g.slice(0.15))} this quarter. +6 morale.`, run: (g) => { gain(g, 0.15, 'Return-to-Office Debate'); g.morale(6); } },
     ],
   },
   {
@@ -183,7 +183,7 @@ export const EVENTS = [
     id: 'cow', weak: 'gadgets', on: (g, p) => stageOf(p) === 'boom', scene: 'A cow in pearls standing on a pile of money in a boardroom', title: 'The Cash Cow',
     text: 'She accounts for 60% of revenue. She would like to discuss her future.',
     choices: [
-      { label: 'Milk her', desc: (g) => `${revenue(g.slice(0.35))} this quarter. Your best product in Boom loses 35 Demand.`, run: (g, { p }) => { gain(g, 0.35, 'The Cash Cow'); g.demand(p, -35); } },
+      { label: 'Milk her', desc: (g) => `${signed(g.slice(0.35))} this quarter. Your best product in Boom loses 35 Demand.`, run: (g, { p }) => { gain(g, 0.35, 'The Cash Cow'); g.demand(p, -35); } },
       { label: 'Let her graze', desc: 'It earns 20% more, all run.', run: (g, { p }) => g.boost(p, 0.2) },
     ],
   },
@@ -202,7 +202,7 @@ export const SCANDAL_EVENT = {
   text: 'The closet has burst open. The skeletons have lanyards and a spokesperson. The spokesperson is very good.',
   choices: [
     { label: 'Point at the CFO', desc: '−14 rep. −12 morale.', run: (g) => { g.rep(-14); g.morale(-12); } },
-    { label: 'Tour the country being sorry', desc: (g) => `${revenue(-g.slice(0.3))} this quarter. −5 rep.`, run: (g) => { lose(g, 0.3, 'The Skeletons Come Out'); g.rep(-5); } },
-    { label: 'Say it was always a walk-in closet', desc: '50%: it blows over. 50%: −25 rep. −1 Hype, all run.', run: (g) => { if (g.luck(0.5)) g.log('A celebrity breakup takes over the news. The skeletons are asked to wait.', 'good'); else { g.rep(-25); g.hype(-1); g.log('The skeletons had receipts. They had filed them.', 'bad'); } } },
+    { label: 'Tour the country being sorry', desc: (g) => `${signed(-g.slice(0.3))} this quarter. −5 rep.`, run: (g) => { lose(g, 0.3, 'The Skeletons Come Out'); g.rep(-5); } },
+    { label: 'Say it was always a walk-in closet', desc: '50%: it blows over. 50%: −25 rep. All products earn 10% less, all run.', run: (g) => { if (g.luck(0.5)) g.log('A celebrity breakup takes over the news. The skeletons are asked to wait.', 'good'); else { g.rep(-25); g.all(-0.1); g.log('The skeletons had receipts. They had filed them.', 'bad'); } } },
   ],
 };

@@ -2,7 +2,7 @@
 // Hand these the text as the rules wrote it: they translate it.
 import { icon, pictureSvg, hasIcon, employee } from '../art/index.js';
 import { sceneOf } from './catalog.js';
-import { firstName, bestSkill, SKILLS, TOPICS } from './people.js';
+import { firstName, bestSkill, SKILLS } from './people.js';
 import { SKILL_IDS, LINES, BOOM, FADING } from './products.js';
 import { t } from './i18n.js';
 
@@ -22,7 +22,7 @@ const attrs = (data) => Object.entries(data).map(([k, v]) => ` data-${k}="${esc(
 /**
  * The one card used for Products, Perks, Curveballs, CEO Powers and board pitches.
  *   id:     catalog id ("perk:fixer"); picks the picture and, from its type, the color
- *   layout: 'row' (picture on the left), 'hero' (big picture on top) or 'tall' (one of three next to each other)
+ *   layout: 'row' (picture on the left) or 'hero' (big picture on top)
  *   data:   data-* attributes that make it tappable. Leave out for a card that is only shown.
  *   joke:   the memo line, above the plain effect in `text`
  *   tag:    small label, side: something on the right of the name (board odds), note: a last line (why it's locked)
@@ -57,8 +57,6 @@ export const skillName = (id) => `<span class="skill skill-${id}">${icon(`skill:
 /** Somebody's three skills in one line, the best one in full color. */
 export const skillTags = (e) => `<span class="skills">${SKILL_IDS.map((id) => `<span class="skill skill-${id} ${id === bestSkill(e) ? 'best' : ''}" aria-label="${t(SKILLS[id].name)} ${e.skills[id]}">${icon(`skill:${id}`)}${e.skills[id]}</span>`).join('')}</span>`;
 export const lineTag = (id, match = false) => `<i class="tag line ${match ? 'good' : ''}">${t(LINES[id])}</i>`;
-/** What an Action is about: what people love or hate, and what makes a Play. */
-export const topicTag = (id) => `<i class="tag topic">${icon(`topic:${id}`)} ${t(TOPICS[id])}</i>`;
 export const pips = (n, of, cls = '') => `<span class="pips ${cls}">${Array.from({ length: of }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
 /** A face with whatever is wrong with it: out for the quarter, unhappy, happy. `out` comes from the rules. */
 export const face = (e, out = false) => `<span class="face ${out ? 'out' : ''}">${employee({ ...e, skill: e.skills ? bestSkill(e) : e.skill, out })}</span>`;

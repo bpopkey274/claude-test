@@ -1,7 +1,7 @@
 // CEO classes. Each one hooks into the engine:
 //   start: { products: [[id, quarters old]], people: [the best skill of who you begin with] }, founder: you're one of your own people
 //   init(g), onStart(g) a quarter, onRun(g), onEnd(g, hit), onLaunch(g, p), onRelaunch(g, p), onKill(g, p), onLayoff(g, n), onAction(g, id, a), onBoardLost(g)
-//   hype(g)      what this CEO adds to Hype; flat(g): Revenue a quarter in thousands, shown as flatLabel
+//   earnMult(g, p, stage)  what this CEO does to a product's earnings; flat(g): $M a quarter, shown as flatLabel
 //   lean         { skill: points }  added on every product, whoever is on it
 //   needs        how fast the needs of a product grow for them (2 is twice as fast)
 //   spendMult, relaunchMult, releases (launches and relaunches a quarter), targetMult, targetClimb, maxStrikes, repCap, calm (misses cost no morale), noPoaching, hireLevel, shrugOff, immune
@@ -9,7 +9,7 @@
 //   meter: { label } the CEO Meter, 0 to 100, stored in g.s.c.meter (its color lives in art/<style>/theme.css)
 //   abilities: CEO Powers [{ id, name, scene, when: ['plan'|'stop'], cooldown, cost, target, desc, can(g) -> true|why not, run(g, target) }]
 //   events: Curveballs only they get (same shape as content.js EVENTS)
-import { fmt, r1, r2, revenue, clamp } from './util.js';
+import { fmt, r1, r2, signed, clamp } from './util.js';
 import { PRODUCTS, START, ROCK, productName, def } from './products.js';
 import { companyName } from './content.js';
 
@@ -23,19 +23,19 @@ export const CEOS = {
     quote: '"We\'re not a real estate company. We\'re an energy company. We\'re not an energy company. We\'re a consciousness platform."',
     summary: 'Everything you make is new, or about to be new again. Relaunch early, relaunch often, and stay ahead of the invoice.',
     difficulty: 'Fast start · easily bored',
-    meter: { label: 'Buzz' },
+    meter: { label: 'Hype' },
     pros: [
       'Two releases a quarter instead of one.',
-      'Relaunching costs half, and gives +8 Buzz.',
-      'Buzz turns into Hype: +1 for every 10 Buzz over 50.',
+      'Relaunching costs half, and gives +8 Hype.',
+      'Hype makes products in Launch and Boom earn more: +25% at 100, nothing at 50.',
       'You could sell anything, and have: +1 Sales on every product.',
-      'Nobody can check "the future": Targets are 40% lower.',
+      'Nobody can check "the future": Targets are 35% lower.',
       'Pivot! turns a product into a different one, back in Launch.',
     ],
     cons: [
       'Easily bored: the needs of your products grow 50% faster.',
       'The demo is the product: −1 Tech on every product.',
-      'Buzz fades by 8 every quarter.',
+      'Hype fades by 8 every quarter.',
       'After a Charisma Raise you have three quarters to raise again. Then a journalist reads your numbers.',
     ],
     start: { products: [['candle', 1], ['chair', 0]], people: ['tech', 'tech', 'sales', 'ops'] },
@@ -45,7 +45,7 @@ export const CEOS = {
     targetMult: 0.6,
     needs: 1.5,
     init(g) { Object.assign(g.s.c, { meter: 70, clock: null, credibility: 3, pivots: 0 }); },
-    hype: (g) => Math.max(0, (g.s.c.meter - 50) / 10),
+    earnMult: (g, p, st) => (st === 'launch' || st === 'boom' ? 1 + (g.s.c.meter - 50) / 200 : 1),
     onRelaunch: (g) => g.meter(8),
     onEnd(g) {
       const { c } = g.s;
@@ -56,12 +56,12 @@ export const CEOS = {
       c.clock = null;
       g.rep(-15);
       g.meter(-25);
-      g.log('A journalist has read your numbers. The headline uses the word "mirage." −15 rep, −25 Buzz.', 'bad');
+      g.log('A journalist has read your numbers. The headline uses the word "mirage." −15 rep, −25 Hype.', 'bad');
     },
     abilities: [
       {
         id: 'pivot', name: 'Pivot!', scene: 'An office chair spinning so fast that the logo on it has changed', when: ['plan'], cooldown: 2, target: 'product',
-        desc: 'A product becomes a different product, back in Launch and 15% bigger. +10 Buzz. Every other quarter.',
+        desc: 'A product becomes a different product, back in Launch and 15% bigger. +10 Hype. Every other quarter.',
         run(g, p) {
           const was = productName(p);
           const old = g.s.company;
@@ -78,19 +78,19 @@ export const CEOS = {
       },
       {
         id: 'charisma', name: 'Charisma Raise', scene: 'A sunrise photo with a cheque sticking out from behind it', when: ['plan'], cooldown: 2,
-        desc: (g) => `${Math.round(raiseOdds(g) * 100)}%: +${fmt(raiseAmount(g))} cash. Otherwise −12 Buzz. More Buzz, more of both. Every other quarter.`,
+        desc: (g) => `${Math.round(raiseOdds(g) * 100)}%: +${fmt(raiseAmount(g))} cash. Otherwise −12 Hype. More Hype, more of both. Every other quarter.`,
         run(g) {
           if (g.luck(raiseOdds(g))) {
             const amount = raiseAmount(g);
             g.cash(amount);
             g.s.c.clock = 3;
             g.log(`You replaced the financials slide with a sunrise and raised ${fmt(amount)}. Raise again within three quarters.`, 'class');
-          } else { g.meter(-12); g.log('An associate asked "but what is the revenue?" The room went cold. −12 Buzz.', 'bad'); }
+          } else { g.meter(-12); g.log('An associate asked "but what is the revenue?" The room went cold. −12 Hype.', 'bad'); }
         },
       },
       {
         id: 'hijack', name: 'Press Cycle Hijack', scene: 'A satellite dish wearing a press badge', when: ['stop'], cooldown: 1,
-        desc: (g) => `Announce something bigger. This never happened. +8 Buzz. Works ${g.s.c.credibility} more times.`,
+        desc: (g) => `Announce something bigger. This never happened. +8 Hype. Works ${g.s.c.credibility} more times.`,
         can: (g) => g.s.c.credibility > 0 || 'The press stopped showing up',
         run(g) { g.s.c.credibility -= 1; g.meter(8); g.dismiss('You announced a partnership with the Moon. Nobody noticed anything else.'); },
       },
@@ -100,16 +100,16 @@ export const CEOS = {
         id: 'pk_demo', weak: 'shady', scene: 'A cardboard box on stage with a screen drawn on in marker', title: 'Investor Wants a Live Demo',
         text: 'A fund would like to see the product working, on a stage, tomorrow. The product is a cardboard box. Someone has drawn a screen on it.',
         choices: [
-          { label: 'Draw a better screen', desc: '+20 Buzz. +10% Skeleton risk.', run: (g) => { g.meter(20); g.skeletons(10); } },
-          { label: 'Open the box', desc: '−10 Buzz. +10 rep.', run: (g) => { g.meter(-10); g.rep(10); } },
+          { label: 'Draw a better screen', desc: '+20 Hype. +10% Skeleton risk.', run: (g) => { g.meter(20); g.skeletons(10); } },
+          { label: 'Open the box', desc: '−10 Hype. +10 rep.', run: (g) => { g.meter(-10); g.rep(10); } },
         ],
       },
       {
         id: 'pk_mag', weak: 'stunts', scene: 'A magazine cover of a turtleneck with a halo above it', title: 'Magazine Cover Offer',
         text: 'They want you in a turtleneck, looking at something slightly above the reader. The halo is included.',
         choices: [
-          { label: 'Look slightly above the reader', desc: '+25 Buzz. −6 morale.', run: (g) => { g.meter(25); g.morale(-6); } },
-          { label: 'Say it was a team effort', desc: '+12 morale. −5 Buzz.', run: (g) => { g.morale(12); g.meter(-5); } },
+          { label: 'Look slightly above the reader', desc: '+25 Hype. −6 morale.', run: (g) => { g.meter(25); g.morale(-6); } },
+          { label: 'Say it was a team effort', desc: '+12 morale. −5 Hype.', run: (g) => { g.morale(12); g.meter(-5); } },
         ],
       },
     ],
@@ -128,7 +128,7 @@ export const CEOS = {
     pros: [
       'You make things that last: the needs of your products grow half as fast.',
       'Everything is labelled, twice: +1 Ops on every product.',
-      'Brand Loyalty turns into Hype: +1 for every 20 points. It grows by 6 every quarter.',
+      'Brand Loyalty makes Steady and Fading products earn more: +8% for every 10 points. It grows by 6 every quarter.',
       'You work here too: level 3, best at Tech, paid $1.',
       'People are afraid to send you an invoice: everything costs 25% less.',
     ],
@@ -146,7 +146,7 @@ export const CEOS = {
     hireLevel: -1,
     needs: 0.5,
     init(g) { Object.assign(g.s.c, { meter: 20, overrides: 0, armed: false }); },
-    hype: (g) => g.s.c.meter / 20,
+    earnMult: (g, p, st) => (st === 'fading' || st === 'steady' ? 1 + g.s.c.meter / 125 : 1),
     boardExtra: (g, quarter) => Math.min(2, g.s.c.overrides) + (quarter === 8 ? 1 : 0),
     onEnd(g) { g.meter(6); if ([4, 8].includes(g.s.quarter)) g.s.c.boardNext = true; },
     onStart(g) { if (g.s.c.boardNext) { g.s.c.overrides = 0; g.s.c.boardNext = false; } },
@@ -168,7 +168,7 @@ export const CEOS = {
         id: 'em_vp', weak: 'money', scene: 'A small executive on a leash, looking at an open door', title: 'A VP Asks for Autonomy',
         text: 'A VP would like to own their roadmap. They have found the end of the leash and are looking at an open door.',
         choices: [
-          { label: 'Unclip them', desc: '+1 Hype, all run. −8 Brand Loyalty.', run: (g) => { g.hype(1); g.meter(-8); } },
+          { label: 'Unclip them', desc: 'All products earn 10% more, all run. −8 Brand Loyalty.', run: (g) => { g.all(0.1); g.meter(-8); } },
           { label: 'Shorten the leash', desc: '+12 Brand Loyalty. −8 morale.', run: (g) => { g.meter(12); g.morale(-8); } },
         ],
       },
@@ -176,7 +176,7 @@ export const CEOS = {
         id: 'em_pet', weak: 'cuts', scene: 'A very old dragon asleep on a pile of unsold gadgets', title: 'Your Pet Project Is Asleep',
         text: 'The dragon you designed in 2003 is asleep on a pile of unsold gadgets. It eats two million a year. Everyone tiptoes.',
         choices: [
-          { label: 'Feed the dragon', cost: 1.5, desc: '40%: +2 Hype, all run. 60%: nothing.', run: (g) => { if (g.luck(0.4)) { g.hype(2); g.log('It works. You were right. You will mention this forever.', 'good'); } else g.log('It rolled over. Finance has been asked to celebrate that.', 'bad'); } },
+          { label: 'Feed the dragon', cost: 1.5, desc: '40%: all products earn 20% more, all run. 60%: nothing.', run: (g) => { if (g.luck(0.4)) { g.all(0.2); g.log('It works. You were right. You will mention this forever.', 'good'); } else g.log('It rolled over. Finance has been asked to celebrate that.', 'bad'); } },
           { label: 'Let the dragon retire', desc: '−10 Brand Loyalty. +12 rep.', run: (g) => { g.meter(-10); g.rep(12); } },
         ],
       },
@@ -202,7 +202,7 @@ export const CEOS = {
     difficulty: 'Chaos · coin flips · fun to watch fail',
     meter: { label: 'Regulatory Heat' },
     pros: [
-      'All press is press: +1 Hype for every 10 Regulatory Heat.',
+      'All press is press: every 2 points of Regulatory Heat make all products earn 1% more.',
       'You sleep next to the machines: +1 Tech on every product.',
       'Hardcore: everyone learns half as fast again.',
       'Cult of Personality: 30% of the time, losing rep just doesn\'t happen.',
@@ -219,12 +219,12 @@ export const CEOS = {
     start: { products: [['umbrella', 1], ['box', 0]], people: ['tech', 'sales', 'ops', 'ops'] },
     lean: { tech: 1, ops: -1 },
     shrugOff: 0.3,
-    targetMult: 0.75,
+    targetMult: 0.73,
     boardExtra: () => -1,
     init(g) { Object.assign(g.s.c, { meter: 35, timer: 3 }); },
-    hype: (g) => g.s.c.meter / 10,
+    earnMult: (g) => 1 + g.s.c.meter / 200,
     flatLabel: 'Lawyers',
-    flat: (g) => (g.s.c.meter > 50 ? -Math.round((g.s.c.meter - 50) * 2) : 0),
+    flat: (g) => (g.s.c.meter > 50 ? -g.worth((g.s.c.meter - 50) * 0.01) : 0),
     onStart(g) { if (!g.has('burner') && g.s.quarter > 1 && g.chance(0.2)) { g.log('2:14am. You are awake. You have your phone.', 'class'); post(g, true); } },
     onEnd(g) {
       const { s } = g;
@@ -237,7 +237,7 @@ export const CEOS = {
     abilities: [
       {
         id: 'post', name: 'Post Something Unhinged', scene: 'A glowing phone on a nightstand at 2am', when: ['plan'], cooldown: 1,
-        desc: (g) => `50%: ${revenue(g.slice(0.2))} this quarter. 30%: nobody cares. 20%: +15 Heat, −12 rep.`,
+        desc: (g) => `50%: ${signed(g.slice(0.2))} this quarter. 30%: nobody cares. 20%: +15 Heat, −12 rep.`,
         run: (g) => post(g, false),
       },
       {
@@ -274,7 +274,7 @@ export const CEOS = {
         id: 'tk_buy', weak: 'money', scene: 'A blue bird in a shopping cart under the moon', title: 'It Is After Midnight',
         text: 'There is a social network in your shopping cart. You do not remember adding it. Board approval is not required after midnight.',
         choices: [
-          { label: 'Check out', cost: 5, desc: '+2.5 Hype, all run. +20 Heat.', run: (g) => { g.hype(2.5); g.meter(20); } },
+          { label: 'Check out', cost: 5, desc: 'All products earn 25% more, all run. +20 Heat.', run: (g) => { g.all(0.25); g.meter(20); } },
           { label: 'Put the phone down', desc: '−6 morale. You text the team instead.', run: (g) => g.morale(-6) },
         ],
       },
@@ -282,7 +282,7 @@ export const CEOS = {
         id: 'tk_bio', weak: 'rules', scene: 'A book with its mouth open, talking', title: 'Unauthorized Biography',
         text: 'The book about you has started talking. Chapter nine is called "The Thanksgiving Incident." It is in its third printing.',
         choices: [
-          { label: 'Offer to sign copies', desc: (g) => `${revenue(g.slice(0.2))} this quarter. −8 rep.`, run: (g) => { g.earn(g.slice(0.2), 'Unauthorized Biography'); g.rep(-8); } },
+          { label: 'Offer to sign copies', desc: (g) => `${signed(g.slice(0.2))} this quarter. −8 rep.`, run: (g) => { g.earn(g.slice(0.2), 'Unauthorized Biography'); g.rep(-8); } },
           { label: 'Sue the book', cost: 1, desc: '+10 Heat. −10% Skeleton risk.', run: (g) => { g.meter(10); g.skeletons(-10); } },
         ],
       },
@@ -300,7 +300,7 @@ export const CEOS = {
     difficulty: 'Slow burn · forgiving · creepy',
     meter: { label: 'Influence' },
     pros: [
-      'Long game: +0.5 Hype for every quarter that has passed.',
+      'Long game: all products earn 3.5% more for every quarter that has passed.',
       'You get 15 Influence when a product dies, and 6 every quarter. It buys favors.',
       'You read patents for pleasure: +1 Tech on every product.',
       'Nobody outside can read your books: Targets are 38% lower.',
@@ -320,7 +320,7 @@ export const CEOS = {
     maxStrikes: 4,
     targetMult: 0.56,
     init(g) { Object.assign(g.s.c, { meter: 30, tell: 3 }); g.s.rep = 40; g.s.skeletons = 10; },
-    hype: (g) => (g.s.quarter - 1) * 0.5,
+    earnMult: (g) => 1 + (g.s.quarter - 1) * 0.035,
     onKill: (g) => g.meter(15),
     onEnd(g) {
       const { c } = g.s;
@@ -345,8 +345,8 @@ export const CEOS = {
       },
       {
         id: 'capture', name: 'Ideological Capture', scene: 'A library where every book has the same portrait on its spine', when: ['plan'], cooldown: 2, cost: 2,
-        desc: '+0.7 Hype, all run. +8 Influence. Every other quarter.',
-        run(g) { g.hype(0.7); g.meter(8); g.log('A new academic chair has been endowed in your name. It faces the wall.', 'class'); },
+        desc: 'All products earn 7% more, all run. +8 Influence. Every other quarter.',
+        run(g) { g.all(0.07); g.meter(8); g.log('A new academic chair has been endowed in your name. It faces the wall.', 'class'); },
       },
     ],
     events: [
@@ -371,7 +371,7 @@ export const CEOS = {
 };
 
 const raiseOdds = (g) => clamp(0.35 + g.s.c.meter / 160, 0, 0.95);
-const raiseAmount = (g) => g.worth(1 + g.s.c.meter * 0.03);
+const raiseAmount = (g) => g.worth(2 + g.s.c.meter * 0.05);
 
 function post(g, forced) {
   g.count('stunts');

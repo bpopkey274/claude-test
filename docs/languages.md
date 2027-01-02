@@ -29,14 +29,14 @@ A Korean company notice: -습니다, dry, and very polite to a CEO who hasn't ea
 | Quarter | 분기 | | Launch / Boom / Steady / Fading | 출시 / 전성기 / 안정기 / 쇠퇴기 |
 | Plan / Run / After | 계획 / 실행 / 결산 | | Relaunch | 재출시 |
 | Target | 목표 | | Graveyard | 묘지 |
-| Revenue × Hype | 매출 × 거품 | | Your people | 핵심 인력 |
+| Forecast | 전망 | | Your people | 핵심 인력 |
 | Strike | 경고 | | Headcount | 인원, 일반 인원 |
 | Board Meeting | 이사회 | | Tech / Sales / Ops | 기술 / 영업 / 운영 |
 | Director | 이사 | | Level | 레벨 |
 | Patience | 인내심 | | Vice President | 부사장 |
 | Action | 결단 | | Morale / rep | 사기 / 평판 |
 | CEO Power | CEO 권한 | | Skeleton risk | 해골 위험 |
-| Perk / Expense | 특전 / 경비 | | Buzz | 화제성 |
+| Perk | 특전 | | Hype | 화제성 |
 | Playstyle | 경영 스타일 | | Brand Loyalty | 브랜드 충성도 |
 | Curveball | 돌발 상황 | | Regulatory Heat | 규제 압박 |
 | Staff Drama | 직원 사연 | | Influence | 영향력 |
@@ -44,9 +44,8 @@ A Korean company notice: -습니다, dry, and very polite to a CEO who hasn't ea
 | Agenda | 안건 | | Combo | 콤보 |
 | Matching set | 같은 제품군 | | Multiplier | 배수 |
 | Collection | 컬렉션 | | Unlocked | 해금 |
-| Hand / Hold / Swap | 손에 든 결단 / 보류 / 교환 | | Release | 출시권 |
-| Play | 작전 | | Board Rule | 이사회 규칙 |
-| Shop / Budget | 상점 / 예산 | | Payroll limit | 급여 한도 |
+| Hand / Hold | 손에 든 결단 / 보류 | | Release | 출시권 |
+| Veto / Banish | 거부권 / 추방 | | Payroll limit | 급여 한도 |
 | Common / Rare / Epic | 일반 / 희귀 / 에픽 | | Duo Perk | 듀오 특전 |
 | Demand / needs | 수요 / 요구 | | Skill / Specialty | 역량 / 전문 분야 |
 

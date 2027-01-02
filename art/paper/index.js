@@ -8,14 +8,13 @@ import { dramas } from './dramas.js';
 import { powers } from './powers.js';
 import { directors } from './directors.js';
 import { agendas } from './agendas.js';
-import { expenses } from './expenses.js';
 import { portrait, employee, desk } from './people.js';
 
 export default {
   id: 'paper',
   name: 'Paper',
   icons, // catalog id -> small glyph
-  pictures: { ...products, ...perks, ...curveballs, ...actions, ...dramas, ...powers, ...directors, ...agendas, ...expenses }, // catalog id -> function returning an SVG string (300x200 scene)
+  pictures: { ...products, ...perks, ...curveballs, ...actions, ...dramas, ...powers, ...directors, ...agendas }, // catalog id -> function returning an SVG string (300x200 scene)
   portrait,
   employee,
   desk,
